@@ -75,6 +75,10 @@ Record the result before you change anything:
 
 **ready**, **done** and **stop**: go to the report. `ready` means the review is clean, the checks pass and every comment has a reply, so the pull request waits on a person. Run `/ship` again when a reviewer answers.
 
+## Several pull requests
+
+When the user names more than one pull request or branch, run one loop for each, in parallel subagents when your harness has them. Give each its own worktree on that branch, never a shared checkout. A subagent's working directory can reset between commands, so tell it to run every command against the worktree's absolute path. Tell each to stop at `ready`, `done`, `stop` or `park`, or at a question only the user can answer, and to send any update after its final report as a message, since some harnesses deliver one report per run. Relay each result to the user as it lands, then give one table across the pull requests.
+
 ## Rules
 
 - Never merge the pull request, never enable auto-merge, and never close it.
