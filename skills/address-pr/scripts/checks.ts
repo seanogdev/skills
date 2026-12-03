@@ -1,0 +1,113 @@
+#!/usr/bin/env node
+// Wait for the checks on a PR's head, then list each failing one with its run and job, and how the same
+// workflow ran on the base. Progress goes to stderr, the result to stdout as JSON.
+// Usage: checks.ts [PR] [--timeout <minutes>]   (PR: number, url or branch; defaults to the current branch's PR)
+
+import { setTimeout } from 'node:timers/promises';
+
+import { checksState, die as dieBase, DieError, errText, gh, jobOf } from './lib.ts';
+import type { Check } from './lib.ts';
+
+const POLL_MS = 30_000;
+// Right after a push GitHub reports no checks for a while, before the runs register.
+const NO_CHECKS_GRACE_MS = 120_000;
+
+function die(msg: string): never {
+  return dieBase('checks.ts', msg);
+}
+
+async function read(url: string): Promise<Check[]> {
+  try {
+    return JSON.parse(await gh(['pr', 'checks', url, '--json', 'name,bucket,link,workflow'])) as Check[];
+  } catch (error) {
+    // gh exits non-zero while a check is pending or failing, with the JSON still on stdout.
+    const out = (error as { stdout?: string }).stdout?.trim();
+    if (out?.startsWith('[')) return JSON.parse(out) as Check[];
+    if (/no checks reported/u.test(errText(error))) return [];
+    throw error;
+  }
+}
+
+function minutes(ms: number): string {
+  return `${Math.round(ms / 60_000)}m`;
+}
+
+try {
+  const argv = process.argv.slice(2);
+  if (argv.includes('-h') || argv.includes('--help')) {
+    console.log('Usage: checks.ts [PR] [--timeout <minutes>]');
+    process.exit(0);
+  }
+  const t = argv.indexOf('--timeout');
+  const timeoutMs = (t === -1 ? 60 : Number(argv[t + 1])) * 60_000;
+  if (!(timeoutMs > 0)) die('--timeout takes a number of minutes');
+  const arg = argv.find((a, i) => !a.startsWith('--') && i !== t + 1);
+
+  let pr: { url: string; baseRefName: string; headRefOid: string };
+  try {
+    pr = JSON.parse(await gh(['pr', 'view', ...(arg ? [arg] : []), '--json', 'url,baseRefName,headRefOid']));
+  } catch (error) {
+    die(`no PR for ${arg ? `'${arg}'` : 'this branch'}: ${errText(error)}`);
+  }
+
+  const start = Date.now();
+  let checks: Check[] = [];
+  for (;;) {
+    checks = await read(pr.url);
+    const state = checksState(checks);
+    const elapsed = Date.now() - start;
+    if (state === 'failed' || state === 'passed') break;
+    if (state === 'none' && elapsed >= NO_CHECKS_GRACE_MS) break;
+    if (elapsed >= timeoutMs) break;
+    const pending = checks.filter((c) => c.bucket === 'pending').length;
+    console.error(
+      state === 'none'
+        ? `checks.ts: no checks reported yet, ${minutes(elapsed)} elapsed`
+        : `checks.ts: ${pending} of ${checks.length} checks pending, ${minutes(elapsed)} elapsed, at most ${minutes(timeoutMs - elapsed)} left`,
+    );
+    await setTimeout(POLL_MS);
+  }
+
+  const failing = await Promise.all(
+    checks
+      .filter((c) => c.bucket === 'fail' || c.bucket === 'cancel')
+      .map(async (c) => {
+        const base = c.workflow
+          ? (JSON.parse(
+              await gh([
+                'run',
+                'list',
+                '--branch',
+                pr.baseRefName,
+                '--workflow',
+                c.workflow,
+                '--limit',
+                '5',
+                '--json',
+                'conclusion,url',
+              ]).catch(() => '[]'),
+            ) as { conclusion: string; url: string }[])
+          : [];
+        return { bucket: c.bucket, name: c.name, url: c.link, workflow: c.workflow, ...jobOf(c.link), base };
+      }),
+  );
+
+  console.log(
+    JSON.stringify(
+      {
+        base: pr.baseRefName,
+        failing,
+        head: pr.headRefOid,
+        pending: checks.filter((c) => c.bucket === 'pending').map((c) => c.name),
+        pr: pr.url,
+        state: checksState(checks),
+      },
+      undefined,
+      2,
+    ),
+  );
+} catch (error) {
+  if (!(error instanceof DieError)) throw error;
+  console.error(error.message);
+  process.exit(2);
+}

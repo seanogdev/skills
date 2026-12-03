@@ -2,8 +2,15 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { answeredUrls, hidesNewComment, planActions, validateDecisions } from '../skills/address-pr/scripts/lib.ts';
-import type { Action, Decision, Feedback, Fetched, Thread } from '../skills/address-pr/scripts/lib.ts';
+import {
+  answeredUrls,
+  checksState,
+  hidesNewComment,
+  jobOf,
+  planActions,
+  validateDecisions,
+} from '../skills/address-pr/scripts/lib.ts';
+import type { Action, Check, Decision, Feedback, Fetched, Thread } from '../skills/address-pr/scripts/lib.ts';
 
 const URL = 'https://github.com/o/r/pull/1';
 
@@ -154,4 +161,18 @@ test('planActions hides an earlier me reply once nothing it answers is open', ()
 
 test('answeredUrls reads each Re line', () => {
   assert.deepEqual(answeredUrls(`- Re [a](${URL}#1): x\nnot this\n- Re [b c](${URL}#2): y`), [`${URL}#1`, `${URL}#2`]);
+});
+
+test('jobOf reads run and job ids from a check link', () => {
+  assert.deepEqual(jobOf('https://github.com/o/r/actions/runs/12/job/34'), { jobId: 34, runId: 12 });
+  assert.deepEqual(jobOf('https://github.com/o/r/actions/runs/12'), { jobId: undefined, runId: 12 });
+  assert.deepEqual(jobOf('https://ci.example.com/build/9'), {});
+});
+
+test('checksState puts pending before failed, and failed before passed', () => {
+  const c = (bucket: Check['bucket']): Check => ({ bucket, link: '', name: bucket, workflow: '' });
+  assert.equal(checksState([]), 'none');
+  assert.equal(checksState([c('fail'), c('pending')]), 'pending');
+  assert.equal(checksState([c('pass'), c('cancel')]), 'failed');
+  assert.equal(checksState([c('pass'), c('skipping')]), 'passed');
 });

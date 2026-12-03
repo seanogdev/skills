@@ -60,7 +60,7 @@ Edit `skills/address-pr/SKILL.md`, or its scripts for a `process` cause, in the 
 - `decide`: **Decide**.
 - `fix`: **Apply**, or the fix checks in **Decide**.
 - `reply`: **Reply**, or the PR description step in **Finish**.
-- `process`: **Fetch** and **Reply**, or `scripts/fetch.ts`.
+- `process`: **Fetch**, **Reply** and **CI**, or `scripts/fetch.ts`, `scripts/post.ts` and `scripts/checks.ts`.
 
 Make the smallest edit that explains the pattern. When a rule already states the principle, widen it instead of listing the case. When an edit makes the file longer, find what it replaces.
 

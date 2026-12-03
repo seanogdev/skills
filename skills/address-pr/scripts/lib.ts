@@ -190,3 +190,24 @@ export function hidesNewComment(action: Extract<Action, { kind: 'comment' }>, ac
   const hidden = new Set(actions.flatMap((a) => (a.kind === 'hide' ? [a.url] : [])));
   return action.answers.every((u) => hidden.has(u));
 }
+
+export interface Check {
+  bucket: 'pass' | 'fail' | 'pending' | 'skipping' | 'cancel';
+  link: string;
+  name: string;
+  workflow: string;
+}
+
+export function jobOf(link: string): { runId?: number; jobId?: number } {
+  const m = /\/actions\/runs\/(\d+)(?:\/job\/(\d+))?/u.exec(link);
+  return m ? { jobId: m[2] ? Number(m[2]) : undefined, runId: Number(m[1]) } : {};
+}
+
+export type ChecksState = 'none' | 'pending' | 'failed' | 'passed';
+
+export function checksState(checks: Check[]): ChecksState {
+  if (checks.length === 0) return 'none';
+  if (checks.some((c) => c.bucket === 'pending')) return 'pending';
+  if (checks.some((c) => c.bucket === 'fail' || c.bucket === 'cancel')) return 'failed';
+  return 'passed';
+}

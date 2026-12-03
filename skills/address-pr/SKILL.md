@@ -84,7 +84,7 @@ Replies are one or two sentences, outcome first. Fixed: what changed plus the li
 
 ## CI
 
-GitHub mode, when `checks` is true — after any fixes are pushed, or right away if there were none. Wait for the checks on the head with `gh pr checks N --watch --interval 30` in the background. Restart it if it stops early, including the "no checks reported" exit it gives for a few seconds after a push, but at most twice; if it still reports nothing the head has no checks, so report the check as Pending and move on. For each failing check, read `gh run view --job JOB_ID --log-failed` and find the first error, not the last line. Fix the cause and push. Out of scope when the base branch fails the same way (`gh run list --branch <base> --workflow NAME --limit 5`). If the error names infrastructure, not code, rerun once with `gh run rerun RUN_ID --failed`; a second failure is the branch's.
+GitHub mode, when `checks` is true — after any fixes are pushed, or right away if there were none. Run `node scripts/checks.ts N` in the background. It waits up to an hour for the checks on the head, printing progress to stderr, then returns `state` (`passed`, `failed`, `pending` or `none`) and each failing check with its `runId`, `jobId` and `base`: the last runs of its workflow on the base branch. `pending` and `none` are a Pending row. For each failing check, read `gh run view --job JOB_ID --log-failed` and find the first error, not the last line. Fix the cause and push. Out of scope when `base` shows the same failure; open a failing base run to confirm it is the same error. If the error names infrastructure, not code, rerun once with `gh run rerun RUN_ID --failed`; a second failure is the branch's.
 
 ## Finish
 
