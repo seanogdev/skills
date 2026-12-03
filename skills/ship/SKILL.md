@@ -1,6 +1,6 @@
 ---
 name: ship
-description: Commit and push the work on this branch, open a GitHub pull request if there is none, review the change, fix what the review finds, wait for its checks, and take every failing check, conflict and review comment to a conclusion until the pull request only waits on a person. Never merges.
+description: Commit the work on this branch, review it and fix what the review finds before anything is pushed, then push, open a GitHub pull request if there is none, wait for its checks, and take every failing check, conflict and review comment to a conclusion until the pull request only waits on a person. Never merges.
 license: MIT
 argument-hint: '[base branch]'
 disable-model-invocation: true
@@ -40,7 +40,7 @@ node <skill-folder>/scripts/ship.ts publish <base> [--title <title> --body-file 
 
 It pushes without force, opens the pull request when the branch has none, and returns `{url, created}` once GitHub shows the pull request at the local `HEAD`. When `created` is `false`, compare the description with `git diff <base>...HEAD` and update it with `gh pr edit` where the branch no longer matches it, with the same skill.
 
-**review**: every diff gets a clean local review before anything else, so each push that changes the code comes back here.
+**review**: every diff gets a clean local review before it is pushed, so the review's fixes land before a pull request, its checks or its reviewers see them. Each commit that changes the code comes back here, also on a pull request that is open.
 
 ```bash
 node <skill-folder>/scripts/ship.ts review
@@ -65,7 +65,7 @@ Record the result before you change anything:
 - Nothing to fix (no findings, or each one declined with a reason): `ship.ts review --clean`.
 - Findings to fix: `ship.ts review --found <n>`, then take them through `address-pr` as findings already in the session. It only counts the round, so it also works after you commit a fix.
 
-`ship.ts` keeps the `diffId` of each clean review in the user's cache folder (`$XDG_CACHE_HOME/ship`, or `~/.cache/ship`), so a clean merge of the base does not need a new review. When the file is gone, the next run reviews again.
+`ship.ts` keeps the `diffId` of each clean review in the user's cache folder (`$XDG_CACHE_HOME/ship`, or `~/.cache/ship`), under the branch until the pull request exists, so a clean merge of the base does not need a new review. When the file is gone, the next run reviews again.
 
 **address**: run `address-pr` on the pull request. `reason` says what it is for: a conflict, failing checks, or comments and threads with no reply from you.
 

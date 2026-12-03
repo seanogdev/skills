@@ -161,6 +161,12 @@ test('decide takes local work to a pushed pull request first', () => {
   assert.equal(decide(facts({ aheadOfRemote: null })).phase, 'publish');
 });
 
+test('decide reviews the diff before it pushes or opens a pull request', () => {
+  assert.equal(decide(facts({ diffId: 'd2', pr: null })).phase, 'review');
+  assert.equal(decide(facts({ aheadOfRemote: 1, diffId: 'd2' })).phase, 'review');
+  assert.equal(decide(facts({ diffId: 'd2', pr: null, review: { ...NO_REVIEWS, rounds: MAX_ROUNDS } })).phase, 'park');
+});
+
 test('decide ignores held files', () => {
   assert.equal(decide(facts({ unheld: 0 })).phase, 'ready');
 });

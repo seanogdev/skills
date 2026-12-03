@@ -68,14 +68,39 @@ async function fetchPr(ref: PrRef, me: string): Promise<PrFacts> {
   return toPrFacts(res.data.repository.pullRequest, me);
 }
 
-function recordPath(ref: PrRef): string {
-  const cache = process.env.XDG_CACHE_HOME || join(homedir(), '.cache');
-  return join(cache, 'ship', ref.owner, ref.repo, `${ref.number}.json`);
+interface RecordRef {
+  owner: string;
+  repo: string;
+  name: string;
 }
 
-async function readRecord(ref: PrRef): Promise<ReviewRecord> {
-  const text = await attempt(async () => readFile(recordPath(ref), 'utf8'));
-  return text === undefined ? NO_REVIEWS : parseReviewRecord(JSON.parse(text));
+function recordPath(r: RecordRef): string {
+  const cache = process.env.XDG_CACHE_HOME || join(homedir(), '.cache');
+  return join(cache, 'ship', r.owner, r.repo, `${r.name}.json`);
+}
+
+async function readRecord(refs: RecordRef[]): Promise<ReviewRecord> {
+  for (const r of refs) {
+    const text = await attempt(async () => readFile(recordPath(r), 'utf8'));
+    if (text !== undefined) return parseReviewRecord(JSON.parse(text));
+  }
+  return NO_REVIEWS;
+}
+
+async function recordRefs(ref: PrRef | undefined, branch: string, onBase: boolean): Promise<RecordRef[]> {
+  const repo =
+    ref ??
+    (await attempt(async () => {
+      const [owner = '', name = ''] = (
+        await gh(['repo', 'view', '--json', 'nameWithOwner', '--jq', '.nameWithOwner'])
+      ).split('/');
+      return { owner, repo: name };
+    }));
+  if (!repo) return [];
+  const refs: RecordRef[] = [];
+  if (ref) refs.push({ name: String(ref.number), owner: ref.owner, repo: ref.repo });
+  if (!onBase) refs.push({ name: `branch-${encodeURIComponent(branch)}`, owner: repo.owner, repo: repo.repo });
+  return refs;
 }
 
 async function diffId(base: string): Promise<string> {
@@ -113,6 +138,7 @@ async function gather(baseArg: string | undefined) {
   const [behindRemote, aheadOfRemote] = await remoteCounts(branch);
   const me = (await attempt(async () => gh(['api', 'user', '--jq', '.login']))) ?? '';
   const ref = viewed ? parsePrUrl(viewed.url) : undefined;
+  const records = await recordRefs(ref, branch, onBase);
 
   const facts: Facts = {
     ahead,
@@ -122,10 +148,10 @@ async function gather(baseArg: string | undefined) {
     now: Math.floor(Date.now() / 1000),
     onBase,
     pr: ref ? await fetchPr(ref, me) : null,
-    review: ref ? await readRecord(ref) : NO_REVIEWS,
+    review: await readRecord(records),
     unheld: changes.filter((c) => c.hold === undefined).length,
   };
-  return { base, branch, changes, facts, me, ref, root, viewed };
+  return { base, branch, changes, facts, me, record: records[0], ref, root, viewed };
 }
 
 type Gathered = Awaited<ReturnType<typeof gather>>;
@@ -220,7 +246,7 @@ async function publish(args: string[]): Promise<void> {
   console.log(JSON.stringify({ created, url: await waitForHead(branch) }));
 }
 
-async function recordReview(ref: PrRef, record: ReviewRecord, diff: string, clean: boolean): Promise<void> {
+async function recordReview(ref: RecordRef, record: ReviewRecord, diff: string, clean: boolean): Promise<void> {
   const head = await git(['rev-parse', 'HEAD']);
   const next = addReview(record, diff, head, clean);
   const path = recordPath(ref);
@@ -244,21 +270,14 @@ async function review(args: string[]): Promise<void> {
   });
   const result = reviewResult(values.clean, values.found);
   const g = await gather(positionals[0]);
-  const { facts, ref } = g;
-  if (!ref || !facts.pr) die('no pull request: run publish first');
-  if (result === false) {
-    await recordReview(ref, facts.review, facts.diffId, false);
-    return;
-  }
-  if (facts.unheld > 0 || facts.aheadOfRemote !== 0) {
-    die(result ? 'the branch changed after the review: push, then review again' : 'commit and push before you review');
-  }
+  const { facts, record } = g;
+  if (!record) die('no branch to review: run next');
   if (facts.diffId === '') die('the branch has no diff from the base');
-
   if (result !== undefined) {
-    await recordReview(ref, facts.review, facts.diffId, result);
+    await recordReview(record, facts.review, facts.diffId, result);
     return;
   }
+  if (facts.unheld > 0) die('commit before you review');
   const since = facts.review.lastReviewedCommit;
   const range = `origin/${g.base}...HEAD`;
   console.log(

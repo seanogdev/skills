@@ -267,6 +267,13 @@ const wait = (reason: string): Decision => ({ exit: 20, phase: 'watch', reason }
 
 type Rule<T> = (f: Facts, pr: T) => Decision | undefined;
 
+function reviewRule(f: Facts): Decision | undefined {
+  if (f.diffId === '' || f.review.reviewed.includes(f.diffId)) return undefined;
+  return f.review.rounds >= MAX_ROUNDS
+    ? end('park', `${f.review.rounds} review rounds without a clean review`)
+    : act('review', 'this diff has no clean local review');
+}
+
 const LOCAL_RULES: Rule<PrFacts | null>[] = [
   (_, pr) => (pr && pr.state !== 'OPEN' ? end('done', `the pull request is ${pr.state.toLowerCase()}`) : undefined),
   (f, pr) => (!pr && f.unheld === 0 && f.ahead === 0 ? end('stop', 'nothing to ship') : undefined),
@@ -276,17 +283,13 @@ const LOCAL_RULES: Rule<PrFacts | null>[] = [
     f.behindRemote > 0
       ? act('pull', `the remote branch has ${f.behindRemote} commit(s) that HEAD does not`)
       : undefined,
+  (_, pr) => (pr?.conflicting ? act('address', 'the pull request conflicts with the base') : undefined),
+  (f) => reviewRule(f),
   (_, pr) => (pr ? undefined : act('publish', 'no open pull request')),
   (f) => (f.aheadOfRemote === 0 ? undefined : act('publish', 'HEAD is not pushed')),
 ];
 
 const PR_RULES: Rule<PrFacts>[] = [
-  (_, pr) => (pr.conflicting ? act('address', 'the pull request conflicts with the base') : undefined),
-  (f) => {
-    if (f.diffId === '' || f.review.reviewed.includes(f.diffId)) return;
-    if (f.review.rounds >= MAX_ROUNDS) return end('park', `${f.review.rounds} review rounds without a clean review`);
-    return act('review', 'this diff has no clean local review');
-  },
   (_, pr) => (pr.failing.length > 0 ? act('address', `failing checks: ${pr.failing.join(', ')}`) : undefined),
   (_, pr) => (pr.unanswered > 0 ? act('address', `${pr.unanswered} comment(s) or thread(s) with no reply`) : undefined),
   (f, pr) =>
