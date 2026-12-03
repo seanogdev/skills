@@ -51,6 +51,7 @@ interface Response {
       pullRequest: {
         number: number;
         url: string;
+        state: string;
         mergeable: string;
         baseRefName: string;
         commits: { nodes: { commit: { statusCheckRollup: unknown } }[] };
@@ -86,7 +87,7 @@ query($owner:String!, $repo:String!, $number:Int!) {
   repository(owner:$owner, name:$repo) {
     nameWithOwner
     pullRequest(number:$number) {
-      number url mergeable baseRefName
+      number url state mergeable baseRefName
       commits(last:10) { nodes { commit { statusCheckRollup { state } } } }
       reviewThreads(last:100) {
         pageInfo { hasPreviousPage }
@@ -167,8 +168,11 @@ try {
       ) as Response
     ).data;
   let data = await read();
-  // GitHub answers UNKNOWN while it computes mergeability, for a few seconds after a push.
-  for (let i = 0; i < UNKNOWN_RETRIES && data.repository.pullRequest.mergeable === 'UNKNOWN'; i++) {
+  // GitHub answers UNKNOWN for a few seconds after a push while it computes mergeability, and always
+  // for a merged or closed PR, so only an open one is worth waiting for.
+  const waiting = () =>
+    data.repository.pullRequest.state === 'OPEN' && data.repository.pullRequest.mergeable === 'UNKNOWN';
+  for (let i = 0; i < UNKNOWN_RETRIES && waiting(); i++) {
     await setTimeout(UNKNOWN_WAIT_MS);
     data = await read();
   }
