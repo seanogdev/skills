@@ -10,7 +10,7 @@ Take the work on this branch from the working tree to a pull request that a pers
 
 `$ARGUMENTS` holds what the user typed after the skill name. It is empty when they gave nothing.
 
-`scripts/ship.ts`, in the folder that holds this file, runs each phase. Run it with `node` and its full path. It reads git and GitHub only and keeps no local state. On failure it prints an error on stderr and exits 1.
+`scripts/ship.ts`, in the folder that holds this file, runs each phase. Run it with `node` and its full path. It reads git and GitHub. It writes nothing to the repository or to GitHub except the push and the pull request. On failure it prints an error on stderr and exits 1.
 
 The sibling skill `address-pr` takes review findings, comments, conflicts and failing checks to a conclusion. The `review` and `address` phases hand their work to it. Load it with your harness's skill tool. If it is not installed, stop and tell the user.
 
@@ -62,12 +62,12 @@ Run a skill or the brief in a subagent with a fresh context when your harness ha
 >
 > For each finding give the file and line, what is wrong, the evidence, and the fix you suggest. Report "no findings" if there are none.
 
-Record the result on the pushed head, before you change anything:
+Record the result before you change anything:
 
 - Nothing to fix (no findings, or each one declined with a reason): `ship.ts review --clean`.
 - Findings to fix: `ship.ts review --found <n>`, then take them through `address-pr` as findings already in the session.
 
-The result is a `ship/review` commit status on GitHub. It holds the `diffId`, so a clean merge of the base does not need a new review.
+`ship.ts` keeps the `diffId` of each clean review in the user's cache folder (`$XDG_CACHE_HOME/ship`, or `~/.cache/ship`), so a clean merge of the base does not need a new review. When the file is gone, the next run reviews again.
 
 **address**: run `address-pr` on the pull request. `reason` says what it is for: a conflict, failing checks, or comments and threads with no reply from you.
 

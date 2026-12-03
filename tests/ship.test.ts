@@ -3,10 +3,13 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import {
+  addReview,
   decide,
   holdReason,
   MAX_ROUNDS,
+  NO_REVIEWS,
   parsePrUrl,
+  parseReviewRecord,
   parseStatus,
   pickBase,
   toPrFacts,
@@ -20,7 +23,6 @@ const bot = { __typename: 'Bot', login: 'ci' };
 function gql(over: Partial<GqlPr> = {}): GqlPr {
   return {
     comments: { nodes: [] },
-    commits: { nodes: [] },
     head: { nodes: [{ commit: { committedDate: '2026-12-01T00:00:00Z', statusCheckRollup: null } }] },
     headRefOid: 'abc',
     mergeable: 'MERGEABLE',
@@ -37,10 +39,7 @@ function prFacts(over: Partial<PrFacts> = {}): PrFacts {
     deadline: 2_000_000_000,
     failing: [],
     head: 'abc',
-    lastReviewedCommit: 'abc',
     pending: [],
-    reviewed: ['d1'],
-    rounds: 0,
     state: 'OPEN',
     unanswered: 0,
     ...over,
@@ -56,14 +55,9 @@ function facts(over: Partial<Facts> = {}): Facts {
     now: 1_900_000_000,
     onBase: false,
     pr: prFacts(),
+    review: { lastReviewedCommit: 'abc', reviewed: ['d1'], rounds: 0 },
     unheld: 0,
     ...over,
-  };
-}
-
-function commit(oid: string, state?: string, description = oid) {
-  return {
-    commit: { oid, status: state ? { contexts: [{ context: 'ship/review', description, state }] } : null },
   };
 }
 
@@ -82,7 +76,6 @@ test('toPrFacts sorts checks into failing and pending, once each, without its ow
     { conclusion: 'TIMED_OUT', name: 'test', status: 'COMPLETED' },
     { context: 'deploy', state: 'ERROR' },
     { context: 'coverage', state: 'PENDING' },
-    { context: 'ship/review', state: 'FAILURE' },
   ];
   const got = toPrFacts(
     gql({
@@ -139,24 +132,19 @@ test('toPrFacts counts feedback from people newer than my last reply, and thread
   assert.equal(got.unanswered, 4);
 });
 
-test('toPrFacts reads clean reviews and counts the failed rounds since the last one', () => {
-  const got = toPrFacts(
-    gql({
-      commits: {
-        nodes: [
-          commit('a', 'FAILURE'),
-          commit('b', 'SUCCESS', 'd1'),
-          commit('c', 'FAILURE'),
-          commit('d', 'FAILURE'),
-          commit('e'),
-        ],
-      },
-    }),
-    'me',
-  );
-  assert.deepEqual(got.reviewed, ['d1']);
-  assert.equal(got.lastReviewedCommit, 'b');
-  assert.equal(got.rounds, 2);
+test('addReview records a clean diff and resets the rounds, and counts a round with findings', () => {
+  const once = addReview(NO_REVIEWS, 'd1', 'h1', false);
+  assert.deepEqual(once, { lastReviewedCommit: null, reviewed: [], rounds: 1 });
+  assert.deepEqual(addReview(once, 'd2', 'h2', true), { lastReviewedCommit: 'h2', reviewed: ['d2'], rounds: 0 });
+});
+
+test('parseReviewRecord falls back to no reviews on a bad file', () => {
+  assert.deepEqual(parseReviewRecord('nope'), NO_REVIEWS);
+  assert.deepEqual(parseReviewRecord({ reviewed: ['d1', 3], rounds: 'x' }), {
+    lastReviewedCommit: null,
+    reviewed: ['d1'],
+    rounds: 0,
+  });
 });
 
 test('decide ends when the pull request is merged or closed, or there is nothing to ship', () => {
@@ -191,12 +179,12 @@ test('decide reviews every diff that has no clean review, before checks and comm
 });
 
 test('decide parks after too many review rounds', () => {
-  assert.equal(decide(facts({ diffId: 'd2', pr: prFacts({ rounds: MAX_ROUNDS }) })).exit, 0);
-  assert.equal(decide(facts({ diffId: 'd2', pr: prFacts({ rounds: MAX_ROUNDS }) })).phase, 'park');
+  assert.equal(decide(facts({ diffId: 'd2', review: { ...NO_REVIEWS, rounds: MAX_ROUNDS } })).exit, 0);
+  assert.equal(decide(facts({ diffId: 'd2', review: { ...NO_REVIEWS, rounds: MAX_ROUNDS } })).phase, 'park');
 });
 
 test('decide skips review when the branch has no diff', () => {
-  assert.equal(decide(facts({ diffId: '', pr: prFacts({ reviewed: [] }) })).phase, 'watch');
+  assert.equal(decide(facts({ diffId: '', review: NO_REVIEWS })).phase, 'watch');
 });
 
 test('decide addresses failing checks and unanswered feedback, then waits', () => {

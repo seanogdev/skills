@@ -1,32 +1,37 @@
 #!/usr/bin/env node
-// One command for each phase of /ship. Reads git and GitHub only; keeps no local state.
+// One command for each phase of /ship. Reads git and GitHub. The only state is the review record, in the
+// user's cache folder: each diff that passed a local review, so that each new diff gets one.
 // Usage:
 //   ship.ts next [base]                                 the phase to do now, as JSON; exit 10 act, 20 wait, 0 end
 //   ship.ts publish <base> [--title <t> --body-file <f>] push, open the PR if none, wait for GitHub to show HEAD
-//   ship.ts review [base] [--clean | --found <n>]       the range to review; record the result as a commit status
+//   ship.ts review [base] [--clean | --found <n>]       the range to review; record the result
 //   ship.ts watch [base] [interval-seconds]             poll GitHub until the phase is no longer watch
 
 import { existsSync } from 'node:fs';
-import { join } from 'node:path';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { homedir } from 'node:os';
+import { dirname, join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { parseArgs } from 'node:util';
 
 import {
+  addReview,
   attempt,
   decide,
   errText,
   gh,
   git,
   gitWithInput,
+  NO_REVIEWS,
   parsePrUrl,
+  parseReviewRecord,
   parseStatus,
   pickBase,
   QUERY,
-  REVIEW_CONTEXT,
   TEMPLATES,
   toPrFacts,
 } from './lib.ts';
-import type { Facts, GqlPr, PrFacts, PrRef } from './lib.ts';
+import type { Facts, GqlPr, PrFacts, PrRef, ReviewRecord } from './lib.ts';
 
 function die(msg: string): never {
   console.error(`ship.ts: ${msg}`);
@@ -61,6 +66,16 @@ async function fetchPr(ref: PrRef, me: string): Promise<PrFacts> {
   ]);
   const res = JSON.parse(out) as { data: { repository: { pullRequest: GqlPr } } };
   return toPrFacts(res.data.repository.pullRequest, me);
+}
+
+function recordPath(ref: PrRef): string {
+  const cache = process.env.XDG_CACHE_HOME || join(homedir(), '.cache');
+  return join(cache, 'ship', ref.owner, ref.repo, `${ref.number}.json`);
+}
+
+async function readRecord(ref: PrRef): Promise<ReviewRecord> {
+  const text = await attempt(async () => readFile(recordPath(ref), 'utf8'));
+  return text === undefined ? NO_REVIEWS : parseReviewRecord(JSON.parse(text));
 }
 
 async function diffId(base: string): Promise<string> {
@@ -107,6 +122,7 @@ async function gather(baseArg: string | undefined) {
     now: Math.floor(Date.now() / 1000),
     onBase,
     pr: ref ? await fetchPr(ref, me) : null,
+    review: ref ? await readRecord(ref) : NO_REVIEWS,
     unheld: changes.filter((c) => c.hold === undefined).length,
   };
   return { base, branch, changes, facts, me, ref, root, viewed };
@@ -116,14 +132,13 @@ type Gathered = Awaited<ReturnType<typeof gather>>;
 
 function prSummary(g: Gathered, pr: PrFacts | null) {
   if (!g.viewed || !pr) return null;
-  const { deadline, failing, pending, rounds, state, unanswered } = pr;
+  const { deadline, failing, pending, state, unanswered } = pr;
   return {
     deadline,
     failing,
     mine: g.me === '' ? null : g.viewed.author.login === g.me,
     number: g.viewed.number,
     pending,
-    rounds,
     state,
     unanswered,
     url: g.viewed.url,
@@ -140,6 +155,7 @@ function report(g: Gathered, facts = g.facts): number {
     changes: g.changes,
     diffId: facts.diffId,
     pr: prSummary(g, facts.pr),
+    reviewRounds: facts.review.rounds,
     template: TEMPLATES.find((t) => existsSync(join(g.root, t))) ?? null,
   };
   console.log(JSON.stringify(output, null, 2));
@@ -204,32 +220,20 @@ async function publish(args: string[]): Promise<void> {
   console.log(JSON.stringify({ created, url: await waitForHead(branch) }));
 }
 
-async function recordReview(ref: PrRef, diff: string, state: 'success' | 'failure'): Promise<void> {
+async function recordReview(ref: PrRef, record: ReviewRecord, diff: string, clean: boolean): Promise<void> {
   const head = await git(['rev-parse', 'HEAD']);
-  try {
-    await gh([
-      'api',
-      '-X',
-      'POST',
-      `repos/${ref.owner}/${ref.repo}/statuses/${head}`,
-      '-f',
-      `state=${state}`,
-      '-f',
-      `context=${REVIEW_CONTEXT}`,
-      '-f',
-      `description=${diff}`,
-    ]);
-  } catch (error) {
-    die(`could not record the review: ${errText(error)}`);
-  }
-  console.log(JSON.stringify({ diffId: diff, head, state }));
+  const next = addReview(record, diff, head, clean);
+  const path = recordPath(ref);
+  await mkdir(dirname(path), { recursive: true });
+  await writeFile(path, `${JSON.stringify(next, null, 2)}\n`);
+  console.log(JSON.stringify({ clean, diffId: diff, head, rounds: next.rounds }));
 }
 
-function reviewResult(clean: boolean | undefined, found: string | undefined): 'success' | 'failure' | undefined {
+function reviewResult(clean: boolean | undefined, found: string | undefined): boolean | undefined {
   if (!clean && found === undefined) return undefined;
   const n = Number(found ?? 0);
   if (clean === (found !== undefined) || !Number.isInteger(n) || n < 0) die('give either --clean or --found <number>');
-  return clean || n === 0 ? 'success' : 'failure';
+  return clean || n === 0;
 }
 
 async function review(args: string[]): Promise<void> {
@@ -245,14 +249,19 @@ async function review(args: string[]): Promise<void> {
   if (facts.unheld > 0 || facts.aheadOfRemote !== 0) die('commit and push before you review');
   if (facts.diffId === '') die('the branch has no diff from the base');
 
-  if (result) {
-    await recordReview(ref, facts.diffId, result);
+  if (result !== undefined) {
+    await recordReview(ref, facts.review, facts.diffId, result);
     return;
   }
-  const since = facts.pr.lastReviewedCommit;
+  const since = facts.review.lastReviewedCommit;
   const range = `origin/${g.base}...HEAD`;
   console.log(
-    JSON.stringify({ diffId: facts.diffId, focus: since ? `${since}..HEAD` : null, range, rounds: facts.pr.rounds }),
+    JSON.stringify({
+      diffId: facts.diffId,
+      focus: since ? `${since}..HEAD` : null,
+      range,
+      rounds: facts.review.rounds,
+    }),
   );
 }
 

@@ -45,7 +45,6 @@ export function errText(e: unknown): string {
 
 export const WATCH_DAYS = 7;
 export const MAX_ROUNDS = 3;
-export const REVIEW_CONTEXT = 'ship/review';
 
 export const TEMPLATES = [
   '.github/pull_request_template.md',
@@ -121,7 +120,6 @@ export const QUERY = `query($o:String!,$r:String!,$n:Int!){repository(owner:$o,n
   comments(last:100){nodes{author{__typename login} createdAt isMinimized}}
   reviews(last:100){nodes{author{__typename login} submittedAt body state isMinimized}}
   reviewThreads(first:100){nodes{isResolved comments(last:1){nodes{author{login}}}}}
-  commits(last:100){nodes{commit{oid status{contexts{context state description}}}}}
   head:commits(last:1){nodes{commit{committedDate statusCheckRollup{contexts(first:100){nodes{
     ... on CheckRun{name status conclusion}
     ... on StatusContext{context state}
@@ -140,14 +138,6 @@ export interface GqlPr {
     nodes: { author: Author; submittedAt: string | null; body: string; state: string; isMinimized: boolean }[];
   };
   reviewThreads: { nodes: { isResolved: boolean; comments: { nodes: { author: Author }[] } }[] };
-  commits: {
-    nodes: {
-      commit: {
-        oid: string;
-        status: { contexts: { context: string; state: string; description: string | null }[] } | null;
-      };
-    }[];
-  };
   head: {
     nodes: {
       commit: { committedDate: string; statusCheckRollup: { contexts: { nodes: CheckContext[] } } | null };
@@ -162,9 +152,6 @@ export interface PrFacts {
   failing: string[];
   pending: string[];
   unanswered: number;
-  reviewed: string[];
-  lastReviewedCommit: string | null;
-  rounds: number;
   deadline: number;
 }
 
@@ -180,9 +167,7 @@ function checkState(c: CheckContext): { name: string; state: 'failing' | 'pendin
 }
 
 function checkNames(head: GqlPr['head']['nodes'][number]['commit'] | undefined) {
-  const checks = (head?.statusCheckRollup?.contexts.nodes ?? [])
-    .map((c) => checkState(c))
-    .filter((c) => c.name !== REVIEW_CONTEXT);
+  const checks = (head?.statusCheckRollup?.contexts.nodes ?? []).map((c) => checkState(c));
   const names = (state: string): string[] =>
     [...new Set(checks.filter((c) => c.state === state).map((c) => c.name))].toSorted();
   return { failing: names('failing'), pending: names('pending') };
@@ -210,28 +195,33 @@ function countUnanswered(pr: GqlPr, me: string): number {
   return comments.length + reviews.length + threads.length;
 }
 
-function reviewHistory(commits: GqlPr['commits']['nodes']) {
-  const reviewed: string[] = [];
-  let lastReviewedCommit: string | null = null;
-  let rounds = 0;
-  for (const { commit } of commits) {
-    const status = commit.status?.contexts.find((c) => c.context === REVIEW_CONTEXT);
-    if (status?.state === 'SUCCESS' && status.description) {
-      reviewed.push(status.description);
-      lastReviewedCommit = commit.oid;
-      rounds = 0;
-    } else if (status?.state === 'FAILURE') {
-      rounds += 1;
-    }
-  }
-  return { lastReviewedCommit, reviewed, rounds };
+export interface ReviewRecord {
+  reviewed: string[];
+  lastReviewedCommit: string | null;
+  rounds: number;
+}
+
+export const NO_REVIEWS: ReviewRecord = { lastReviewedCommit: null, reviewed: [], rounds: 0 };
+
+export function parseReviewRecord(json: unknown): ReviewRecord {
+  if (typeof json !== 'object' || json === null) return NO_REVIEWS;
+  const r = json as Partial<ReviewRecord>;
+  return {
+    lastReviewedCommit: typeof r.lastReviewedCommit === 'string' ? r.lastReviewedCommit : null,
+    reviewed: Array.isArray(r.reviewed) ? r.reviewed.filter((x) => typeof x === 'string') : [],
+    rounds: typeof r.rounds === 'number' ? r.rounds : 0,
+  };
+}
+
+export function addReview(record: ReviewRecord, diffId: string, head: string, clean: boolean): ReviewRecord {
+  if (clean) return { lastReviewedCommit: head, reviewed: [...new Set([...record.reviewed, diffId])], rounds: 0 };
+  return { ...record, rounds: record.rounds + 1 };
 }
 
 export function toPrFacts(pr: GqlPr, me: string): PrFacts {
   const head = pr.head.nodes[0]?.commit;
   return {
     ...checkNames(head),
-    ...reviewHistory(pr.commits.nodes),
     conflicting: pr.mergeable === 'CONFLICTING',
     deadline: Math.floor(Date.parse(head?.committedDate ?? '') / 1000) + WATCH_DAYS * 86_400,
     head: pr.headRefOid,
@@ -249,6 +239,7 @@ export interface Facts {
   diffId: string;
   now: number;
   pr: PrFacts | null;
+  review: ReviewRecord;
 }
 
 export type Phase =
@@ -291,9 +282,9 @@ const LOCAL_RULES: Rule<PrFacts | null>[] = [
 const PR_RULES: Rule<PrFacts>[] = [
   (f, pr) => (f.now >= pr.deadline ? end('done', `no push for ${WATCH_DAYS} days`) : undefined),
   (_, pr) => (pr.conflicting ? act('address', 'the pull request conflicts with the base') : undefined),
-  (f, pr) => {
-    if (f.diffId === '' || pr.reviewed.includes(f.diffId)) return;
-    if (pr.rounds >= MAX_ROUNDS) return end('park', `${pr.rounds} review rounds without a clean review`);
+  (f) => {
+    if (f.diffId === '' || f.review.reviewed.includes(f.diffId)) return;
+    if (f.review.rounds >= MAX_ROUNDS) return end('park', `${f.review.rounds} review rounds without a clean review`);
     return act('review', 'this diff has no clean local review');
   },
   (_, pr) => (pr.failing.length > 0 ? act('address', `failing checks: ${pr.failing.join(', ')}`) : undefined),
