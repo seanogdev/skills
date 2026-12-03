@@ -6,11 +6,14 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 
-import { indexDiff, parseArgs, scoreRisk } from './lib.ts';
+import { indexDiff, parseArgs, pool, scoreRisk } from './lib.ts';
 import type { Pr } from './types.ts';
 
 // eslint-disable-next-line typescript/strict-void-return -- promisify resolves execFile's callback overload
 const run = promisify(execFile);
+
+// Each PR starts two gh processes; this keeps a 50-PR list from starting 100 at once.
+const PRS_AT_ONCE = 8;
 
 async function gh(args: string[]): Promise<string> {
   const { stdout } = await run('gh', args, { maxBuffer: 64 * 1024 * 1024 });
@@ -76,12 +79,15 @@ async function saveDiff(p: Listed, dir: string): Promise<Pick<Pr, 'diff' | 'diff
 }
 
 async function detail(p: Listed, viewer: string, diffs: string | undefined): Promise<Pr> {
-  const raw = await gh(['pr', 'view', String(p.number), '-R', p.repo, '--json', 'additions,deletions,body,files']);
+  const [raw, saved] = await Promise.all([
+    gh(['pr', 'view', String(p.number), '-R', p.repo, '--json', 'additions,deletions,body,files']),
+    diffs === undefined ? {} : saveDiff(p, diffs),
+  ]);
   const d = JSON.parse(raw) as Detail;
   const files = d.files.map((f) => f.path);
   const { risk, signals } = scoreRisk(files, d.additions, d.deletions);
   return {
-    ...(diffs === undefined ? {} : await saveDiff(p, diffs)),
+    ...saved,
     additions: d.additions,
     author: p.author.login,
     baseRisk: risk,
@@ -102,7 +108,7 @@ async function detail(p: Listed, viewer: string, diffs: string | undefined): Pro
 try {
   const { user, repo, diffs } = parseArgs(process.argv.slice(2));
   const [listed, viewer] = await Promise.all([list(user, repo), gh(['api', 'user', '-q', '.login'])]);
-  const prs = await Promise.all(listed.map(async (p) => detail(p, viewer, diffs)));
+  const prs = await pool(listed, PRS_AT_ONCE, async (p) => detail(p, viewer, diffs));
   console.log(JSON.stringify(prs, undefined, 2));
 } catch (error) {
   const e = error as { stderr?: string; message?: string };

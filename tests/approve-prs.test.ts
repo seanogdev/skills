@@ -7,6 +7,7 @@ import {
   chunk,
   indexDiff,
   parseArgs,
+  pool,
   renderTable,
   reviewArgs,
   scoreRisk,
@@ -199,4 +200,20 @@ test('reviewArgs reads the body from stdin only when there is one', () => {
     '--body-file',
     '-',
   ]);
+});
+
+test('pool keeps at most the limit in flight and keeps the order of results', async () => {
+  let running = 0;
+  let peak = 0;
+  const out = await pool([5, 1, 4, 2, 3], 3, async (n) => {
+    running += 1;
+    peak = Math.max(peak, running);
+    await new Promise((r) => {
+      setTimeout(r, n);
+    });
+    running -= 1;
+    return n * 10;
+  });
+  assert.equal(peak, 3);
+  assert.deepEqual(out, [50, 10, 40, 20, 30]);
 });

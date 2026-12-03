@@ -236,3 +236,16 @@ export function reviewArgs(pr: Pr, d: Decision): string[] {
   if (d.action !== 'approve') args.push('--body-file', '-');
   return args;
 }
+
+export async function pool<T, R>(items: T[], limit: number, fn: (item: T) => Promise<R>): Promise<R[]> {
+  const out: R[] = Array.from({ length: items.length });
+  let next = 0;
+  async function worker(): Promise<void> {
+    while (next < items.length) {
+      const i = next++;
+      out[i] = await fn(items[i]);
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, async () => worker()));
+  return out;
+}
