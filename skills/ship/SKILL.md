@@ -10,41 +10,39 @@ Take the work on this branch from the working tree to a pull request that a pers
 
 `$ARGUMENTS` holds what the user typed after the skill name. It is empty when they gave nothing.
 
+The scripts are in `scripts/`, in the folder that holds this file. Run each with `node` and its full path. Each prints JSON or one line, and on failure an error on stderr with exit code 1.
+
 The sibling skill `address-pr` takes review findings, comments, conflicts and failing checks to a conclusion. Steps 4 and 5 hand their work to it. Load it with your harness's skill tool. If it is not installed, stop and tell the user.
 
-## 1. Find the branch
+## 1. Read the context
 
-Pick the base. A branch in `$ARGUMENTS` wins, with a leading remote name such as `origin/` removed. Then the base of an open pull request for this branch: `gh pr view --json baseRefName,url,state,author`. Then the remote default branch: `git symbolic-ref refs/remotes/origin/HEAD`.
+```bash
+node <skill-folder>/scripts/context.ts [$ARGUMENTS]
+```
 
-Find the pull request. `gh pr view` without an argument finds the open pull request for the current branch. A closed or merged one does not count: the push in step 3 opens a new one.
+Keep its output. It gives `branch`, `base`, `onBase`, `ahead` (commits on the branch that the base does not have), `pr` (the open pull request, or `null`), `changes` (uncommitted files), `template` (the pull request template, or `null`) and `deadline` (the end of the watch, in epoch seconds).
 
-When the pull request's author is not the signed-in user (`gh api user --jq .login`), ask before you push to it.
-
-When the current branch is the base, make a new branch for the work. Name it for what the change does, and follow the repository's naming rules for branches.
+- `pr.mine` is `false`: ask before you push to someone else's pull request.
+- `onBase` is `true` and there is work to ship: make a new branch named for what the change does, following the repository's naming rules for branches.
+- `changes` is empty and `ahead` is 0: stop and tell the user that there is nothing to ship.
 
 ## 2. Commit
 
-Read `git status` and `git diff`. Commit the work of this change. Stage each file by its path, never with `git add -A` or `git add .`.
+Read `git diff` for the files in `changes`. Commit the work of this change in small commits that each do one thing. Stage each file by its path. Follow the repository's rules for commit messages.
 
-Leave these out unless the user named them, or this session made them for this change. Ask about each one that you leave out:
-
-- A file that may hold a secret: `.env` files, keys, tokens, credentials.
-- A file that sets rules for tools or agents: CI workflows, git hooks, `CODEOWNERS`, `AGENTS.md`, `CLAUDE.md`, the `.claude/` folder, `.mcp.json`.
-- A build output, a log, or a large binary that the repository does not track today.
-
-Split the work into small commits that each do one thing. Follow the repository's rules for commit messages.
-
-When nothing is staged and the branch has no commit ahead of the base, stop and tell the user that there is nothing to ship.
+Leave out each file with a `hold` (`secret` or `rules`) unless the user named it or this session made it for this change. Leave out build output, logs and large binaries that the repository does not track today. Ask the user about each file that you leave out.
 
 ## 3. Push and open the pull request
 
-Push: `git push -u origin HEAD`. Never force-push.
+When `pr` is `null`, write the title and the body first. Fill `template` when it has one. Write the body for a reader who was not in this session. Say what the change does and why before you say how. Follow the repository's and the user's rules for pull requests. Put the body in a file.
 
-When there is no open pull request, open one against the base with `gh pr create --base <base> --title <title> --body-file <file>`. Fill the repository's pull request template when it has one (`.github/pull_request_template.md` and the other places GitHub reads). Write the body for a reader who was not in this session. Say what the change does and why before you say how. Follow the repository's and the user's rules for pull requests.
+```bash
+node <skill-folder>/scripts/publish.ts <base> [--title <title> --body-file <file>]
+```
 
-When an open pull request exists, compare its description with `git diff <base>...HEAD`. Update the description where the branch no longer matches it.
+It pushes without force, opens the pull request when the branch has none, and returns `{url, created}` once GitHub shows the pull request at the local `HEAD`.
 
-Step 3 is done when `gh pr view --json url,headRefOid` shows the pull request at the local `HEAD`.
+When `created` is `false`, compare the description with `git diff <base>...HEAD`. Update it with `gh pr edit` where the branch no longer matches it.
 
 ## 4. Review
 
@@ -58,26 +56,23 @@ Get a review from a reviewer who did not write the change. Dispatch a subagent w
 
 The review is done when it returns findings or an explicit "no findings".
 
-Take the findings through `address-pr` as findings already in the session. Then push the fixes.
+Take the findings through `address-pr` as findings already in the session. Then run `publish.ts <base>` again to push the fixes.
 
 ## 5. Watch
 
-Record the deadline once, when this step first starts: 7 days from now, as epoch seconds (`date +%s` plus 604800).
-
-Repeat this loop until the pull request is merged or closed, or the deadline passes:
+Repeat this loop until the pull request is merged or closed, or the `deadline` from step 1 passes:
 
 1. Run `address-pr` on the pull request. It handles new comments, conflicts and failing checks, and waits for the checks on the head.
-2. Start the watcher in the background, so that the session stays free and you get notified when it exits. `scripts/watch.sh` is in the folder that holds this file. Use its full path:
+2. Start the watcher in the background, so that the session stays free and you get notified when it exits:
 
    ```bash
-   bash <skill-folder>/scripts/watch.sh <pr-url> <deadline>
+   node <skill-folder>/scripts/watch.ts <pr-url> <deadline>
    ```
 
    It polls the pull request each minute. It prints one line and exits when something changes:
-   - `merged` or `closed`: go to step 6.
-   - `deadline`: go to step 6.
-   - `changed: ...`: it names each field that changed. A new comment or review, a failing check, a new head commit, or a change between conflicting and mergeable. Go back to item 1.
-   - `error: ...`: read it, fix the cause if it is local, such as an expired `gh` sign-in, and start the watcher again. If you cannot fix it, go to step 6.
+   - `merged`, `closed` or `deadline`: go to step 6.
+   - `changed: ...`: one line for each field that changed, from a new comment or review, a failing check, a new head commit, or a change between conflicting and mergeable. Go back to item 1.
+   - `error: ...`: fix the cause if it is local, such as an expired `gh` sign-in, and start the watcher again. If you cannot fix it, go to step 6.
 
 Between passes, tell the user in one line what changed and what you did about it.
 
