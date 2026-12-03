@@ -128,7 +128,7 @@ export interface Review {
 }
 
 // updateMerge: the oldest merge commit after the old head on the first-parent line, if any.
-export function reviewPlan(since: string, isAncestor: boolean, updateMerge: string | undefined): Review {
+export function reviewPlan(since: string, isAncestor: boolean, updateMerge?: string): Review {
   if (!isAncestor) {
     return { commands: [`git range-diff ${since}...HEAD`], push: 'git push --force-with-lease', update: 'rebase' };
   }
