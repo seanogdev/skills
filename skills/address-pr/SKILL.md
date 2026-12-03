@@ -34,7 +34,7 @@ In a thread the first comment is the feedback and the rest is the discussion so 
 
 ## Conflicts
 
-GitHub mode. If `mergeable` is `CONFLICTING`, merge the base (`base` from `fetch.ts`) into the branch first: `git fetch origin <base> && git merge FETCH_HEAD`. Fetch it, don't merge a bare local `<base>` that may be stale or missing, and don't rebase, which breaks the commit links in earlier replies. Keep both sides' intent in each conflict, and push. `UNKNOWN` means GitHub is still computing it: wait a few seconds before re-fetching. In both cases run `fetch.ts` again.
+GitHub mode. If `mergeable` is `CONFLICTING`, merge the base (`base` from `fetch.ts`) into the branch first: `git fetch origin <base> && git merge FETCH_HEAD`. Fetch it, don't merge a bare local `<base>` that may be stale or missing, and don't rebase, which breaks the commit links in earlier replies. Keep both sides' intent in each conflict, and push. `fetch.ts` waits out a short `UNKNOWN` while GitHub computes it; if it still says `UNKNOWN`, run it again. After a merge, run `fetch.ts` again.
 
 ## Decide
 

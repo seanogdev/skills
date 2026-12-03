@@ -5,7 +5,12 @@
 // userVotes: 👍/👎 already on the feedback from this account. isBot: a GitHub App author.
 // Usage: fetch.ts [PR]   (number, url or branch; defaults to the current branch's PR)
 
+import { setTimeout } from 'node:timers/promises';
+
 import { die as dieBase, DieError, errText, gh } from './lib.ts';
+
+const UNKNOWN_RETRIES = 10;
+const UNKNOWN_WAIT_MS = 3000;
 
 function die(msg: string): never {
   return dieBase('fetch.ts', msg);
@@ -144,19 +149,29 @@ try {
   if (!owner || !repo || !number) die(`cannot read owner/repo/number out of ${url}`);
 
   // REST does not expose thread resolution state, so all three sources come over GraphQL in one read.
-  const raw = await gh([
-    'api',
-    'graphql',
-    '-f',
-    `owner=${owner}`,
-    '-f',
-    `repo=${repo}`,
-    '-F',
-    `number=${number}`,
-    '-f',
-    `query=${QUERY}`,
-  ]);
-  const { data } = JSON.parse(raw) as Response;
+  const read = async () =>
+    (
+      JSON.parse(
+        await gh([
+          'api',
+          'graphql',
+          '-f',
+          `owner=${owner}`,
+          '-f',
+          `repo=${repo}`,
+          '-F',
+          `number=${number}`,
+          '-f',
+          `query=${QUERY}`,
+        ]),
+      ) as Response
+    ).data;
+  let data = await read();
+  // GitHub answers UNKNOWN while it computes mergeability, for a few seconds after a push.
+  for (let i = 0; i < UNKNOWN_RETRIES && data.repository.pullRequest.mergeable === 'UNKNOWN'; i++) {
+    await setTimeout(UNKNOWN_WAIT_MS);
+    data = await read();
+  }
   const { viewer, repository } = data;
   const pr = repository.pullRequest;
 
