@@ -1,10 +1,12 @@
 #!/usr/bin/env node
-// Usage: fetch.ts [username] [owner/repo] > prs.json
+// Usage: fetch.ts [username] [owner/repo] [--diffs <dir>] > prs.json
 
 import { execFile } from 'node:child_process';
+import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { promisify } from 'node:util';
 
-import { parseArgs, scoreRisk } from './lib.ts';
+import { indexDiff, parseArgs, scoreRisk } from './lib.ts';
 import type { Pr } from './types.ts';
 
 // eslint-disable-next-line typescript/strict-void-return -- promisify resolves execFile's callback overload
@@ -66,12 +68,20 @@ async function list(user: string | undefined, repo: string | undefined): Promise
   return (JSON.parse(raw) as Omit<Listed, 'repo'>[]).map((p) => Object.assign(p, { repo: target }));
 }
 
-async function detail(p: Listed, viewer: string): Promise<Pr> {
+async function saveDiff(p: Listed, dir: string): Promise<Pick<Pr, 'diff' | 'diffFiles'>> {
+  const { stdout } = await run('gh', ['pr', 'diff', String(p.number), '-R', p.repo], { maxBuffer: 256 * 1024 * 1024 });
+  const diff = join(dir, `${p.repo.replace('/', '-')}-${p.number}.diff`);
+  writeFileSync(diff, stdout);
+  return { diff, diffFiles: indexDiff(stdout) };
+}
+
+async function detail(p: Listed, viewer: string, diffs: string | undefined): Promise<Pr> {
   const raw = await gh(['pr', 'view', String(p.number), '-R', p.repo, '--json', 'additions,deletions,body,files']);
   const d = JSON.parse(raw) as Detail;
   const files = d.files.map((f) => f.path);
   const { risk, signals } = scoreRisk(files, d.additions, d.deletions);
   return {
+    ...(diffs === undefined ? {} : await saveDiff(p, diffs)),
     additions: d.additions,
     author: p.author.login,
     baseRisk: risk,
@@ -90,9 +100,9 @@ async function detail(p: Listed, viewer: string): Promise<Pr> {
 }
 
 try {
-  const { user, repo } = parseArgs(process.argv.slice(2));
+  const { user, repo, diffs } = parseArgs(process.argv.slice(2));
   const [listed, viewer] = await Promise.all([list(user, repo), gh(['api', 'user', '-q', '.login'])]);
-  const prs = await Promise.all(listed.map(async (p) => detail(p, viewer)));
+  const prs = await Promise.all(listed.map(async (p) => detail(p, viewer, diffs)));
   console.log(JSON.stringify(prs, undefined, 2));
 } catch (error) {
   const e = error as { stderr?: string; message?: string };

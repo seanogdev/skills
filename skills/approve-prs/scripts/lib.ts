@@ -1,4 +1,4 @@
-import type { Pr, Assessment, Decision, Option, Question } from './types.ts';
+import type { DiffFile, Pr, Assessment, Decision, Option, Question } from './types.ts';
 
 const MAX_SUMMARY = 20;
 const PER_QUESTION = 4;
@@ -91,12 +91,32 @@ export function scoreRisk(files: string[], additions: number, deletions: number)
   return { risk, signals };
 }
 
-export function parseArgs(argv: string[]): { user?: string; repo?: string } {
+export function parseArgs(argv: string[]): { user?: string; repo?: string; diffs?: string } {
   const args = argv.filter((a) => a.trim() !== '');
-  if (args.length > 2) throw new Error('usage: fetch.ts [username] [owner/repo]');
+  const at = args.indexOf('--diffs');
+  const diffs = at === -1 ? undefined : args.splice(at, 2)[1];
+  if (at !== -1 && !diffs) throw new Error('--diffs takes a directory');
+  if (args.length > 2) throw new Error('usage: fetch.ts [username] [owner/repo] [--diffs <dir>]');
   const [user, repo] = args;
   if (repo !== undefined && !/^[\w.-]+\/[\w.-]+$/u.test(repo)) throw new Error(`not an owner/repo: ${repo}`);
-  return { repo, user: user?.replace(/^@/u, '') };
+  return { diffs, repo, user: user?.replace(/^@/u, '') };
+}
+
+// Where each file's section starts in a unified diff (1-based line), and how many lines it runs.
+export function indexDiff(diff: string): DiffFile[] {
+  const lines = diff.split('\n');
+  if (lines.at(-1) === '') lines.pop();
+  const out: DiffFile[] = [];
+  for (const [i, line] of lines.entries()) {
+    const m = /^diff --git a\/.+ b\/(?<path>.+)$/u.exec(line);
+    if (!m) continue;
+    const prev = out.at(-1);
+    if (prev) prev.lines = i + 1 - prev.start;
+    out.push({ lines: 0, path: m.groups!.path, start: i + 1 });
+  }
+  const last = out.at(-1);
+  if (last) last.lines = lines.length + 1 - last.start;
+  return out.toSorted((a, b) => b.lines - a.lines);
 }
 
 export function validateAssessments(prs: Pr[], assessments: Record<string, Assessment>): string[] {

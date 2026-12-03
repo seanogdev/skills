@@ -13,6 +13,14 @@ export interface Pr {
   body: string;
   baseRisk: number;
   signals: string[];
+  diff?: string;
+  diffFiles?: DiffFile[];
+}
+
+export interface DiffFile {
+  path: string;
+  start: number;
+  lines: number;
 }
 
 export interface Assessment {

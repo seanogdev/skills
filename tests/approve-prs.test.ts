@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import {
   actionCalls,
   chunk,
+  indexDiff,
   parseArgs,
   renderTable,
   reviewArgs,
@@ -62,11 +63,41 @@ test('scoreRisk raises sensitive, dependency and infra paths', () => {
 });
 
 test('parseArgs reads an optional user and repo', () => {
-  assert.deepEqual(parseArgs([]), { repo: undefined, user: undefined });
-  assert.deepEqual(parseArgs(['@octocat']), { repo: undefined, user: 'octocat' });
-  assert.deepEqual(parseArgs(['octocat', 'acme/web']), { repo: 'acme/web', user: 'octocat' });
+  assert.deepEqual(parseArgs([]), { diffs: undefined, repo: undefined, user: undefined });
+  assert.deepEqual(parseArgs(['@octocat']), { diffs: undefined, repo: undefined, user: 'octocat' });
+  assert.deepEqual(parseArgs(['octocat', 'acme/web']), { diffs: undefined, repo: 'acme/web', user: 'octocat' });
   assert.throws(() => parseArgs(['octocat', 'nope']));
   assert.throws(() => parseArgs(['a', 'b/c', 'd']));
+});
+
+test('parseArgs takes --diffs anywhere', () => {
+  assert.deepEqual(parseArgs(['--diffs', '/tmp/x']), { diffs: '/tmp/x', repo: undefined, user: undefined });
+  assert.deepEqual(parseArgs(['octocat', '--diffs', '/tmp/x', 'acme/web']), {
+    diffs: '/tmp/x',
+    repo: 'acme/web',
+    user: 'octocat',
+  });
+  assert.throws(() => parseArgs(['--diffs']));
+});
+
+test('indexDiff gives each file its start line and length, largest first', () => {
+  const diff = [
+    'diff --git a/a.ts b/a.ts',
+    '--- a/a.ts',
+    '+++ b/a.ts',
+    '@@ -1 +1 @@',
+    '-x',
+    '+y',
+    'diff --git a/old.ts b/new name.ts',
+    'rename from old.ts',
+    'rename to new name.ts',
+    '',
+  ].join('\n');
+  assert.deepEqual(indexDiff(diff), [
+    { lines: 6, path: 'a.ts', start: 1 },
+    { lines: 3, path: 'new name.ts', start: 7 },
+  ]);
+  assert.deepEqual(indexDiff(''), []);
 });
 
 test('validateAssessments enforces summary length, risk range and base distance', () => {

@@ -4,7 +4,7 @@ description: List open PRs awaiting your review, or one user's open PRs in a rep
 license: MIT
 argument-hint: '[username] [owner/repo]'
 disable-model-invocation: true
-allowed-tools: Bash(node *approve-prs/scripts/*), Bash(gh pr diff*), Bash(mktemp -d*)
+allowed-tools: Bash(node *approve-prs/scripts/*), Bash(mktemp -d*)
 ---
 
 # Approve PRs
@@ -17,20 +17,22 @@ Arguments from the user: `$ARGUMENTS`
 ## 1. Fetch
 
 ```bash
-node scripts/fetch.ts $ARGUMENTS > "$DIR/prs.json"
+node scripts/fetch.ts $ARGUMENTS --diffs "$DIR" > "$DIR/prs.json"
 ```
 
 With no arguments it lists every open PR where your review is requested, across all repos. With a
 username it lists that user's open PRs in the repo given as the second argument, or in the current
 checkout's repo. Each entry carries an `id` (`owner/repo#number`), size, files, body, `isOwn`,
-`isDraft`, a `baseRisk` from 1 to 5, and the `signals` behind it.
+`isDraft`, a `baseRisk` from 1 to 5, the `signals` behind it, and `diff`: the path of its saved diff.
+`diffFiles` indexes that diff, largest file first: each file's `path`, the line it `start`s on, and
+how many `lines` it runs.
 
 If the list is empty, say so and stop.
 
 ## 2. Assess
 
-Read each PR's diff with `gh pr diff <number> -R <owner/repo>`, in parallel. For a diff over about
-1,500 lines, read the riskiest files rather than all of it.
+Read each PR's `diff` file, in parallel. For a diff over about 1,500 lines, read only the riskiest
+files, each from its `start` for its `lines` in `diffFiles`.
 
 Write `$DIR/assessments.json`, keyed by `id`:
 
