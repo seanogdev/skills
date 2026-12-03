@@ -93,7 +93,7 @@ async function runWorkflow(
     return reply === undefined ? defaultReply(opts.label) : reply;
   }
   const result = (await script(
-    { parent: 'PARENT' },
+    { dir: 'SKILL DIR', parent: 'PARENT' },
     agent,
     parallel,
     () => {},
@@ -293,7 +293,7 @@ test('shares one before server across the run and stops it at the end', async ()
   assert.match(promptFor(run, 'implement:A'), /BEFORE URL/u);
   assert.match(promptFor(run, 'finish:A'), /BEFORE URL/u);
   assert.equal(labels(run).at(-1), 'stop-before');
-  assert.match(promptFor(run, 'stop-before'), /42[\s\S]*BEFORE PATH/u);
+  assert.match(promptFor(run, 'stop-before'), /SKILL DIR\/scripts\/stop-before\.ts 42 BEFORE PATH/u);
   assert.equal(callFor(run, 'stop-before').effort, 'low');
 });
 
@@ -400,6 +400,7 @@ test('names the shared branch and each slice branch for what they hold', async (
   assert.match(promptFor(run, 'plan'), /not for its first sub-issue/u);
   assert.match(promptFor(run, 'implement:S1'), /Name the branch for this sub-issue/u);
   assert.equal(callFor(run, 'shared-branch').effort, 'low');
+  assert.match(promptFor(run, 'shared-branch'), /SKILL DIR\/scripts\/shared-branch\.ts \S+ main/u);
 });
 
 test('leaves out a blocked slice and the slices after it from the combined PR', async () => {
