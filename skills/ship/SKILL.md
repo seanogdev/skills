@@ -1,12 +1,12 @@
 ---
 name: ship
-description: Commit and push the work on this branch, open a GitHub pull request if there is none, review the change, fix what the review finds, then watch the pull request and take every failing check, conflict and review comment to a conclusion until it is merged or closed, for up to 7 days. Never merges.
+description: Commit and push the work on this branch, open a GitHub pull request if there is none, review the change, fix what the review finds, wait for its checks, and take every failing check, conflict and review comment to a conclusion until the pull request only waits on a person. Never merges.
 license: MIT
 argument-hint: '[base branch]'
 disable-model-invocation: true
 ---
 
-Take the work on this branch from the working tree to a pull request that a person can merge, and keep it there. The person merges. You never do.
+Take the work on this branch from the working tree to a pull request that a person can merge. The person merges. You never do.
 
 `scripts/ship.ts`, in the folder that holds this file, runs each phase. Run it with `node` and its full path. It reads git and GitHub. It writes nothing to the repository or to GitHub except the push and the pull request. On failure it prints an error on stderr and exits 1.
 
@@ -69,11 +69,11 @@ Record the result before you change anything:
 
 **address**: run `address-pr` on the pull request. `reason` says what it is for: a conflict, failing checks, or comments and threads with no reply from you.
 
-**watch**: run `ship.ts watch` in the background, so that the session stays free and you get notified when it exits. It polls GitHub each minute and prints the same JSON as `next` once the phase changes. It reads only GitHub, so the worktree can go while it runs. When a later phase needs a change, check out the branch again first. If it fails, fix a local cause such as an expired `gh` sign-in and start it again.
+**watch**: checks are still running. Run `ship.ts watch` in the background, so that the session stays free and you get notified when it exits. It polls GitHub each minute and prints the same JSON as `next` once the phase changes. It gives up 3 hours after the last push. It reads only GitHub, so the worktree can go while it runs. When a later phase needs a change, check out the branch again first. If it fails, fix a local cause such as an expired `gh` sign-in and start it again.
 
 **park**: the review has run `reviewRounds` times without a clean result. Show the user the findings that keep coming back and ask how to go on. To accept the change as it is, run `ship.ts review --clean`.
 
-**done** and **stop**: go to the report.
+**ready**, **done** and **stop**: go to the report. `ready` means the review is clean, the checks pass and every comment has a reply, so the pull request waits on a person. Run `/ship` again when a reviewer answers.
 
 ## Rules
 
@@ -84,7 +84,7 @@ Record the result before you change anything:
 
 Tell the user:
 
-- The pull request link, and its state: merged, closed, open at the deadline, or parked.
+- The pull request link, and its state: ready, merged, closed, checks still running at the deadline, or parked.
 - What each review found and what happened to each finding, in the table that `address-pr` gives.
 - Each phase after the first push: what changed and what you did, in one line each.
 - What still needs their call: a question to a reviewer that no one answered, a check that also fails on the base, or files that you left out of a commit.

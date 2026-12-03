@@ -43,7 +43,7 @@ export function errText(e: unknown): string {
   return (x.stderr || x.stdout || x.message || String(e)).trim().split('\n')[0];
 }
 
-export const WATCH_DAYS = 7;
+export const WATCH_HOURS = 3;
 export const MAX_ROUNDS = 3;
 
 export const TEMPLATES = [
@@ -223,7 +223,7 @@ export function toPrFacts(pr: GqlPr, me: string): PrFacts {
   return {
     ...checkNames(head),
     conflicting: pr.mergeable === 'CONFLICTING',
-    deadline: Math.floor(Date.parse(head?.committedDate ?? '') / 1000) + WATCH_DAYS * 86_400,
+    deadline: Math.floor(Date.parse(head?.committedDate ?? '') / 1000) + WATCH_HOURS * 3600,
     head: pr.headRefOid,
     state: pr.state,
     unanswered: countUnanswered(pr, me),
@@ -252,6 +252,7 @@ export type Phase =
   | 'address'
   | 'review'
   | 'park'
+  | 'ready'
   | 'watch';
 
 export interface Decision {
@@ -280,7 +281,6 @@ const LOCAL_RULES: Rule<PrFacts | null>[] = [
 ];
 
 const PR_RULES: Rule<PrFacts>[] = [
-  (f, pr) => (f.now >= pr.deadline ? end('done', `no push for ${WATCH_DAYS} days`) : undefined),
   (_, pr) => (pr.conflicting ? act('address', 'the pull request conflicts with the base') : undefined),
   (f) => {
     if (f.diffId === '' || f.review.reviewed.includes(f.diffId)) return;
@@ -289,6 +289,10 @@ const PR_RULES: Rule<PrFacts>[] = [
   },
   (_, pr) => (pr.failing.length > 0 ? act('address', `failing checks: ${pr.failing.join(', ')}`) : undefined),
   (_, pr) => (pr.unanswered > 0 ? act('address', `${pr.unanswered} comment(s) or thread(s) with no reply`) : undefined),
+  (f, pr) =>
+    pr.pending.length > 0 && f.now >= pr.deadline
+      ? end('done', `checks still running ${WATCH_HOURS} hours after the last push`)
+      : undefined,
   (_, pr) => (pr.pending.length > 0 ? wait(`checks running: ${pr.pending.join(', ')}`) : undefined),
 ];
 
@@ -303,5 +307,5 @@ export function decide(f: Facts): Decision {
     const d = rule(f, pr);
     if (d) return d;
   }
-  return wait('nothing to do until the pull request changes');
+  return end('ready', 'reviewed, checks pass and every comment has a reply: the pull request waits on a person');
 }

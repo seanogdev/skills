@@ -89,8 +89,8 @@ test('toPrFacts sorts checks into failing and pending, once each, without its ow
   assert.deepEqual(got.pending, ['build', 'coverage']);
 });
 
-test('toPrFacts sets the deadline seven days after the head commit', () => {
-  assert.equal(toPrFacts(gql(), 'me').deadline, Date.parse('2026-12-08T00:00:00Z') / 1000);
+test('toPrFacts sets the deadline three hours after the head commit', () => {
+  assert.equal(toPrFacts(gql(), 'me').deadline, Date.parse('2026-12-01T03:00:00Z') / 1000);
 });
 
 test('toPrFacts counts feedback from people newer than my last reply, and threads that wait on me, bots included', () => {
@@ -162,11 +162,24 @@ test('decide takes local work to a pushed pull request first', () => {
 });
 
 test('decide ignores held files', () => {
-  assert.equal(decide(facts({ unheld: 0 })).phase, 'watch');
+  assert.equal(decide(facts({ unheld: 0 })).phase, 'ready');
 });
 
-test('decide stops watching at the deadline', () => {
-  assert.equal(decide(facts({ now: 2_000_000_000 })).phase, 'done');
+test('decide ends ready when the review is clean, checks pass and nothing waits on a reply', () => {
+  assert.deepEqual(decide(facts()), {
+    exit: 0,
+    phase: 'ready',
+    reason: 'reviewed, checks pass and every comment has a reply: the pull request waits on a person',
+  });
+});
+
+test('decide stops watching checks that still run at the deadline', () => {
+  assert.equal(decide(facts({ now: 2_000_000_000, pr: prFacts({ pending: ['build'] }) })).phase, 'done');
+});
+
+test('decide still acts on a pull request past the deadline', () => {
+  assert.equal(decide(facts({ now: 2_000_000_000, pr: prFacts({ failing: ['test'] }) })).phase, 'address');
+  assert.equal(decide(facts({ now: 2_000_000_000 })).phase, 'ready');
 });
 
 test('decide fixes a conflict before it reviews', () => {
@@ -184,7 +197,7 @@ test('decide parks after too many review rounds', () => {
 });
 
 test('decide skips review when the branch has no diff', () => {
-  assert.equal(decide(facts({ diffId: '', review: NO_REVIEWS })).phase, 'watch');
+  assert.equal(decide(facts({ diffId: '', review: NO_REVIEWS })).phase, 'ready');
 });
 
 test('decide addresses failing checks and unanswered feedback, then waits', () => {
