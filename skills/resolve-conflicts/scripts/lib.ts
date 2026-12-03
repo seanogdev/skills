@@ -83,7 +83,7 @@ export function parseMarkers(grepOutput: string): string[] {
     .map((l) => l.split(':').slice(0, 2).join(':'));
 }
 
-export function suggestStrategy(mergesFromBase: number, forcePushes: number | undefined): 'merge' | 'rebase' {
+export function suggestStrategy(mergesFromBase: number, forcePushes?: number): 'merge' | 'rebase' {
   return mergesFromBase === 0 && (forcePushes ?? 0) > 0 ? 'rebase' : 'merge';
 }
 
