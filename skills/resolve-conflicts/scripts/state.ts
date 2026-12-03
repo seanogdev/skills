@@ -10,6 +10,7 @@ import { promisify } from 'node:util';
 
 import {
   conflictKind,
+  generatedPaths,
   isLockfile,
   isPrRef,
   isUnmerged,
@@ -20,6 +21,7 @@ import {
   reviewPlan,
   sideRefs,
   suggestStrategy,
+  worktreeOf,
 } from './lib.ts';
 import type { Operation } from './lib.ts';
 
@@ -49,76 +51,88 @@ async function attempt<T>(f: () => Promise<T>): Promise<T | undefined> {
 interface Pr {
   number: number;
   url: string;
+  state: string;
   headRefName: string;
   baseRefName: string;
   mergeable: string;
 }
 
-async function readPr(target?: string): Promise<Pr | undefined> {
+async function readPr(target: string | undefined, wait: boolean): Promise<Pr | undefined> {
   const view = async () =>
     JSON.parse(
-      await gh(['pr', 'view', ...(target ? [target] : []), '--json', 'number,url,headRefName,baseRefName,mergeable']),
+      await gh([
+        'pr',
+        'view',
+        ...(target ? [target] : []),
+        '--json',
+        'number,url,state,headRefName,baseRefName,mergeable',
+      ]),
     ) as Pr;
   let pr = await attempt(view);
-  for (let i = 0; i < 10 && pr?.mergeable === 'UNKNOWN'; i++) {
+  // GitHub answers UNKNOWN for a few seconds after a push, and always for a merged or closed PR.
+  for (let i = 0; wait && i < 10 && pr?.state === 'OPEN' && pr.mergeable === 'UNKNOWN'; i++) {
     await setTimeout(3000);
     pr = await attempt(view);
   }
   return pr;
 }
 
-async function gitPath(name: string): Promise<string> {
-  return git(['rev-parse', '--path-format=absolute', '--git-path', name]);
+async function gitPaths(...names: string[]): Promise<string[]> {
+  const args = names.flatMap((n) => ['--git-path', n]);
+  return (await git(['rev-parse', '--path-format=absolute', ...args])).split('\n');
 }
 
 async function operation(): Promise<Operation | undefined> {
-  if (existsSync(await gitPath('rebase-merge')) || existsSync(await gitPath('rebase-apply'))) return 'rebase';
-  if (existsSync(await gitPath('MERGE_HEAD'))) return 'merge';
-  if (existsSync(await gitPath('CHERRY_PICK_HEAD'))) return 'cherry-pick';
+  const [merge, apply, mergeHead, pick] = await gitPaths(
+    'rebase-merge',
+    'rebase-apply',
+    'MERGE_HEAD',
+    'CHERRY_PICK_HEAD',
+  );
+  if (existsSync(merge) || existsSync(apply)) return 'rebase';
+  if (existsSync(mergeHead)) return 'merge';
+  if (existsSync(pick)) return 'cherry-pick';
   return undefined;
 }
 
 async function currentBranch(): Promise<string | undefined> {
   const name = await git(['branch', '--show-current']);
   if (name) return name;
-  for (const dir of ['rebase-merge', 'rebase-apply']) {
-    const head = await gitPath(`${dir}/head-name`);
-    if (existsSync(head))
-      return readFileSync(head, 'utf8')
-        .trim()
-        .replace(/^refs\/heads\//u, '');
-  }
-  return undefined;
-}
-
-async function worktreeOf(branch: string): Promise<string | undefined> {
-  const list = await git(['worktree', 'list', '--porcelain']);
-  for (const block of list.split('\n\n')) {
-    const lines = block.split('\n');
-    if (lines.includes(`branch refs/heads/${branch}`)) return lines[0].replace(/^worktree /u, '');
-  }
-  return undefined;
+  const heads = await gitPaths('rebase-merge/head-name', 'rebase-apply/head-name');
+  const head = heads.find((h) => existsSync(h));
+  return (
+    head &&
+    readFileSync(head, 'utf8')
+      .trim()
+      .replace(/^refs\/heads\//u, '')
+  );
 }
 
 async function conflicts(op: Operation) {
   const refs = sideRefs(op);
-  const mergeBase = await attempt(async () => git(['merge-base', refs.branch, refs.other]));
-  const entries = parseStatus(await git(['status', '--porcelain=v1', '-z'])).filter((e) => isUnmerged(e.xy));
+  const [mergeBase, status] = await Promise.all([
+    attempt(async () => git(['merge-base', refs.branch, refs.other])),
+    git(['status', '--porcelain=v1', '-z']),
+  ]);
+  const entries = parseStatus(status).filter((e) => isUnmerged(e.xy));
+  if (entries.length === 0) return { files: [], mergeBase, refs };
   const log = async (ref: string, path: string) =>
     mergeBase ? (await git(['log', '--oneline', `${mergeBase}..${ref}`, '--', path])).split('\n').filter(Boolean) : [];
-  const files = await Promise.all(
-    entries.map(async (e) => {
-      const attr = await git(['check-attr', 'linguist-generated', '--', e.path]);
-      return {
-        branchCommits: await log(refs.branch, e.path),
-        generated: isLockfile(e.path) || attr.endsWith(': set') || attr.endsWith(': true'),
-        kind: conflictKind(e.xy, op),
-        otherCommits: await log(refs.other, e.path),
-        path: e.path,
-      };
-    }),
-  );
-  return { files, mergeBase, refs };
+  const [attrs, files] = await Promise.all([
+    git(['check-attr', '-z', 'linguist-generated', '--', ...entries.map((e) => e.path)]),
+    Promise.all(
+      entries.map(async (e) => {
+        const [branchCommits, otherCommits] = await Promise.all([log(refs.branch, e.path), log(refs.other, e.path)]);
+        return { branchCommits, kind: conflictKind(e.xy, op), otherCommits, path: e.path };
+      }),
+    ),
+  ]);
+  const generated = generatedPaths(attrs);
+  return {
+    files: files.map((f) => ({ ...f, generated: isLockfile(f.path) || generated.has(f.path) })),
+    mergeBase,
+    refs,
+  };
 }
 
 async function forcePushes(pr: Pr): Promise<number | undefined> {
@@ -134,6 +148,15 @@ async function forcePushes(pr: Pr): Promise<number | undefined> {
   return counts === undefined ? undefined : counts.split('\n').reduce((n, c) => n + Number(c || 0), 0);
 }
 
+async function history(base: string | undefined, pr: Pr | undefined) {
+  const [merges, pushes] = await Promise.all([
+    base ? attempt(async () => git(['rev-list', '--merges', '--count', `origin/${base}..HEAD`])) : undefined,
+    pr ? forcePushes(pr) : undefined,
+  ]);
+  const mergesFromBase = Number(merges ?? 0);
+  return { forcePushes: pushes ?? null, mergesFromBase, suggested: suggestStrategy(mergesFromBase, pushes) };
+}
+
 async function review(since: string) {
   const isAncestor = (await attempt(async () => git(['merge-base', '--is-ancestor', since, 'HEAD']))) !== undefined;
   const merges = isAncestor
@@ -143,42 +166,50 @@ async function review(since: string) {
   return reviewPlan(since, isAncestor, oldest && (await git(['rev-parse', '--short', oldest])));
 }
 
+async function markers(): Promise<string[]> {
+  return parseMarkers((await attempt(async () => git(['grep', '-nE', '^(<<<<<<<|=======|>>>>>>>)( |$)']))) ?? '');
+}
+
+async function dirty(): Promise<string[]> {
+  const status = await git(['status', '--porcelain=v1', '-z', '--untracked-files=no']);
+  return parseStatus(status).map((e) => `${e.xy} ${e.path}`);
+}
+
+const USAGE = 'Usage: state.ts [PR number, url or branch] [base] [--since <old head>] [--history] [--wait-mergeable]';
+
 try {
-  const args = parseArgs(process.argv.slice(2).filter((a) => a !== '-h' && a !== '--help'));
   if (process.argv.includes('-h') || process.argv.includes('--help')) {
-    console.log('Usage: state.ts [PR number, url or branch] [base] [--since <old head>]');
+    console.log(USAGE);
     process.exit(0);
   }
+  const args = parseArgs(process.argv.slice(2));
 
-  const here = await currentBranch();
-  const pr = await readPr(args.target ?? here);
+  const [here, prOfTarget, worktrees, top, originHead] = await Promise.all([
+    currentBranch(),
+    args.target ? readPr(args.target, Boolean(args.waitMergeable)) : undefined,
+    git(['worktree', 'list', '--porcelain']),
+    git(['rev-parse', '--show-toplevel']),
+    attempt(async () => git(['symbolic-ref', 'refs/remotes/origin/HEAD'])),
+  ]);
+  const pr = args.target ? prOfTarget : await readPr(here, Boolean(args.waitMergeable));
   const branch = args.target && !isPrRef(args.target) ? args.target : (pr?.headRefName ?? here);
   if (!branch) throw new Error('no branch: pass a PR or a branch, or check one out');
 
-  const worktree = await worktreeOf(branch);
-  const top = await git(['rev-parse', '--show-toplevel']);
-  const checkout = worktree ?? (here === branch ? top : undefined);
+  const checkout = worktreeOf(worktrees, branch) ?? (here === branch ? top : undefined);
   if (checkout) cwd = checkout;
-
-  const originHead = await attempt(async () => git(['symbolic-ref', 'refs/remotes/origin/HEAD']));
   const { base, from } = pickBase(args.base, pr?.baseRefName, originHead);
 
-  const op = checkout ? await operation() : undefined;
-  const state = op ? await conflicts(op) : undefined;
-  const markers = checkout
-    ? parseMarkers((await attempt(async () => git(['grep', '-nE', '^(<<<<<<<|=======|>>>>>>>)( |$)']))) ?? '')
+  const [op, found, changes, head, hist, plan] = checkout
+    ? await Promise.all([
+        operation(),
+        markers(),
+        dirty(),
+        git(['rev-parse', 'HEAD']),
+        args.history ? history(base, pr) : undefined,
+        args.since ? review(args.since) : undefined,
+      ])
     : [];
-  const dirty =
-    checkout && !op
-      ? parseStatus(await git(['status', '--porcelain=v1', '-z', '--untracked-files=no'])).map(
-          (e) => `${e.xy} ${e.path}`,
-        )
-      : [];
-  const mergesFromBase =
-    checkout && base
-      ? Number((await attempt(async () => git(['rev-list', '--merges', '--count', `origin/${base}..HEAD`]))) ?? 0)
-      : 0;
-  const pushes = pr ? await forcePushes(pr) : undefined;
+  const state = op ? await conflicts(op) : undefined;
 
   console.log(
     JSON.stringify(
@@ -188,15 +219,15 @@ try {
         branch,
         checkout: checkout ?? null,
         conflicts: state?.files ?? [],
-        dirty,
-        done: (state?.files.length ?? 0) === 0 && markers.length === 0,
-        head: checkout ? await git(['rev-parse', 'HEAD']) : null,
-        history: { forcePushes: pushes ?? null, mergesFromBase, suggested: suggestStrategy(mergesFromBase, pushes) },
-        markers,
+        dirty: op ? [] : (changes ?? []),
+        done: (state?.files.length ?? 0) === 0 && (found ?? []).length === 0,
+        head: head ?? null,
+        history: hist ?? null,
+        markers: found ?? [],
         mergeBase: state?.mergeBase ?? null,
         operation: op ?? null,
-        pr: pr ? { mergeable: pr.mergeable, number: pr.number, url: pr.url } : null,
-        review: args.since && checkout && !op ? await review(args.since) : null,
+        pr: pr ? { mergeable: pr.mergeable, number: pr.number, state: pr.state, url: pr.url } : null,
+        review: op ? null : (plan ?? null),
         sides: state?.refs ?? null,
       },
       undefined,

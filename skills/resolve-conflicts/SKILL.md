@@ -16,7 +16,7 @@ Bring a branch up to date with its base. Resolve every conflict so that both sid
 Run `git fetch`, then:
 
 ```bash
-node scripts/state.ts $ARGUMENTS
+node scripts/state.ts $ARGUMENTS --history
 ```
 
 It prints JSON:
@@ -26,7 +26,7 @@ It prints JSON:
 - `operation`: a `merge`, `rebase` or `cherry-pick` already in progress, or `null`. Continue one in progress. Do not start a different one.
 - `dirty`: uncommitted changes to tracked files. When they are not yours to commit, stop and ask.
 - `head`: the branch head. Record it before the update; the review needs it.
-- `history.suggested`: `merge`, unless the branch is kept linear, with no merge commits and with force pushes on its PR.
+- `history.suggested`, which only `--history` reads: `merge`, unless the branch is kept linear, with no merge commits and with force pushes on its PR.
 
 With nothing in progress, start the update:
 
@@ -109,7 +109,7 @@ Run the `review.push` command: `git push` after a merge, `git push --force-with-
 
 Read the push result. A rejected push is not a finished pass.
 
-If the branch has an open PR, run `state.ts` again and read `pr.mergeable`; it waits out a short `UNKNOWN` itself. `MERGEABLE` means you are done. `CONFLICTING` means the base moved during the pass: go back to step 1. A lasting `UNKNOWN`: run it again.
+If the branch has an open PR, run `state.ts <branch> --wait-mergeable` and read `pr.mergeable`; it waits out a short `UNKNOWN` itself. `MERGEABLE` means you are done. `CONFLICTING` means the base moved during the pass: go back to step 1. A lasting `UNKNOWN`: run it again.
 
 ## 6. Report
 

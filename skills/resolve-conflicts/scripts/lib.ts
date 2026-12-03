@@ -99,6 +99,8 @@ export interface Args {
   target?: string;
   base?: string;
   since?: string;
+  history?: boolean;
+  waitMergeable?: boolean;
 }
 
 export function parseArgs(argv: string[]): Args {
@@ -108,6 +110,12 @@ export function parseArgs(argv: string[]): Args {
     if (argv[i] === '--since') {
       out.since = argv[++i];
       if (!out.since) throw new Error('--since takes a commit');
+    } else if (argv[i] === '--history') {
+      out.history = true;
+    } else if (argv[i] === '--wait-mergeable') {
+      out.waitMergeable = true;
+    } else if (argv[i].startsWith('--')) {
+      throw new Error(`unknown option: ${argv[i]}`);
     } else {
       rest.push(argv[i]);
     }
@@ -115,6 +123,24 @@ export function parseArgs(argv: string[]): Args {
   if (rest.length > 2) throw new Error(`too many arguments: ${rest.join(' ')}`);
   [out.target, out.base] = rest;
   return out;
+}
+
+// git check-attr -z prints path, attribute and value, each ending in NUL.
+export function generatedPaths(checkAttrZ: string): Set<string> {
+  const parts = checkAttrZ.split('\0');
+  const out = new Set<string>();
+  for (let i = 0; i + 2 < parts.length; i += 3) {
+    if (parts[i + 2] === 'set' || parts[i + 2] === 'true') out.add(parts[i]);
+  }
+  return out;
+}
+
+export function worktreeOf(porcelain: string, branch: string): string | undefined {
+  for (const block of porcelain.split('\n\n')) {
+    const lines = block.split('\n');
+    if (lines.includes(`branch refs/heads/${branch}`)) return lines[0].replace(/^worktree /u, '');
+  }
+  return undefined;
 }
 
 export function isPrRef(target: string): boolean {

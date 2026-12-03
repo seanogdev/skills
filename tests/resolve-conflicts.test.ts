@@ -8,6 +8,7 @@ import { test } from 'node:test';
 
 import {
   conflictKind,
+  generatedPaths,
   isLockfile,
   parseArgs,
   parseMarkers,
@@ -16,6 +17,7 @@ import {
   reviewPlan,
   sideRefs,
   suggestStrategy,
+  worktreeOf,
 } from '../skills/resolve-conflicts/scripts/lib.ts';
 
 const STATE = new URL('../skills/resolve-conflicts/scripts/state.ts', import.meta.url).pathname;
@@ -74,6 +76,27 @@ test('parseArgs reads a target, a base and --since', () => {
   assert.deepEqual(parseArgs([]), { base: undefined, target: undefined });
   assert.throws(() => parseArgs(['a', 'b', 'c']));
   assert.throws(() => parseArgs(['--since']));
+  assert.deepEqual(parseArgs(['--history', 'feat', '--wait-mergeable']), {
+    base: undefined,
+    history: true,
+    target: 'feat',
+    waitMergeable: true,
+  });
+  assert.throws(() => parseArgs(['--nope']));
+});
+
+test('generatedPaths reads the files check-attr marks as generated', () => {
+  const out =
+    'a.ts\0linguist-generated\0unspecified\0gen/b.ts\0linguist-generated\0set\0c.ts\0linguist-generated\0true\0';
+  assert.deepEqual([...generatedPaths(out)], ['gen/b.ts', 'c.ts']);
+  assert.deepEqual([...generatedPaths('')], []);
+});
+
+test('worktreeOf finds the checkout of a branch', () => {
+  const list =
+    'worktree /repo\nHEAD abc\nbranch refs/heads/main\n\nworktree /wt/feat\nHEAD def\nbranch refs/heads/feat\n';
+  assert.equal(worktreeOf(list, 'feat'), '/wt/feat');
+  assert.equal(worktreeOf(list, 'feature'), undefined);
 });
 
 test('reviewPlan picks remerge-diff after a merge and range-diff after a rebase', () => {
@@ -98,7 +121,9 @@ function repo(): { dir: string; git: (...args: string[]) => string; write: (f: s
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'pipe'],
     }).trim();
-  const write = (f: string, s: string) => writeFileSync(join(dir, f), s);
+  const write = (f: string, s: string) => {
+    writeFileSync(join(dir, f), s);
+  };
   git('init', '-q', '-b', 'main');
   write('a.txt', 'one\n');
   write('gone.txt', 'x\n');
@@ -120,10 +145,11 @@ function state(dir: string, ...args: string[]) {
   const out = execFileSync('node', [STATE, ...args], { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
   return JSON.parse(out) as {
     branch: string;
-    conflicts: { path: string; kind: string; branchCommits: string[]; otherCommits: string[] }[];
+    conflicts: { path: string; kind: string; generated: boolean; branchCommits: string[]; otherCommits: string[] }[];
     done: boolean;
     markers: string[];
     operation: string | null;
+    history: { mergesFromBase: number; suggested: string } | null;
     review: { update: string; push: string } | null;
     sides: { branch: string; other: string } | null;
   };
@@ -145,6 +171,7 @@ test('state.ts reads a merge conflict from the branch side', () => {
     assert.match(s.conflicts[0].branchCommits[0], /branch change/u);
     assert.match(s.conflicts[0].otherCommits[0], /base change/u);
     assert.ok(s.markers.includes('a.txt:1'));
+    assert.equal(s.history, null);
 
     git('rm', '-q', 'gone.txt');
     writeFileSync(join(dir, 'a.txt'), 'both\n');
@@ -155,6 +182,24 @@ test('state.ts reads a merge conflict from the branch side', () => {
     assert.equal(after.operation, null);
     assert.equal(after.review?.update, 'merge');
     assert.equal(after.review?.push, 'git push');
+  } finally {
+    rmSync(dir, { force: true, recursive: true });
+  }
+});
+
+test('state.ts marks generated files and reads history only when asked', () => {
+  const { dir, git, write } = repo();
+  try {
+    write('.gitattributes', 'a.txt linguist-generated\n');
+    git('add', '.gitattributes');
+    git('commit', '-qm', 'attributes');
+    assert.throws(() => git('merge', 'main'));
+    const s = state(dir, '--history');
+    assert.deepEqual(
+      s.conflicts.map((c) => `${c.path}:${c.generated}`),
+      ['a.txt:true', 'gone.txt:false'],
+    );
+    assert.equal(s.history?.suggested, 'merge');
   } finally {
     rmSync(dir, { force: true, recursive: true });
   }
