@@ -8,8 +8,6 @@ disable-model-invocation: true
 
 Take the work on this branch from the working tree to a pull request that a person can merge, and keep it there. The person merges. You never do.
 
-`$ARGUMENTS` holds what the user typed after the skill name. It is empty when they gave nothing.
-
 `scripts/ship.ts`, in the folder that holds this file, runs each phase. Run it with `node` and its full path. It reads git and GitHub. It writes nothing to the repository or to GitHub except the push and the pull request. On failure it prints an error on stderr and exits 1.
 
 The sibling skill `address-pr` takes review findings, comments, conflicts and failing checks to a conclusion. The `review` and `address` phases hand their work to it. Load it with your harness's skill tool. If it is not installed, stop and tell the user.
@@ -20,7 +18,7 @@ The sibling skill `address-pr` takes review findings, comments, conflicts and fa
 node <skill-folder>/scripts/ship.ts next [$ARGUMENTS]
 ```
 
-It prints JSON with the `phase` to do now, the `reason`, and the facts that the phase needs: `branch`, `base`, `ahead`, `changes` (uncommitted files, each with a `hold` when it may hold a secret or sets rules), `pr`, `diffId` and `template`. It exits 10 when you act, 20 when you wait, and 0 when the loop ends.
+It prints JSON with the `phase` to do now, the `reason`, and the facts that the phase needs. It exits 10 when you act, 20 when you wait, and 0 when the loop ends.
 
 Do the phase that it names, then run `next` again. Never pick a phase yourself. Between phases, tell the user in one line what changed and what you did.
 
@@ -28,13 +26,13 @@ Pass `$ARGUMENTS` as the base until the pull request exists. After that the pull
 
 ## Phases
 
-**branch**: make a new branch named for what the change does, following the repository's naming rules for branches.
+**branch**: make a new branch for the change.
 
-**commit**: read `git diff` for the files in `changes`. Commit the work of this change in small commits that each do one thing. Stage each file by its path. Follow the repository's rules for commit messages. `next` ignores files with a `hold`; commit one only when the user named it or this session made it for this change. Leave out build output, logs and large binaries that the repository does not track today. Ask the user about each file that you leave out: they commit it, stash it or delete it, since `next` asks for a commit while it is there.
+**commit**: commit the work of this change in small commits that each do one thing. Stage each file by its path. `next` ignores a file in `changes` that has a `hold` (it may hold a secret, or it sets rules); commit one only when the user named it or this session made it for this change. Leave out build output, logs and large binaries that the repository does not track today. Ask the user about each file that you leave out: they commit it, stash it or delete it, since `next` asks for a commit while it is there.
 
-**pull**: someone pushed to the branch. Run `git pull --no-rebase` and resolve any conflict.
+**pull**: someone pushed to the branch. Run `git pull --no-rebase`.
 
-**publish**: when `pr` is `null`, write the title and the body first. When the repository or your harness has a skill whose description says that it writes a pull request body, load it and write the body with it; a repository skill comes before a harness skill. Fill `template` when it has one, and put that skill's content under the template's headings. Write the body for a reader who was not in this session. Say what the change does and why before you say how. Follow the repository's and the user's rules for pull requests. Put the body in a file. `pr.mine` is `false`: ask before you push to someone else's pull request.
+**publish**: when `pr` is `null`, write the title and the body first. When the repository or your harness has a skill whose description says that it writes a pull request body, load it and write the body with it; a repository skill comes before a harness skill. Fill `template` when it has one, and put that skill's content under the template's headings. Write the body for a reader who was not in this session. Say what the change does and why before you say how. Put the body in a file. `pr.mine` is `false`: ask before you push to someone else's pull request.
 
 ```bash
 node <skill-folder>/scripts/ship.ts publish <base> [--title <title> --body-file <file>]
@@ -73,7 +71,7 @@ Record the result before you change anything:
 
 **watch**: run `ship.ts watch` in the background, so that the session stays free and you get notified when it exits. It polls GitHub each minute and prints the same JSON as `next` once the phase changes. It reads only GitHub, so the worktree can go while it runs. When a later phase needs a change, check out the branch again first. If it fails, fix a local cause such as an expired `gh` sign-in and start it again.
 
-**park**: the review has run `rounds` times without a clean result. Show the user the findings that keep coming back and ask how to go on. To accept the change as it is, run `ship.ts review --clean`.
+**park**: the review has run `reviewRounds` times without a clean result. Show the user the findings that keep coming back and ask how to go on. To accept the change as it is, run `ship.ts review --clean`.
 
 **done** and **stop**: go to the report.
 
