@@ -34,7 +34,7 @@ Leave out each file with a `hold` (`secret` or `rules`) unless the user named it
 
 ## 3. Push and open the pull request
 
-When `pr` is `null`, write the title and the body first. Fill `template` when it has one. Write the body for a reader who was not in this session. Say what the change does and why before you say how. Follow the repository's and the user's rules for pull requests. Put the body in a file.
+When `pr` is `null`, write the title and the body first. When the repository or your harness has a skill whose description says that it writes a pull request body, load it and write the body with it; a repository skill comes before a harness skill. Fill `template` when it has one, and put that skill's content under the template's headings. Write the body for a reader who was not in this session. Say what the change does and why before you say how. Follow the repository's and the user's rules for pull requests. Put the body in a file.
 
 ```bash
 node <skill-folder>/scripts/publish.ts <base> [--title <title> --body-file <file>]
@@ -42,7 +42,7 @@ node <skill-folder>/scripts/publish.ts <base> [--title <title> --body-file <file
 
 It pushes without force, opens the pull request when the branch has none, and returns `{url, created}` once GitHub shows the pull request at the local `HEAD`.
 
-When `created` is `false`, compare the description with `git diff <base>...HEAD`. Update it with `gh pr edit` where the branch no longer matches it.
+When `created` is `false`, compare the description with `git diff <base>...HEAD`. Update it with `gh pr edit` where the branch no longer matches it, with the same skill as above.
 
 ## 4. Review
 
