@@ -46,7 +46,13 @@ When `created` is `false`, compare the description with `git diff <base>...HEAD`
 
 ## 4. Review
 
-Get a review from a reviewer who did not write the change. Dispatch a subagent with a fresh context when your harness has one. If it does not, read the brief again and do the review yourself as a separate pass. When the repository defines its own review command or agents, give the reviewer those.
+Get a review of the change from `<base>` to `HEAD` from a reviewer who did not write it. Use the first of these that exists:
+
+1. A review command, agent or skill that the repository defines for itself, in its project skills or in its `AGENTS.md`, `CLAUDE.md` or contributing guide.
+2. A review skill in your harness: one whose description says that it reviews a branch, a pull request, or the changes since a commit. When more than one fits, take the one that covers the most kinds of defect. Pass it `<base>` as the point to review from.
+3. The brief below.
+
+Run a skill or the brief in a subagent with a fresh context when your harness has one, unless the skill dispatches its own reviewers. If it has none, read the skill or the brief again and do the review yourself as a separate pass. Whichever you use reports findings and changes no file; when a skill offers to apply its fixes, decline, since the findings go through `address-pr` below.
 
 > Review the change between `<base>` and `HEAD` on this branch: `git diff <base>...HEAD`. Report findings only. Change no file.
 >
