@@ -1,0 +1,136 @@
+#!/usr/bin/env node
+// Post the replies, votes, resolves and hides for one pass of decisions on a PR.
+// Usage: post.ts <fetch.json> < decisions.json
+
+import { execFile } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { promisify } from 'node:util';
+
+import { commitLink, errText, gh, hidesNewComment, planActions, validateDecisions } from './lib.ts';
+import type { Action, Decision, Fetched } from './lib.ts';
+
+// eslint-disable-next-line typescript/strict-void-return -- promisify resolves execFile's callback overload
+const run = promisify(execFile);
+
+const MINIMIZE =
+  'mutation($id:ID!){minimizeComment(input:{subjectId:$id,classifier:RESOLVED}){minimizedComment{isMinimized}}}';
+const RESOLVE = 'mutation($id:ID!){resolveReviewThread(input:{threadId:$id}){thread{isResolved}}}';
+const REACT = 'mutation($id:ID!,$c:ReactionContent!){addReaction(input:{subjectId:$id,content:$c}){reaction{content}}}';
+
+async function ghInput(args: string[], input: string): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const child = execFile('gh', args, { maxBuffer: 64 * 1024 * 1024 }, (error, stdout, stderr) => {
+      if (error) reject(Object.assign(error, { stderr }));
+      else resolve(stdout.trim());
+    });
+    child.stdin?.end(input);
+  });
+}
+
+async function git(args: string[]): Promise<string> {
+  const { stdout } = await run('git', args);
+  return stdout.trim();
+}
+
+async function links(f: Fetched, decisions: Decision[]): Promise<{ links: Map<string, string>; errors: string[] }> {
+  const out = new Map<string, string>();
+  const errors: string[] = [];
+  for (const commit of new Set(decisions.flatMap((d) => (d.commit ? [d.commit] : [])))) {
+    try {
+      const [short, full] = (await git(['log', '-1', '--format=%h %H', commit])).split(' ');
+      if ((await git(['branch', '-r', '--contains', full])) === '') {
+        errors.push(`commit ${commit} is not on any remote branch: push it first`);
+      }
+      out.set(commit, commitLink(f.repo, short, full));
+    } catch (error) {
+      errors.push(`commit ${commit}: ${errText(error)}`);
+    }
+  }
+  return { errors, links: out };
+}
+
+async function act(f: Fetched, a: Action): Promise<string> {
+  switch (a.kind) {
+    case 'thread-reply': {
+      return ghInput(
+        [
+          'api',
+          `repos/${f.repo}/pulls/${f.number}/comments/${a.databaseId}/replies`,
+          '-F',
+          'body=@-',
+          '--jq',
+          '.node_id',
+        ],
+        a.body,
+      );
+    }
+    case 'comment': {
+      return ghInput(
+        ['api', `repos/${f.repo}/issues/${f.number}/comments`, '-F', 'body=@-', '--jq', '.node_id'],
+        a.body,
+      );
+    }
+    case 'vote': {
+      return gh(['api', 'graphql', '-f', `query=${REACT}`, '-f', `id=${a.subject}`, '-f', `c=${a.content}`]);
+    }
+    case 'resolve': {
+      return gh(['api', 'graphql', '-f', `query=${RESOLVE}`, '-f', `id=${a.id}`]);
+    }
+    case 'hide': {
+      return gh(['api', 'graphql', '-f', `query=${MINIMIZE}`, '-f', `id=${a.id}`]);
+    }
+  }
+}
+
+function name(a: Action): string {
+  if (a.kind === 'comment') return `comment  ${a.answers.length} answered`;
+  if (a.kind === 'vote') return `vote     ${a.id} ${a.content}`;
+  return `${a.kind.padEnd(8)} ${a.id}`;
+}
+
+const [fetchPath] = process.argv.slice(2);
+if (fetchPath === undefined || fetchPath === '-h' || fetchPath === '--help') {
+  console.error('usage: post.ts <fetch.json> < decisions.json');
+  process.exit(2);
+}
+
+const fetched = JSON.parse(readFileSync(fetchPath, 'utf8')) as Fetched;
+const decisions = JSON.parse(readFileSync(0, 'utf8')) as Decision[];
+
+const errors = validateDecisions(fetched, decisions);
+const linked = errors.length === 0 ? await links(fetched, decisions) : { errors: [], links: new Map() };
+errors.push(...linked.errors);
+if (errors.length > 0) {
+  console.error(`post.ts: nothing posted. Fix these, then rerun:\n${errors.map((e) => `- ${e}`).join('\n')}`);
+  process.exit(1);
+}
+
+const actions = planActions(fetched, decisions, linked.links);
+const done = new Set<Action>();
+let reply: { id: string; action: Extract<Action, { kind: 'comment' }> } | undefined;
+for (const a of actions) {
+  try {
+    const created = await act(fetched, a);
+    if (a.kind === 'comment' && created) reply = { action: a, id: created };
+    done.add(a);
+    console.log(`ok      ${name(a)}`);
+  } catch (error) {
+    console.log(`failed  ${name(a)}: ${errText(error)}`);
+  }
+}
+if (
+  reply &&
+  hidesNewComment(
+    reply.action,
+    actions.filter((a) => done.has(a)),
+  )
+) {
+  try {
+    await gh(['api', 'graphql', '-f', `query=${MINIMIZE}`, '-f', `id=${reply.id}`]);
+    console.log(`ok      hide     ${reply.id} (this pass's reply: nothing it answers is open)`);
+  } catch (error) {
+    console.log(`failed  hide     ${reply.id}: ${errText(error)}`);
+    done.delete(reply.action);
+  }
+}
+process.exit(done.size === actions.length ? 0 : 1);

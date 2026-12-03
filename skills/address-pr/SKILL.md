@@ -16,21 +16,17 @@ Use GitHub mode whenever the findings are on a PR, even if this session also pro
 
 ## Fetch
 
-`scripts/fetch.ts` sits in the directory that holds this file. Expand it to a full path before you run it.
+Each `scripts/` path is relative to the directory that holds this file. Expand it to a full path before you run it. Keep working files in one directory from `mktemp -d`, called `$DIR` below.
 
 ```bash
-node scripts/fetch.ts [PR]   # defaults to the current branch's PR
+node scripts/fetch.ts [PR] > "$DIR/fetch.json"   # defaults to the current branch's PR
 ```
 
-Returns unresolved inline threads and unhidden review bodies and conversation comments. Run it at the start of every pass; earlier reads are stale. Skip bot CI and coverage noise. Hide a bot comment that only tallies its inline findings ("🚨 1 blocking, 4 non-blocking") right away:
-
-```bash
-gh api graphql -f query='mutation($id:ID!){minimizeComment(input:{subjectId:$id,classifier:RESOLVED}){minimizedComment{isMinimized}}}' -f id=COMMENT_ID
-```
+Returns unresolved inline threads and unhidden review bodies and conversation comments. Run it at the start of every pass; earlier reads are stale. Skip bot CI and coverage noise. A bot comment that only tallies its inline findings ("🚨 1 blocking, 4 non-blocking") gets the outcome `settled` in **Reply**.
 
 When `commentCount` is more than the comments you got, the middle of that thread is missing; read it on the PR before you reply.
 
-In a thread the first comment is the feedback and the rest is the discussion so far. A review body or conversation comment has no thread: a `me` comment that links to it is its discussion. A vote (`userVotes`) from `me`, or a non-`isBot` `me` comment, is the author's position; an `isBot` `me` comment is feedback to decide. Don't reply again to a thread whose last comment is a non-`isBot` `me` comment unless it asks something new; if that reply was not an `Asked`, the resolve did not land, so resolve it now. The same goes for a review body or conversation comment that a `me` comment already answers: if that answer was not an `Asked`, hide it now.
+In a thread the first comment is the feedback and the rest is the discussion so far. A review body or conversation comment has no thread: a `me` comment that links to it is its discussion. A vote (`userVotes`) from `me`, or a non-`isBot` `me` comment, is the author's position; an `isBot` `me` comment is feedback to decide. Don't reply again to a thread whose last comment is a non-`isBot` `me` comment unless it asks something new; if that reply was not an `Asked`, the resolve did not land, so give the thread the outcome `settled`. The same goes for a review body or conversation comment that a `me` comment already answers: if that answer was not an `Asked`, it is `settled` too.
 
 ## Conflicts
 
@@ -58,14 +54,31 @@ Fix the cause, not the symptom: suppressing a warning, skipping a test, loosenin
 
 GitHub mode. Push the fixes before you post.
 
-1. Write each reply to a file; never pass a body inline on the shell. Read shas, line numbers and issue numbers from their source right before use. Link shas as `[a1b2c3d](https://github.com/REPO/commit/FULL_SHA)` via `git log -1 --format='%h %H'`.
-2. Post:
-   - Inline thread: `gh api repos/REPO/pulls/N/comments/<comments[0].databaseId>/replies -F body=@FILE`
-   - Review bodies and conversation comments: answer them all in one `gh pr comment N --body-file FILE` per pass, never one comment each. Make it a list, one item per comment answered, each opening with a link to it: `- Re [short label](url): reply`.
-3. Vote on the feedback (`comments[0].id` of a thread, or the `id` of a review body or conversation comment) unless `userVotes` already holds one. `THUMBS_UP` when it should be addressed: fixed, or agreed but out of scope. `THUMBS_DOWN` when declined, but only on an automated comment (`isBot`); a human's decline is carried by the reply alone. No vote when asked or outdated.
-   `gh api graphql -f query='mutation($id:ID!,$c:ReactionContent!){addReaction(input:{subjectId:$id,content:$c}){reaction{content}}}' -f id=ID -f c=THUMBS_UP`
-4. Resolve every thread you replied to, and hide every review body and conversation comment you replied to with the minimize command from **Fetch**, which marks it resolved: fixed, declined, out of scope and outdated alike. Only an `Asked` one stays open, because the reviewer has not answered it yet. Once nothing a `me` reply comment answers is still open, hide that reply comment too, along with any reviewer reply that settled an `Asked`.
-   `gh api graphql -f query='mutation($id:ID!){resolveReviewThread(input:{threadId:$id}){thread{isResolved}}}' -f id=THREAD_ID`
+Write `$DIR/decisions.json`, one entry per item from `fetch.json`, keyed by the `id` of the thread, review body or conversation comment:
+
+```json
+[
+  {
+    "id": "PRRT_…",
+    "outcome": "fixed",
+    "body": "Moved normalisation into the transformer in {sha}.",
+    "commit": "HEAD"
+  },
+  { "id": "PRRT_…", "outcome": "declined", "body": "The null guard on line 24 already covers it." },
+  { "id": "IC_…", "outcome": "out-of-scope", "label": "error handling", "body": "Agreed, proposed as a follow-up." },
+  { "id": "IC_…", "outcome": "settled" }
+]
+```
+
+- `outcome`: `fixed`, `declined`, `out-of-scope`, `asked`, `outdated` (an `isOutdated` thread), or `settled`: no reply, only resolved or hidden, such as a reviewer's reply that answered an earlier `asked`.
+- `body`: the reply. `{sha}` in it becomes a link to `commit`, any ref git can read; the script refuses a commit that is not pushed.
+- `label`: a short name for a review body or conversation comment. Their replies go out together as one comment, one `- Re [label](url): body` line each.
+
+```bash
+node scripts/post.ts "$DIR/fetch.json" < "$DIR/decisions.json"
+```
+
+It checks every decision before it posts any; when it refuses, fix the file and rerun. Then it replies, votes 👍 on fixed and out-of-scope feedback and 👎 on declined bot feedback, unless `userVotes` already holds one, resolves or hides everything but `asked`, and hides each `me` reply comment once nothing it answers is open. Relay each `failed` line it prints.
 
 Replies are one or two sentences, outcome first. Fixed: what changed plus the linked sha, and the reason when the fix is not the one suggested. Declined: the line or symbol that answers the comment, or, when the code can't show the answer, the decision behind it, such as parity with existing behaviour, a spec or a product call. Out of scope: agree and say it goes to a follow-up. No openers like "Great point" or "You're right", and no recap of their comment.
 

@@ -1,0 +1,157 @@
+/* eslint-disable import/no-relative-parent-imports -- tests live outside the skill folder */
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+
+import { answeredUrls, hidesNewComment, planActions, validateDecisions } from '../skills/address-pr/scripts/lib.ts';
+import type { Action, Decision, Feedback, Fetched, Thread } from '../skills/address-pr/scripts/lib.ts';
+
+const URL = 'https://github.com/o/r/pull/1';
+
+function thread(id: string, over: Partial<Thread> = {}): Thread {
+  return {
+    commentCount: 1,
+    comments: [{ author: 'rev', body: 'x', databaseId: 100, id: `${id}-c0`, url: `${URL}#${id}` }],
+    id,
+    isBot: false,
+    isOutdated: false,
+    line: 3,
+    path: 'a.ts',
+    userVotes: [],
+    ...over,
+  };
+}
+
+function comment(id: string, over: Partial<Feedback> = {}): Feedback {
+  return { author: 'rev', body: 'x', id, isBot: false, url: `${URL}#${id}`, userVotes: [], ...over };
+}
+
+function fetched(over: Partial<Fetched> = {}): Fetched {
+  return {
+    base: 'main',
+    conversation: [],
+    me: 'me',
+    number: 1,
+    pr: URL,
+    repo: 'o/r',
+    reviews: [],
+    threads: [],
+    ...over,
+  };
+}
+
+const kinds = (actions: Action[]) => actions.map((a) => `${a.kind}:${'id' in a ? a.id : ''}`);
+
+test('validateDecisions refuses unknown ids, duplicates and bad outcomes', () => {
+  const f = fetched({ threads: [thread('T1')] });
+  assert.deepEqual(validateDecisions(f, [{ body: 'ok', id: 'T1', outcome: 'fixed' }]), []);
+  assert.match(validateDecisions(f, [{ body: 'ok', id: 'T9', outcome: 'fixed' }])[0], /no unresolved/u);
+  assert.match(
+    validateDecisions(f, [
+      { body: 'a', id: 'T1', outcome: 'fixed' },
+      { body: 'b', id: 'T1', outcome: 'fixed' },
+    ])[0],
+    /second decision/u,
+  );
+  assert.match(validateDecisions(f, [{ body: 'a', id: 'T1', outcome: 'done' }])[0], /outcome must be/u);
+  assert.match(validateDecisions(f, {})[0], /array/u);
+});
+
+test('validateDecisions checks body, label, outdated and sha rules', () => {
+  const f = fetched({ conversation: [comment('C1')], threads: [thread('T1'), thread('T2', { isOutdated: true })] });
+  const err = (d: Decision) => validateDecisions(f, [d]);
+  assert.match(err({ id: 'T1', outcome: 'fixed' })[0], /needs a body/u);
+  assert.match(err({ body: 'no', id: 'T1', outcome: 'settled' })[0], /no reply/u);
+  assert.match(err({ body: 'x', id: 'T1', outcome: 'outdated' })[0], /outdated thread/u);
+  assert.deepEqual(err({ body: 'x', id: 'T2', outcome: 'outdated' }), []);
+  assert.match(err({ body: 'x', id: 'C1', outcome: 'fixed' })[0], /label/u);
+  assert.deepEqual(err({ id: 'C1', outcome: 'settled' }), []);
+  assert.match(err({ body: 'in {sha}', id: 'T1', outcome: 'fixed' })[0], /no commit/u);
+  assert.match(err({ body: 'done', commit: 'HEAD', id: 'T1', outcome: 'fixed' })[0], /no \{sha\}/u);
+});
+
+test('planActions replies, votes and resolves a thread, and links the sha', () => {
+  const f = fetched({ threads: [thread('T1')] });
+  const links = new Map([['HEAD', '[abc](https://github.com/o/r/commit/abcdef)']]);
+  const actions = planActions(f, [{ body: 'Fixed in {sha}.', commit: 'HEAD', id: 'T1', outcome: 'fixed' }], links);
+  assert.deepEqual(kinds(actions), ['thread-reply:T1', 'vote:T1', 'resolve:T1']);
+  assert.deepEqual(actions[0], {
+    body: 'Fixed in [abc](https://github.com/o/r/commit/abcdef).',
+    databaseId: 100,
+    id: 'T1',
+    kind: 'thread-reply',
+  });
+  assert.deepEqual(actions[1], { content: 'THUMBS_UP', id: 'T1', kind: 'vote', subject: 'T1-c0' });
+});
+
+test('planActions votes down only a declined bot comment, and never over an existing vote', () => {
+  const f = fetched({
+    threads: [thread('H'), thread('B', { isBot: true }), thread('V', { userVotes: ['THUMBS_UP'] })],
+  });
+  const actions = planActions(
+    f,
+    [
+      { body: 'no', id: 'H', outcome: 'declined' },
+      { body: 'no', id: 'B', outcome: 'declined' },
+      { body: 'yes', id: 'V', outcome: 'fixed' },
+    ],
+    new Map(),
+  );
+  const votes = actions.filter((a) => a.kind === 'vote');
+  assert.deepEqual(
+    votes.map((v) => v.kind === 'vote' && `${v.id}:${v.content}`),
+    ['B:THUMBS_DOWN'],
+  );
+});
+
+test('planActions leaves an asked item open and unvoted', () => {
+  const f = fetched({ threads: [thread('T1')] });
+  assert.deepEqual(kinds(planActions(f, [{ body: 'Which one?', id: 'T1', outcome: 'asked' }], new Map())), [
+    'thread-reply:T1',
+  ]);
+});
+
+test('planActions groups review and conversation replies into one comment', () => {
+  const f = fetched({ conversation: [comment('C1')], reviews: [comment('R1')] });
+  const actions = planActions(
+    f,
+    [
+      { body: 'Fixed.', id: 'R1', label: 'naming', outcome: 'fixed' },
+      { body: 'Which file?', id: 'C1', label: 'perf', outcome: 'asked' },
+    ],
+    new Map(),
+  );
+  const [reply] = actions;
+  assert.equal(reply.kind, 'comment');
+  assert.equal(
+    reply.kind === 'comment' && reply.body,
+    `- Re [naming](${URL}#R1): Fixed.\n- Re [perf](${URL}#C1): Which file?`,
+  );
+  assert.deepEqual(kinds(actions.slice(1)), ['vote:R1', 'hide:R1']);
+  assert.equal(reply.kind === 'comment' && hidesNewComment(reply, actions), false);
+});
+
+test('hidesNewComment hides the new reply once everything it answers is hidden', () => {
+  const f = fetched({ reviews: [comment('R1')] });
+  const actions = planActions(f, [{ body: 'Fixed.', id: 'R1', label: 'x', outcome: 'fixed' }], new Map());
+  const reply = actions[0];
+  assert.ok(reply.kind === 'comment' && hidesNewComment(reply, actions));
+});
+
+test('planActions settles a bot tally comment without a reply or a vote', () => {
+  const f = fetched({ conversation: [comment('C1', { isBot: true })] });
+  assert.deepEqual(kinds(planActions(f, [{ id: 'C1', outcome: 'settled' }], new Map())), ['hide:C1']);
+});
+
+test('planActions hides an earlier me reply once nothing it answers is open', () => {
+  const answer = comment('M1', {
+    author: 'me',
+    body: `- Re [a](${URL}#C1): Which one?\n- Re [b](${URL}#gone): Fixed.`,
+  });
+  const f = fetched({ conversation: [comment('C1'), answer] });
+  assert.deepEqual(kinds(planActions(f, [], new Map())), []);
+  assert.deepEqual(kinds(planActions(f, [{ id: 'C1', outcome: 'settled' }], new Map())), ['hide:C1', 'hide:M1']);
+});
+
+test('answeredUrls reads each Re line', () => {
+  assert.deepEqual(answeredUrls(`- Re [a](${URL}#1): x\nnot this\n- Re [b c](${URL}#2): y`), [`${URL}#1`, `${URL}#2`]);
+});
