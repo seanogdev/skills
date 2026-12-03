@@ -246,7 +246,13 @@ async function review(args: string[]): Promise<void> {
   const g = await gather(positionals[0]);
   const { facts, ref } = g;
   if (!ref || !facts.pr) die('no pull request: run publish first');
-  if (facts.unheld > 0 || facts.aheadOfRemote !== 0) die('commit and push before you review');
+  if (result === false) {
+    await recordReview(ref, facts.review, facts.diffId, false);
+    return;
+  }
+  if (facts.unheld > 0 || facts.aheadOfRemote !== 0) {
+    die(result ? 'the branch changed after the review: push, then review again' : 'commit and push before you review');
+  }
   if (facts.diffId === '') die('the branch has no diff from the base');
 
   if (result !== undefined) {

@@ -63,7 +63,7 @@ Run a skill or the brief in a subagent with a fresh context when your harness ha
 Record the result before you change anything:
 
 - Nothing to fix (no findings, or each one declined with a reason): `ship.ts review --clean`.
-- Findings to fix: `ship.ts review --found <n>`, then take them through `address-pr` as findings already in the session.
+- Findings to fix: `ship.ts review --found <n>`, then take them through `address-pr` as findings already in the session. It only counts the round, so it also works after you commit a fix.
 
 `ship.ts` keeps the `diffId` of each clean review in the user's cache folder (`$XDG_CACHE_HOME/ship`, or `~/.cache/ship`), so a clean merge of the base does not need a new review. When the file is gone, the next run reviews again.
 
