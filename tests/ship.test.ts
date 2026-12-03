@@ -172,6 +172,12 @@ test('decide skips the local review when asked', () => {
   assert.equal(decide(facts({ diffId: 'd2', skipReview: true })).phase, 'ready');
 });
 
+test('decide parks after the number of review rounds it was given', () => {
+  const review = { ...NO_REVIEWS, rounds: 1 };
+  assert.equal(decide(facts({ diffId: 'd2', maxRounds: 1, review })).phase, 'park');
+  assert.equal(decide(facts({ diffId: 'd2', maxRounds: 5, review: { ...NO_REVIEWS, rounds: 4 } })).phase, 'review');
+});
+
 test('decide ignores held files', () => {
   assert.equal(decide(facts({ unheld: 0 })).phase, 'ready');
 });

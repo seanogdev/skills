@@ -2,10 +2,10 @@
 // One command for each phase of /ship. Reads git and GitHub. The only state is the review record, in the
 // user's cache folder: each diff that passed a local review, so that each new diff gets one.
 // Usage:
-//   ship.ts next [base] [--skip-local-review]           the phase to do now, as JSON; exit 10 act, 20 wait, 0 end
+//   ship.ts next [base] [--skip-local-review] [--review-rounds <n>]  the phase to do now, as JSON; exit 10 act, 20 wait, 0 end
 //   ship.ts publish <base> [--title <t> --body-file <f>] push, open the PR if none, wait for GitHub to show HEAD
 //   ship.ts review [base] [--clean | --found <n>]       the range to review; record the result
-//   ship.ts watch [base] [interval] [--skip-local-review] poll GitHub until the phase is no longer watch
+//   ship.ts watch [base] [interval] [loop options]      poll GitHub until the phase is no longer watch
 
 import { existsSync } from 'node:fs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
@@ -27,6 +27,7 @@ import {
   parseReviewRecord,
   parseStatus,
   pickBase,
+  MAX_ROUNDS,
   QUERY,
   TEMPLATES,
   toPrFacts,
@@ -123,7 +124,7 @@ async function remoteCounts(branch: string): Promise<[number, number | null]> {
   return [behind, ahead];
 }
 
-async function gather(baseArg: string | undefined, skipReview = false) {
+async function gather(baseArg: string | undefined, loop: LoopOptions = {}) {
   const root = await git(['rev-parse', '--show-toplevel']);
   const branch = await git(['branch', '--show-current']);
   const viewed = branch === '' ? undefined : await viewPr(branch);
@@ -149,7 +150,7 @@ async function gather(baseArg: string | undefined, skipReview = false) {
     onBase,
     pr: ref ? await fetchPr(ref, me) : null,
     review: await readRecord(records),
-    skipReview,
+    ...loop,
     unheld: changes.filter((c) => c.hold === undefined).length,
   };
   return { base, branch, changes, facts, me, record: records[0], ref, root, viewed };
@@ -189,18 +190,26 @@ function report(g: Gathered, facts = g.facts): number {
   return decision.exit;
 }
 
-function loopArgs(args: string[]) {
+interface LoopOptions {
+  skipReview?: boolean;
+  maxRounds?: number;
+}
+
+function loopArgs(args: string[]): { positionals: string[]; loop: LoopOptions } {
   const { values, positionals } = parseArgs({
     allowPositionals: true,
     args,
-    options: { 'skip-local-review': { type: 'boolean' } },
+    options: { 'review-rounds': { type: 'string' }, 'skip-local-review': { type: 'boolean' } },
   });
-  return { positionals, skipReview: values['skip-local-review'] ?? false };
+  const rounds = values['review-rounds'];
+  const maxRounds = rounds === undefined ? MAX_ROUNDS : Number(rounds);
+  if (!Number.isInteger(maxRounds) || maxRounds < 1) die('--review-rounds takes a whole number of at least 1');
+  return { loop: { maxRounds, skipReview: values['skip-local-review'] ?? false }, positionals };
 }
 
 async function next(args: string[]): Promise<void> {
-  const { positionals, skipReview } = loopArgs(args);
-  process.exit(report(await gather(positionals[0], skipReview)));
+  const { positionals, loop } = loopArgs(args);
+  process.exit(report(await gather(positionals[0], loop)));
 }
 
 async function openPr(branch: string): Promise<{ url: string; headRefOid: string } | undefined> {
@@ -313,10 +322,10 @@ async function pollPr(ref: PrRef, me: string, interval: number): Promise<PrFacts
 }
 
 async function watch(args: string[]): Promise<void> {
-  const { positionals, skipReview } = loopArgs(args);
+  const { positionals, loop } = loopArgs(args);
   const interval = Number(positionals[1] ?? '60') * 1000;
-  if (!(interval > 0)) die('usage: ship.ts watch [base] [interval-seconds] [--skip-local-review]');
-  const g = await gather(positionals[0], skipReview);
+  if (!(interval > 0)) die('usage: ship.ts watch [base] [interval-seconds] [loop options]');
+  const g = await gather(positionals[0], loop);
   const { ref } = g;
   if (decide(g.facts).phase !== 'watch' || !ref || !g.facts.pr) process.exit(report(g));
 

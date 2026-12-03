@@ -241,6 +241,7 @@ export interface Facts {
   pr: PrFacts | null;
   review: ReviewRecord;
   skipReview?: boolean;
+  maxRounds?: number;
 }
 
 export type Phase =
@@ -270,7 +271,7 @@ type Rule<T> = (f: Facts, pr: T) => Decision | undefined;
 
 function reviewRule(f: Facts): Decision | undefined {
   if (f.skipReview || f.diffId === '' || f.review.reviewed.includes(f.diffId)) return undefined;
-  return f.review.rounds >= MAX_ROUNDS
+  return f.review.rounds >= (f.maxRounds ?? MAX_ROUNDS)
     ? end('park', `${f.review.rounds} review rounds without a clean review`)
     : act('review', 'this diff has no clean local review');
 }
