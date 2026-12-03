@@ -87,6 +87,7 @@ While you watch:
 - Never merge the pull request, never enable auto-merge, and never close it.
 - Push only new commits on top. A conflict gets a merge of the base, never a rebase.
 - When a person pushes to the branch, pull their commits (`git pull --ff-only`) before your next change.
+- The watcher reads only GitHub, not the checkout. When the user asks to remove the worktree or the checkout, stop the watcher, remove it, and start the watcher again from the directory that the session is in then. When a later pass needs a change, check out the branch again first.
 
 ## 6. Report
 
