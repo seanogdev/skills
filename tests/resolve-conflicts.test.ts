@@ -1,0 +1,179 @@
+/* eslint-disable import/no-relative-parent-imports -- tests live outside the skill folder */
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { test } from 'node:test';
+
+import {
+  conflictKind,
+  isLockfile,
+  parseArgs,
+  parseMarkers,
+  parseStatus,
+  pickBase,
+  reviewPlan,
+  sideRefs,
+  suggestStrategy,
+} from '../skills/resolve-conflicts/scripts/lib.ts';
+
+const STATE = new URL('../skills/resolve-conflicts/scripts/state.ts', import.meta.url).pathname;
+
+test('sideRefs names the branch side and the incoming side of each operation', () => {
+  assert.deepEqual(sideRefs('merge'), { branch: 'HEAD', other: 'MERGE_HEAD' });
+  assert.deepEqual(sideRefs('rebase'), { branch: 'REBASE_HEAD', other: 'HEAD' });
+  assert.deepEqual(sideRefs('cherry-pick'), { branch: 'HEAD', other: 'CHERRY_PICK_HEAD' });
+});
+
+test('conflictKind swaps us and them during a rebase', () => {
+  assert.equal(conflictKind('UU', 'merge'), 'both-modified');
+  assert.equal(conflictKind('DU', 'merge'), 'deleted-on-branch');
+  assert.equal(conflictKind('DU', 'rebase'), 'deleted-on-other');
+  assert.equal(conflictKind('UD', 'merge'), 'deleted-on-other');
+  assert.equal(conflictKind('UD', 'rebase'), 'deleted-on-branch');
+  assert.equal(conflictKind('AU', 'cherry-pick'), 'added-on-branch');
+  assert.equal(conflictKind('M ', 'merge'), undefined);
+});
+
+test('parseStatus skips the source path of a rename', () => {
+  assert.deepEqual(parseStatus('UU a.ts\0R  new.ts\0old.ts\0 M b.ts\0'), [
+    { path: 'a.ts', xy: 'UU' },
+    { path: 'new.ts', xy: 'R ' },
+    { path: 'b.ts', xy: ' M' },
+  ]);
+});
+
+test('isLockfile matches lockfiles in any folder', () => {
+  assert.ok(isLockfile('pnpm-lock.yaml'));
+  assert.ok(isLockfile('apps/web/package-lock.json'));
+  assert.ok(!isLockfile('src/lock.ts'));
+});
+
+test('parseMarkers keeps file and line', () => {
+  assert.deepEqual(parseMarkers('a.ts:3:<<<<<<< HEAD\nb.md:10:=======\n'), ['a.ts:3', 'b.md:10']);
+  assert.deepEqual(parseMarkers(''), []);
+});
+
+test('suggestStrategy rebases only a branch kept linear with force pushes', () => {
+  assert.equal(suggestStrategy(0, 2), 'rebase');
+  assert.equal(suggestStrategy(1, 2), 'merge');
+  assert.equal(suggestStrategy(0, 0), 'merge');
+  assert.equal(suggestStrategy(0), 'merge');
+});
+
+test('pickBase prefers the argument, then the PR, then the remote default', () => {
+  assert.deepEqual(pickBase('origin/dev', 'main', 'refs/remotes/origin/main'), { base: 'dev', from: 'argument' });
+  assert.deepEqual(pickBase(undefined, 'release', 'refs/remotes/origin/main'), { base: 'release', from: 'pr' });
+  assert.deepEqual(pickBase(undefined, undefined, 'refs/remotes/origin/main'), { base: 'main', from: 'default' });
+  assert.deepEqual(pickBase(), {});
+});
+
+test('parseArgs reads a target, a base and --since', () => {
+  assert.deepEqual(parseArgs(['12', 'main', '--since', 'abc']), { base: 'main', since: 'abc', target: '12' });
+  assert.deepEqual(parseArgs([]), { base: undefined, target: undefined });
+  assert.throws(() => parseArgs(['a', 'b', 'c']));
+  assert.throws(() => parseArgs(['--since']));
+});
+
+test('reviewPlan picks remerge-diff after a merge and range-diff after a rebase', () => {
+  assert.deepEqual(reviewPlan('old', true, 'm1'), {
+    commands: ['git show --remerge-diff m1', 'git log -p m1..HEAD'],
+    push: 'git push',
+    update: 'merge',
+  });
+  assert.deepEqual(reviewPlan('old', false), {
+    commands: ['git range-diff old...HEAD'],
+    push: 'git push --force-with-lease',
+    update: 'rebase',
+  });
+  assert.equal(reviewPlan('old', true).update, 'none');
+});
+
+function repo(): { dir: string; git: (...args: string[]) => string; write: (f: string, s: string) => void } {
+  const dir = mkdtempSync(join(tmpdir(), 'resolve-conflicts-'));
+  const git = (...args: string[]) =>
+    execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', ...args], {
+      cwd: dir,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+    }).trim();
+  const write = (f: string, s: string) => writeFileSync(join(dir, f), s);
+  git('init', '-q', '-b', 'main');
+  write('a.txt', 'one\n');
+  write('gone.txt', 'x\n');
+  git('add', '.');
+  git('commit', '-qm', 'start');
+  git('switch', '-qc', 'feature');
+  write('a.txt', 'branch\n');
+  git('rm', '-q', 'gone.txt');
+  git('commit', '-qam', 'branch change');
+  git('switch', '-q', 'main');
+  write('a.txt', 'base\n');
+  write('gone.txt', 'y\n');
+  git('commit', '-qam', 'base change');
+  git('switch', '-q', 'feature');
+  return { dir, git, write };
+}
+
+function state(dir: string, ...args: string[]) {
+  const out = execFileSync('node', [STATE, ...args], { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+  return JSON.parse(out) as {
+    branch: string;
+    conflicts: { path: string; kind: string; branchCommits: string[]; otherCommits: string[] }[];
+    done: boolean;
+    markers: string[];
+    operation: string | null;
+    review: { update: string; push: string } | null;
+    sides: { branch: string; other: string } | null;
+  };
+}
+
+test('state.ts reads a merge conflict from the branch side', () => {
+  const { dir, git } = repo();
+  try {
+    const old = git('rev-parse', 'HEAD');
+    assert.throws(() => git('merge', 'main'));
+    const s = state(dir, 'feature', 'main');
+    assert.equal(s.operation, 'merge');
+    assert.equal(s.branch, 'feature');
+    assert.equal(s.done, false);
+    assert.deepEqual(
+      s.conflicts.map((c) => `${c.path}:${c.kind}`),
+      ['a.txt:both-modified', 'gone.txt:deleted-on-branch'],
+    );
+    assert.match(s.conflicts[0].branchCommits[0], /branch change/u);
+    assert.match(s.conflicts[0].otherCommits[0], /base change/u);
+    assert.ok(s.markers.includes('a.txt:1'));
+
+    git('rm', '-q', 'gone.txt');
+    writeFileSync(join(dir, 'a.txt'), 'both\n');
+    git('add', 'a.txt');
+    git('commit', '-q', '--no-edit');
+    const after = state(dir, 'feature', 'main', '--since', old);
+    assert.equal(after.done, true);
+    assert.equal(after.operation, null);
+    assert.equal(after.review?.update, 'merge');
+    assert.equal(after.review?.push, 'git push');
+  } finally {
+    rmSync(dir, { force: true, recursive: true });
+  }
+});
+
+test('state.ts names the sides the other way round during a rebase', () => {
+  const { dir, git } = repo();
+  try {
+    assert.throws(() => git('rebase', 'main'));
+    const s = state(dir);
+    assert.equal(s.operation, 'rebase');
+    assert.equal(s.branch, 'feature');
+    assert.deepEqual(s.sides, { branch: 'REBASE_HEAD', other: 'HEAD' });
+    assert.deepEqual(
+      s.conflicts.map((c) => `${c.path}:${c.kind}`),
+      ['a.txt:both-modified', 'gone.txt:deleted-on-branch'],
+    );
+    assert.match(s.conflicts[0].branchCommits[0], /branch change/u);
+  } finally {
+    rmSync(dir, { force: true, recursive: true });
+  }
+});
