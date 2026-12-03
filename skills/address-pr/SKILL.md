@@ -78,7 +78,7 @@ Write `$DIR/decisions.json`, one entry per item from `fetch.json`, keyed by the 
 node scripts/post.ts "$DIR/fetch.json" < "$DIR/decisions.json"
 ```
 
-It checks every decision before it posts any; when it refuses, fix the file and rerun. Then it replies, votes 👍 on fixed and out-of-scope feedback and 👎 on declined bot feedback, unless `userVotes` already holds one, resolves or hides everything but `asked`, and hides each `me` reply comment once nothing it answers is open. Relay each `failed` line it prints.
+It checks every decision before it posts any; when it refuses, fix the file and rerun. Then it replies, votes 👍 on fixed and out-of-scope feedback and 👎 on declined bot feedback, unless `userVotes` already holds one, resolves or hides everything but `asked`, and hides each `me` reply comment once nothing it answers is open. It posts a few at a time, and closes nothing whose reply failed. Relay each `failed` and `skipped` line it prints.
 
 Replies are one or two sentences, outcome first. Fixed: what changed plus the linked sha, and the reason when the fix is not the one suggested. Declined: the line or symbol that answers the comment, or, when the code can't show the answer, the decision behind it, such as parity with existing behaviour, a spec or a product call. Out of scope: agree and say it goes to a follow-up. No openers like "Great point" or "You're right", and no recap of their comment.
 

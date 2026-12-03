@@ -4,10 +4,14 @@ import { test } from 'node:test';
 
 import {
   answeredUrls,
+  blocked,
   checksState,
   hidesNewComment,
   jobOf,
   planActions,
+  pool,
+  rounds,
+  unanswered,
   validateDecisions,
 } from '../skills/address-pr/scripts/lib.ts';
 import type { Action, Check, Decision, Feedback, Fetched, Thread } from '../skills/address-pr/scripts/lib.ts';
@@ -175,4 +179,55 @@ test('checksState puts pending before failed, and failed before passed', () => {
   assert.equal(checksState([c('fail'), c('pending')]), 'pending');
   assert.equal(checksState([c('pass'), c('cancel')]), 'failed');
   assert.equal(checksState([c('pass'), c('skipping')]), 'passed');
+});
+
+test('rounds sends replies first, then votes and closes, then old reply comments', () => {
+  const answer = comment('M1', { author: 'me', body: `- Re [a](${URL}#C1): Which one?` });
+  const f = fetched({ conversation: [comment('C1'), answer], threads: [thread('T1')] });
+  const actions = planActions(
+    f,
+    [
+      { body: 'Fixed.', id: 'T1', outcome: 'fixed' },
+      { id: 'C1', outcome: 'settled' },
+    ],
+    new Map(),
+  );
+  assert.deepEqual(rounds(actions).map(kinds), [
+    ['thread-reply:T1'],
+    ['vote:T1', 'resolve:T1', 'hide:C1'],
+    ['hide:M1'],
+  ]);
+});
+
+test('blocked holds back the vote and close of an item whose reply failed', () => {
+  const f = fetched({ reviews: [comment('R1')], threads: [thread('T1'), thread('T2')] });
+  const actions = planActions(
+    f,
+    [
+      { body: 'Fixed.', id: 'T1', outcome: 'fixed' },
+      { body: 'Fixed.', id: 'T2', outcome: 'fixed' },
+      { body: 'Fixed.', id: 'R1', label: 'x', outcome: 'fixed' },
+    ],
+    new Map(),
+  );
+  const failed = actions.filter((a) => (a.kind === 'thread-reply' && a.id === 'T1') || a.kind === 'comment');
+  const skip = unanswered(failed);
+  const [, second] = rounds(actions);
+  assert.deepEqual(kinds(second.filter((a) => !blocked(a, skip))), ['vote:T2', 'resolve:T2']);
+});
+
+test('pool keeps at most the limit in flight and keeps the order of results', async () => {
+  let running = 0;
+  let peak = 0;
+  const out = await pool([5, 1, 4, 2, 3], 2, async (n) => {
+    running += 1;
+    peak = Math.max(peak, running);
+    await new Promise((r) => {
+      setTimeout(r, n);
+    });
+    running -= 1;
+    return n * 10;
+  });
+  assert.equal(peak, 2);
+  assert.deepEqual(out, [50, 10, 40, 20, 30]);
 });

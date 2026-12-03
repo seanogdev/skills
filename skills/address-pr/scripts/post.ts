@@ -6,11 +6,25 @@ import { execFile } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { promisify } from 'node:util';
 
-import { commitLink, errText, gh, hidesNewComment, planActions, validateDecisions } from './lib.ts';
+import {
+  blocked,
+  commitLink,
+  errText,
+  gh,
+  hidesNewComment,
+  planActions,
+  pool,
+  rounds,
+  unanswered,
+  validateDecisions,
+} from './lib.ts';
 import type { Action, Decision, Fetched } from './lib.ts';
 
 // eslint-disable-next-line typescript/strict-void-return -- promisify resolves execFile's callback overload
 const run = promisify(execFile);
+
+// GitHub asks for writes to go out serially and rate-limits bursts, so keep only a few in flight.
+const WRITES_AT_ONCE = 4;
 
 const MINIMIZE =
   'mutation($id:ID!){minimizeComment(input:{subjectId:$id,classifier:RESOLVED}){minimizedComment{isMinimized}}}';
@@ -107,16 +121,26 @@ if (errors.length > 0) {
 
 const actions = planActions(fetched, decisions, linked.links);
 const done = new Set<Action>();
+const failed: Action[] = [];
 let reply: { id: string; action: Extract<Action, { kind: 'comment' }> } | undefined;
-for (const a of actions) {
-  try {
-    const created = await act(fetched, a);
-    if (a.kind === 'comment' && created) reply = { action: a, id: created };
-    done.add(a);
-    console.log(`ok      ${name(a)}`);
-  } catch (error) {
-    console.log(`failed  ${name(a)}: ${errText(error)}`);
-  }
+for (const round of rounds(actions)) {
+  const skip = unanswered(failed);
+  await pool(round, WRITES_AT_ONCE, async (a) => {
+    if (blocked(a, skip)) {
+      console.log(`skipped ${name(a)}: its reply failed`);
+      failed.push(a);
+      return;
+    }
+    try {
+      const created = await act(fetched, a);
+      if (a.kind === 'comment' && created) reply = { action: a, id: created };
+      done.add(a);
+      console.log(`ok      ${name(a)}`);
+    } catch (error) {
+      failed.push(a);
+      console.log(`failed  ${name(a)}: ${errText(error)}`);
+    }
+  });
 }
 if (
   reply &&

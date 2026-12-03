@@ -70,10 +70,10 @@ export interface Decision {
 
 export type Action =
   | { kind: 'thread-reply'; id: string; databaseId: number; body: string }
-  | { kind: 'comment'; body: string; answers: string[] }
+  | { kind: 'comment'; body: string; answers: string[]; ids: string[] }
   | { kind: 'vote'; id: string; subject: string; content: 'THUMBS_UP' | 'THUMBS_DOWN' }
   | { kind: 'resolve'; id: string }
-  | { kind: 'hide'; id: string; url: string };
+  | { kind: 'hide'; id: string; url: string; answered?: true };
 
 type Target = { type: 'thread'; item: Thread } | { type: 'comment'; item: Feedback };
 
@@ -145,6 +145,7 @@ export function planActions(f: Fetched, decisions: Decision[], links: Map<string
   const closes: Action[] = [];
   const grouped: string[] = [];
   const answers: string[] = [];
+  const answerIds: string[] = [];
   const hidden = new Set<string>();
 
   for (const d of decisions) {
@@ -160,6 +161,7 @@ export function planActions(f: Fetched, decisions: Decision[], links: Map<string
       if (replied) {
         grouped.push(`- Re [${d.label!.trim()}](${target.item.url}): ${fill(d)}`);
         answers.push(target.item.url);
+        answerIds.push(d.id);
       }
       if (d.outcome !== 'asked') {
         closes.push({ id: d.id, kind: 'hide', url: target.item.url });
@@ -171,7 +173,7 @@ export function planActions(f: Fetched, decisions: Decision[], links: Map<string
     if (content) votes.push({ content, id: d.id, kind: 'vote', subject });
   }
 
-  if (grouped.length > 0) replies.push({ answers, body: grouped.join('\n'), kind: 'comment' });
+  if (grouped.length > 0) replies.push({ answers, body: grouped.join('\n'), ids: answerIds, kind: 'comment' });
 
   const stillOpen = new Set([...f.reviews, ...f.conversation].map((c) => c.url).filter((u) => !hidden.has(u)));
   const settledReplies: Action[] = f.conversation
@@ -180,9 +182,52 @@ export function planActions(f: Fetched, decisions: Decision[], links: Map<string
       const urls = answeredUrls(c.body);
       return urls.length > 0 && urls.every((u) => !stillOpen.has(u));
     })
-    .map((c) => ({ id: c.id, kind: 'hide', url: c.url }));
+    .map((c) => ({ answered: true, id: c.id, kind: 'hide', url: c.url }));
 
   return [...replies, ...votes, ...closes, ...settledReplies];
+}
+
+// Writes that can run together: the replies, then what closes or votes on each item, then the old
+// reply comments that nothing open is left for.
+export function rounds(actions: Action[]): Action[][] {
+  const isReply = (a: Action) => a.kind === 'thread-reply' || a.kind === 'comment';
+  const isAnswered = (a: Action) => a.kind === 'hide' && a.answered === true;
+  const replies = actions.filter((a) => isReply(a));
+  const answered = actions.filter((a) => isAnswered(a));
+  const rest = actions.filter((a) => !isReply(a) && !isAnswered(a));
+  return [replies, rest, answered].filter((r) => r.length > 0);
+}
+
+// The id or url of each item whose reply failed, so nothing closes it without an answer.
+export function unanswered(failed: Action[]): { ids: Set<string>; urls: Set<string> } {
+  const ids = new Set<string>();
+  const urls = new Set<string>();
+  for (const a of failed) {
+    if (a.kind === 'thread-reply') ids.add(a.id);
+    if (a.kind === 'comment') {
+      for (const u of a.answers) urls.add(u);
+      for (const id of a.ids) ids.add(id);
+    }
+  }
+  return { ids, urls };
+}
+
+export function blocked(a: Action, skip: { ids: Set<string>; urls: Set<string> }): boolean {
+  if (a.kind === 'hide') return skip.urls.has(a.url) || skip.ids.has(a.id);
+  return a.kind !== 'comment' && skip.ids.has(a.id);
+}
+
+export async function pool<T, R>(items: T[], limit: number, fn: (item: T) => Promise<R>): Promise<R[]> {
+  const out: R[] = Array.from({ length: items.length });
+  let next = 0;
+  async function worker(): Promise<void> {
+    while (next < items.length) {
+      const i = next++;
+      out[i] = await fn(items[i]);
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, async () => worker()));
+  return out;
 }
 
 // A reply comment posted this pass is hidden once nothing it answers stays open.
