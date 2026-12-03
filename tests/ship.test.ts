@@ -2,30 +2,68 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { holdReason, parsePrUrl, parseStatus, pickBase, step, toSnapshot } from '../skills/ship/scripts/lib.ts';
-import type { GqlPr, Snapshot } from '../skills/ship/scripts/lib.ts';
+import {
+  decide,
+  holdReason,
+  MAX_ROUNDS,
+  parsePrUrl,
+  parseStatus,
+  pickBase,
+  toPrFacts,
+} from '../skills/ship/scripts/lib.ts';
+import type { Facts, GqlPr, PrFacts } from '../skills/ship/scripts/lib.ts';
 
-function pr(over: Partial<GqlPr> = {}): GqlPr {
+const me = { login: 'me' };
+const them = { login: 'them' };
+const bot = { __typename: 'Bot', login: 'ci' };
+
+function gql(over: Partial<GqlPr> = {}): GqlPr {
   return {
-    comments: { totalCount: 1 },
-    commits: { nodes: [{ commit: { statusCheckRollup: { contexts: { nodes: [] } } } }] },
+    comments: { nodes: [] },
+    commits: { nodes: [] },
+    head: { nodes: [{ commit: { committedDate: '2026-12-01T00:00:00Z', statusCheckRollup: null } }] },
     headRefOid: 'abc',
     mergeable: 'MERGEABLE',
-    reviewThreads: { nodes: [{ comments: { totalCount: 3 } }, { comments: { totalCount: 4 } }] },
-    reviews: { totalCount: 2 },
+    reviewThreads: { nodes: [] },
+    reviews: { nodes: [] },
     state: 'OPEN',
     ...over,
   };
 }
 
-function snap(over: Partial<Snapshot> = {}): Snapshot {
+function prFacts(over: Partial<PrFacts> = {}): PrFacts {
   return {
-    comments: 10,
-    failingChecks: '',
+    conflicting: false,
+    deadline: 2_000_000_000,
+    failing: [],
     head: 'abc',
-    mergeable: 'MERGEABLE',
+    lastReviewedCommit: 'abc',
+    pending: [],
+    reviewed: ['d1'],
+    rounds: 0,
     state: 'OPEN',
+    unanswered: 0,
     ...over,
+  };
+}
+
+function facts(over: Partial<Facts> = {}): Facts {
+  return {
+    ahead: 2,
+    aheadOfRemote: 0,
+    behindRemote: 0,
+    diffId: 'd1',
+    now: 1_900_000_000,
+    onBase: false,
+    pr: prFacts(),
+    unheld: 0,
+    ...over,
+  };
+}
+
+function commit(oid: string, state?: string, description = oid) {
+  return {
+    commit: { oid, status: state ? { contexts: [{ context: 'ship/review', description, state }] } : null },
   };
 }
 
@@ -36,62 +74,138 @@ test('parsePrUrl reads owner, repo and number', () => {
   assert.equal(parsePrUrl('12'), undefined);
 });
 
-test('toSnapshot counts comments, reviews and thread comments', () => {
-  assert.equal(toSnapshot(pr()).comments, 10);
-});
-
-test('toSnapshot lists failing check runs and statuses once, sorted', () => {
-  const contexts = [
-    { conclusion: 'FAILURE', name: 'test' },
-    { conclusion: 'SUCCESS', name: 'lint' },
-    { conclusion: null, name: 'build' },
-    { conclusion: 'TIMED_OUT', name: 'test' },
+test('toPrFacts sorts checks into failing and pending, once each, without its own status', () => {
+  const nodes = [
+    { conclusion: 'FAILURE', name: 'test', status: 'COMPLETED' },
+    { conclusion: 'SUCCESS', name: 'lint', status: 'COMPLETED' },
+    { conclusion: null, name: 'build', status: 'IN_PROGRESS' },
+    { conclusion: 'TIMED_OUT', name: 'test', status: 'COMPLETED' },
     { context: 'deploy', state: 'ERROR' },
     { context: 'coverage', state: 'PENDING' },
+    { context: 'ship/review', state: 'FAILURE' },
   ];
-  const got = toSnapshot(
-    pr({ commits: { nodes: [{ commit: { statusCheckRollup: { contexts: { nodes: contexts } } } }] } }),
+  const got = toPrFacts(
+    gql({
+      head: {
+        nodes: [{ commit: { committedDate: '2026-12-01T00:00:00Z', statusCheckRollup: { contexts: { nodes } } } }],
+      },
+    }),
+    'me',
   );
-  assert.equal(got.failingChecks, 'deploy,test');
+  assert.deepEqual(got.failing, ['deploy', 'test']);
+  assert.deepEqual(got.pending, ['build', 'coverage']);
 });
 
-test('toSnapshot handles a head with no checks', () => {
-  assert.equal(toSnapshot(pr({ commits: { nodes: [{ commit: { statusCheckRollup: null } }] } })).failingChecks, '');
-  assert.equal(toSnapshot(pr({ commits: { nodes: [] } })).failingChecks, '');
+test('toPrFacts sets the deadline seven days after the head commit', () => {
+  assert.equal(toPrFacts(gql(), 'me').deadline, Date.parse('2026-12-08T00:00:00Z') / 1000);
 });
 
-test('step exits on merged or closed, even before a baseline', () => {
-  assert.deepEqual(step(undefined, snap({ state: 'MERGED' })), { exit: 'merged' });
-  assert.deepEqual(step(snap(), snap({ state: 'CLOSED' })), { exit: 'closed' });
+test('toPrFacts counts feedback from people newer than my last reply, and threads that wait on me, bots included', () => {
+  const got = toPrFacts(
+    gql({
+      comments: {
+        nodes: [
+          { author: them, createdAt: '2026-12-01T01:00:00Z', isMinimized: false },
+          { author: me, createdAt: '2026-12-01T02:00:00Z', isMinimized: false },
+          { author: them, createdAt: '2026-12-01T03:00:00Z', isMinimized: false },
+          { author: them, createdAt: '2026-12-01T04:00:00Z', isMinimized: true },
+          { author: bot, createdAt: '2026-12-01T04:00:00Z', isMinimized: false },
+        ],
+      },
+      reviewThreads: {
+        nodes: [
+          { comments: { nodes: [{ author: them }] }, isResolved: false },
+          { comments: { nodes: [{ author: me }] }, isResolved: false },
+          { comments: { nodes: [{ author: bot }] }, isResolved: false },
+          { comments: { nodes: [{ author: them }] }, isResolved: true },
+        ],
+      },
+      reviews: {
+        nodes: [
+          { author: them, body: '', isMinimized: false, state: 'APPROVED', submittedAt: '2026-12-01T05:00:00Z' },
+          {
+            author: them,
+            body: '',
+            isMinimized: false,
+            state: 'CHANGES_REQUESTED',
+            submittedAt: '2026-12-01T05:00:00Z',
+          },
+          { author: them, body: 'old', isMinimized: false, state: 'COMMENTED', submittedAt: '2026-12-01T00:30:00Z' },
+        ],
+      },
+    }),
+    'me',
+  );
+  assert.equal(got.unanswered, 4);
 });
 
-test('step takes the first snapshot as the baseline', () => {
-  assert.deepEqual(step(undefined, snap()), { baseline: snap() });
+test('toPrFacts reads clean reviews and counts the failed rounds since the last one', () => {
+  const got = toPrFacts(
+    gql({
+      commits: {
+        nodes: [
+          commit('a', 'FAILURE'),
+          commit('b', 'SUCCESS', 'd1'),
+          commit('c', 'FAILURE'),
+          commit('d', 'FAILURE'),
+          commit('e'),
+        ],
+      },
+    }),
+    'me',
+  );
+  assert.deepEqual(got.reviewed, ['d1']);
+  assert.equal(got.lastReviewedCommit, 'b');
+  assert.equal(got.rounds, 2);
 });
 
-test('step stays quiet while nothing changes', () => {
-  assert.deepEqual(step(snap(), snap()), { baseline: snap() });
+test('decide ends when the pull request is merged or closed, or there is nothing to ship', () => {
+  assert.equal(decide(facts({ pr: prFacts({ state: 'MERGED' }) })).phase, 'done');
+  assert.equal(decide(facts({ ahead: 0, pr: null })).phase, 'stop');
 });
 
-test('step names every field that changed', () => {
-  assert.deepEqual(step(snap(), snap({ failingChecks: 'test', head: 'def' })), {
-    exit: "changed: failingChecks: '' -> 'test'\nchanged: head: 'abc' -> 'def'",
-  });
+test('decide takes local work to a pushed pull request first', () => {
+  assert.equal(decide(facts({ onBase: true, pr: null })).phase, 'branch');
+  assert.equal(decide(facts({ unheld: 1 })).phase, 'commit');
+  assert.equal(decide(facts({ behindRemote: 1 })).phase, 'pull');
+  assert.equal(decide(facts({ pr: null })).phase, 'publish');
+  assert.equal(decide(facts({ aheadOfRemote: 1 })).phase, 'publish');
+  assert.equal(decide(facts({ aheadOfRemote: null })).phase, 'publish');
 });
 
-test('step ignores an unknown mergeable state', () => {
-  assert.deepEqual(step(snap({ mergeable: 'CONFLICTING' }), snap({ mergeable: 'UNKNOWN' })), {
-    baseline: snap({ mergeable: 'CONFLICTING' }),
-  });
+test('decide ignores held files', () => {
+  assert.equal(decide(facts({ unheld: 0 })).phase, 'watch');
 });
 
-test('step settles an unknown baseline as mergeable without a wake-up', () => {
-  assert.deepEqual(step(snap({ mergeable: 'UNKNOWN' }), snap()), { baseline: snap() });
+test('decide stops watching at the deadline', () => {
+  assert.equal(decide(facts({ now: 2_000_000_000 })).phase, 'done');
 });
 
-test('step wakes when an unknown baseline turns out conflicting', () => {
-  assert.deepEqual(step(snap({ mergeable: 'UNKNOWN' }), snap({ mergeable: 'CONFLICTING' })), {
-    exit: "changed: mergeable: 'UNKNOWN' -> 'CONFLICTING'",
+test('decide fixes a conflict before it reviews', () => {
+  assert.equal(decide(facts({ diffId: 'd2', pr: prFacts({ conflicting: true }) })).phase, 'address');
+});
+
+test('decide reviews every diff that has no clean review, before checks and comments', () => {
+  const got = decide(facts({ diffId: 'd2', pr: prFacts({ failing: ['test'], unanswered: 2 }) }));
+  assert.deepEqual(got, { exit: 10, phase: 'review', reason: 'this diff has no clean local review' });
+});
+
+test('decide parks after too many review rounds', () => {
+  assert.equal(decide(facts({ diffId: 'd2', pr: prFacts({ rounds: MAX_ROUNDS }) })).exit, 0);
+  assert.equal(decide(facts({ diffId: 'd2', pr: prFacts({ rounds: MAX_ROUNDS }) })).phase, 'park');
+});
+
+test('decide skips review when the branch has no diff', () => {
+  assert.equal(decide(facts({ diffId: '', pr: prFacts({ reviewed: [] }) })).phase, 'watch');
+});
+
+test('decide addresses failing checks and unanswered feedback, then waits', () => {
+  assert.equal(decide(facts({ pr: prFacts({ failing: ['test'] }) })).phase, 'address');
+  assert.equal(decide(facts({ pr: prFacts({ unanswered: 1 }) })).phase, 'address');
+  assert.deepEqual(decide(facts({ pr: prFacts({ pending: ['build'] }) })), {
+    exit: 20,
+    phase: 'watch',
+    reason: 'checks running: build',
   });
 });
 

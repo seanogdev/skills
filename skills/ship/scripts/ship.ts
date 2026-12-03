@@ -1,0 +1,294 @@
+#!/usr/bin/env node
+// One command for each phase of /ship. Reads git and GitHub only; keeps no local state.
+// Usage:
+//   ship.ts next [base]                                 the phase to do now, as JSON; exit 10 act, 20 wait, 0 end
+//   ship.ts publish <base> [--title <t> --body-file <f>] push, open the PR if none, wait for GitHub to show HEAD
+//   ship.ts review [base] [--clean | --found <n>]       the range to review; record the result as a commit status
+//   ship.ts watch [base] [interval-seconds]             poll GitHub until the phase is no longer watch
+
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
+import { parseArgs } from 'node:util';
+
+import {
+  attempt,
+  decide,
+  errText,
+  gh,
+  git,
+  gitWithInput,
+  parsePrUrl,
+  parseStatus,
+  pickBase,
+  QUERY,
+  REVIEW_CONTEXT,
+  TEMPLATES,
+  toPrFacts,
+} from './lib.ts';
+import type { Facts, GqlPr, PrFacts, PrRef } from './lib.ts';
+
+function die(msg: string): never {
+  console.error(`ship.ts: ${msg}`);
+  process.exit(1);
+}
+
+interface ViewedPr {
+  url: string;
+  number: number;
+  baseRefName: string;
+  author: { login: string };
+}
+
+async function viewPr(branch: string): Promise<ViewedPr | undefined> {
+  return attempt(
+    async () => JSON.parse(await gh(['pr', 'view', branch, '--json', 'url,number,baseRefName,author'])) as ViewedPr,
+  );
+}
+
+async function fetchPr(ref: PrRef, me: string): Promise<PrFacts> {
+  const out = await gh([
+    'api',
+    'graphql',
+    '-f',
+    `query=${QUERY}`,
+    '-F',
+    `o=${ref.owner}`,
+    '-F',
+    `r=${ref.repo}`,
+    '-F',
+    `n=${ref.number}`,
+  ]);
+  const res = JSON.parse(out) as { data: { repository: { pullRequest: GqlPr } } };
+  return toPrFacts(res.data.repository.pullRequest, me);
+}
+
+async function diffId(base: string): Promise<string> {
+  const diff = await git(['diff', `origin/${base}...HEAD`], { raw: true });
+  if (diff === '') return '';
+  return (await gitWithInput(['patch-id', '--stable'], diff)).split(' ')[0] ?? '';
+}
+
+async function resolveBase(baseArg: string | undefined, viewed: ViewedPr | undefined): Promise<string> {
+  const originHead = await attempt(async () => git(['symbolic-ref', '--short', 'refs/remotes/origin/HEAD']));
+  const base = pickBase(baseArg, viewed?.baseRefName, originHead);
+  if (base === undefined) die('no base branch: name one, or set origin/HEAD (git remote set-head origin -a)');
+  return base;
+}
+
+async function remoteCounts(branch: string): Promise<[number, number | null]> {
+  const remote = await attempt(async () => git(['rev-list', '--left-right', '--count', `origin/${branch}...HEAD`]));
+  if (remote === undefined) return [0, null];
+  const [behind = 0, ahead = 0] = remote.split(/\s+/u).map(Number);
+  return [behind, ahead];
+}
+
+async function gather(baseArg: string | undefined) {
+  const root = await git(['rev-parse', '--show-toplevel']);
+  const branch = await git(['branch', '--show-current']);
+  const viewed = branch === '' ? undefined : await viewPr(branch);
+  const base = await resolveBase(baseArg, viewed);
+  const onBase = branch === '' || branch === base;
+
+  await attempt(async () => git(['fetch', '--quiet', 'origin', base]));
+  if (!onBase) await attempt(async () => git(['fetch', '--quiet', 'origin', branch]));
+
+  const changes = parseStatus(await git(['status', '--porcelain=v1', '-z', '-uall'], { raw: true }));
+  const ahead = Number((await attempt(async () => git(['rev-list', '--count', `origin/${base}..HEAD`]))) ?? 0);
+  const [behindRemote, aheadOfRemote] = await remoteCounts(branch);
+  const me = (await attempt(async () => gh(['api', 'user', '--jq', '.login']))) ?? '';
+  const ref = viewed ? parsePrUrl(viewed.url) : undefined;
+
+  const facts: Facts = {
+    ahead,
+    aheadOfRemote,
+    behindRemote,
+    diffId: await diffId(base),
+    now: Math.floor(Date.now() / 1000),
+    onBase,
+    pr: ref ? await fetchPr(ref, me) : null,
+    unheld: changes.filter((c) => c.hold === undefined).length,
+  };
+  return { base, branch, changes, facts, me, ref, root, viewed };
+}
+
+type Gathered = Awaited<ReturnType<typeof gather>>;
+
+function prSummary(g: Gathered, pr: PrFacts | null) {
+  if (!g.viewed || !pr) return null;
+  const { deadline, failing, pending, rounds, state, unanswered } = pr;
+  return {
+    deadline,
+    failing,
+    mine: g.me === '' ? null : g.viewed.author.login === g.me,
+    number: g.viewed.number,
+    pending,
+    rounds,
+    state,
+    unanswered,
+    url: g.viewed.url,
+  };
+}
+
+function report(g: Gathered, facts = g.facts): number {
+  const decision = decide(facts);
+  const output = {
+    ...decision,
+    ahead: facts.ahead,
+    base: g.base,
+    branch: g.branch,
+    changes: g.changes,
+    diffId: facts.diffId,
+    pr: prSummary(g, facts.pr),
+    template: TEMPLATES.find((t) => existsSync(join(g.root, t))) ?? null,
+  };
+  console.log(JSON.stringify(output, null, 2));
+  return decision.exit;
+}
+
+async function next(args: string[]): Promise<void> {
+  process.exit(report(await gather(args[0])));
+}
+
+async function openPr(branch: string): Promise<{ url: string; headRefOid: string } | undefined> {
+  const pr = await attempt(
+    async () =>
+      JSON.parse(await gh(['pr', 'view', branch, '--json', 'url,state,headRefOid'])) as {
+        url: string;
+        state: string;
+        headRefOid: string;
+      },
+  );
+  return pr?.state === 'OPEN' ? pr : undefined;
+}
+
+async function createPr(base: string, branch: string, title?: string, bodyFile?: string): Promise<void> {
+  if (!title || !bodyFile) die('no open PR: give --title and --body-file');
+  try {
+    await gh(['pr', 'create', '--base', base, '--head', branch, '--title', title, '--body-file', bodyFile]);
+  } catch (error) {
+    die(`gh pr create failed: ${errText(error)}`);
+  }
+}
+
+async function waitForHead(branch: string): Promise<string> {
+  const head = await git(['rev-parse', 'HEAD']);
+  for (let i = 0; i < 15; i += 1) {
+    const pr = await openPr(branch);
+    if (pr?.headRefOid === head) return pr.url;
+    await sleep(2000);
+  }
+  die(`GitHub does not show the PR at ${head} after 30 seconds`);
+}
+
+async function publish(args: string[]): Promise<void> {
+  const { values, positionals } = parseArgs({
+    allowPositionals: true,
+    args,
+    options: { 'body-file': { type: 'string' }, title: { type: 'string' } },
+  });
+  const base = positionals[0]?.replace(/^origin\//u, '');
+  if (!base) die('usage: ship.ts publish <base> [--title <title> --body-file <file>]');
+
+  const branch = await git(['branch', '--show-current']);
+  if (branch === '' || branch === base) die(`push from a branch other than ${base}`);
+
+  try {
+    await git(['push', '--quiet', '-u', 'origin', 'HEAD']);
+  } catch (error) {
+    die(`push failed: ${errText(error)}`);
+  }
+
+  const created = (await openPr(branch)) === undefined;
+  if (created) await createPr(base, branch, values.title, values['body-file']);
+  console.log(JSON.stringify({ created, url: await waitForHead(branch) }));
+}
+
+async function recordReview(ref: PrRef, diff: string, state: 'success' | 'failure'): Promise<void> {
+  const head = await git(['rev-parse', 'HEAD']);
+  try {
+    await gh([
+      'api',
+      '-X',
+      'POST',
+      `repos/${ref.owner}/${ref.repo}/statuses/${head}`,
+      '-f',
+      `state=${state}`,
+      '-f',
+      `context=${REVIEW_CONTEXT}`,
+      '-f',
+      `description=${diff}`,
+    ]);
+  } catch (error) {
+    die(`could not record the review: ${errText(error)}`);
+  }
+  console.log(JSON.stringify({ diffId: diff, head, state }));
+}
+
+function reviewResult(clean: boolean | undefined, found: string | undefined): 'success' | 'failure' | undefined {
+  if (!clean && found === undefined) return undefined;
+  const n = Number(found ?? 0);
+  if (clean === (found !== undefined) || !Number.isInteger(n) || n < 0) die('give either --clean or --found <number>');
+  return clean || n === 0 ? 'success' : 'failure';
+}
+
+async function review(args: string[]): Promise<void> {
+  const { values, positionals } = parseArgs({
+    allowPositionals: true,
+    args,
+    options: { clean: { type: 'boolean' }, found: { type: 'string' } },
+  });
+  const result = reviewResult(values.clean, values.found);
+  const g = await gather(positionals[0]);
+  const { facts, ref } = g;
+  if (!ref || !facts.pr) die('no pull request: run publish first');
+  if (facts.unheld > 0 || facts.aheadOfRemote !== 0) die('commit and push before you review');
+  if (facts.diffId === '') die('the branch has no diff from the base');
+
+  if (result) {
+    await recordReview(ref, facts.diffId, result);
+    return;
+  }
+  const since = facts.pr.lastReviewedCommit;
+  const range = `origin/${g.base}...HEAD`;
+  console.log(
+    JSON.stringify({ diffId: facts.diffId, focus: since ? `${since}..HEAD` : null, range, rounds: facts.pr.rounds }),
+  );
+}
+
+async function pollPr(ref: PrRef, me: string, interval: number): Promise<PrFacts> {
+  for (let failures = 1; ; failures += 1) {
+    await sleep(interval);
+    try {
+      return await fetchPr(ref, me);
+    } catch (error) {
+      if (failures >= 10) die(`gh failed 10 times in a row: ${errText(error)}`);
+    }
+  }
+}
+
+async function watch(args: string[]): Promise<void> {
+  const interval = Number(args[1] ?? '60') * 1000;
+  if (!(interval > 0)) die('usage: ship.ts watch [base] [interval-seconds]');
+  const g = await gather(args[0]);
+  const { ref } = g;
+  if (decide(g.facts).phase !== 'watch' || !ref || !g.facts.pr) process.exit(report(g));
+
+  const startHead = g.facts.pr.head;
+  for (;;) {
+    const pr = await pollPr(ref, g.me, interval);
+    const facts: Facts = {
+      ...g.facts,
+      behindRemote: pr.head === startHead ? 0 : 1,
+      now: Math.floor(Date.now() / 1000),
+      pr,
+    };
+    if (decide(facts).phase !== 'watch') process.exit(report(g, facts));
+  }
+}
+
+const commands: Record<string, (args: string[]) => Promise<void>> = { next, publish, review, watch };
+const [command = '', ...rest] = process.argv.slice(2);
+const handler = commands[command];
+if (!handler) die(`usage: ship.ts <${Object.keys(commands).join('|')}> ...`);
+await handler(rest);

@@ -1,4 +1,4 @@
-import { execFile } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
 import { promisify } from 'node:util';
 
 // eslint-disable-next-line typescript/strict-void-return -- promisify resolves execFile's callback overload correctly; the sync-return overload it's flagging against is unreachable here
@@ -12,6 +12,22 @@ export async function gh(args: string[]): Promise<string> {
 export async function git(args: string[], { raw = false } = {}): Promise<string> {
   const { stdout } = await run('git', args, { maxBuffer: 64 * 1024 * 1024 });
   return raw ? stdout : stdout.trim();
+}
+
+export async function gitWithInput(args: string[], input: string): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const child = spawn('git', args);
+    let out = '';
+    child.stdout.on('data', (d: Buffer) => {
+      out += d.toString();
+    });
+    child.on('error', reject);
+    child.on('close', (code) => {
+      if (code === 0) resolve(out.trim());
+      else reject(new Error(`git ${args.join(' ')} exited with ${code}`));
+    });
+    child.stdin.end(input);
+  });
 }
 
 export async function attempt<T>(f: () => Promise<T>): Promise<T | undefined> {
@@ -28,6 +44,8 @@ export function errText(e: unknown): string {
 }
 
 export const WATCH_DAYS = 7;
+export const MAX_ROUNDS = 3;
+export const REVIEW_CONTEXT = 'ship/review';
 
 export const TEMPLATES = [
   '.github/pull_request_template.md',
@@ -100,73 +118,199 @@ export function parsePrUrl(url: string): PrRef | undefined {
 
 export const QUERY = `query($o:String!,$r:String!,$n:Int!){repository(owner:$o,name:$r){pullRequest(number:$n){
   state mergeable headRefOid
-  comments{totalCount} reviews{totalCount}
-  reviewThreads(first:100){nodes{comments{totalCount}}}
-  commits(last:1){nodes{commit{statusCheckRollup{contexts(first:100){nodes{
-    ... on CheckRun{name conclusion}
+  comments(last:100){nodes{author{__typename login} createdAt isMinimized}}
+  reviews(last:100){nodes{author{__typename login} submittedAt body state isMinimized}}
+  reviewThreads(first:100){nodes{isResolved comments(last:1){nodes{author{login}}}}}
+  commits(last:100){nodes{commit{oid status{contexts{context state description}}}}}
+  head:commits(last:1){nodes{commit{committedDate statusCheckRollup{contexts(first:100){nodes{
+    ... on CheckRun{name status conclusion}
     ... on StatusContext{context state}
   }}}}}}
 }}}`;
 
-type Context = { name: string; conclusion: string | null } | { context: string; state: string };
+type Author = { login: string; __typename?: string } | null;
+type CheckContext = { name: string; status: string; conclusion: string | null } | { context: string; state: string };
 
 export interface GqlPr {
   state: 'OPEN' | 'CLOSED' | 'MERGED';
   mergeable: 'MERGEABLE' | 'CONFLICTING' | 'UNKNOWN';
   headRefOid: string;
-  comments: { totalCount: number };
-  reviews: { totalCount: number };
-  reviewThreads: { nodes: { comments: { totalCount: number } }[] };
-  commits: {
-    nodes: { commit: { statusCheckRollup: { contexts: { nodes: Context[] } } | null } }[];
+  comments: { nodes: { author: Author; createdAt: string; isMinimized: boolean }[] };
+  reviews: {
+    nodes: { author: Author; submittedAt: string | null; body: string; state: string; isMinimized: boolean }[];
   };
+  reviewThreads: { nodes: { isResolved: boolean; comments: { nodes: { author: Author }[] } }[] };
+  commits: {
+    nodes: {
+      commit: {
+        oid: string;
+        status: { contexts: { context: string; state: string; description: string | null }[] } | null;
+      };
+    }[];
+  };
+  head: {
+    nodes: {
+      commit: { committedDate: string; statusCheckRollup: { contexts: { nodes: CheckContext[] } } | null };
+    }[];
+  };
+}
+
+export interface PrFacts {
+  state: GqlPr['state'];
+  head: string;
+  conflicting: boolean;
+  failing: string[];
+  pending: string[];
+  unanswered: number;
+  reviewed: string[];
+  lastReviewedCommit: string | null;
+  rounds: number;
+  deadline: number;
 }
 
 const FAILED = new Set(['FAILURE', 'ERROR', 'TIMED_OUT', 'CANCELLED', 'ACTION_REQUIRED', 'STARTUP_FAILURE']);
 
-export interface Snapshot {
-  state: GqlPr['state'];
-  mergeable: GqlPr['mergeable'];
-  head: string;
-  comments: number;
-  failingChecks: string;
+function checkState(c: CheckContext): { name: string; state: 'failing' | 'pending' | 'passed' } {
+  if ('name' in c) {
+    if (c.status !== 'COMPLETED') return { name: c.name, state: 'pending' };
+    return { name: c.name, state: c.conclusion !== null && FAILED.has(c.conclusion) ? 'failing' : 'passed' };
+  }
+  if (c.state === 'PENDING' || c.state === 'EXPECTED') return { name: c.context, state: 'pending' };
+  return { name: c.context, state: FAILED.has(c.state) ? 'failing' : 'passed' };
 }
 
-function failedName(c: Context): string[] {
-  if ('name' in c) return c.conclusion !== null && FAILED.has(c.conclusion) ? [c.name] : [];
-  return FAILED.has(c.state) ? [c.context] : [];
+function checkNames(head: GqlPr['head']['nodes'][number]['commit'] | undefined) {
+  const checks = (head?.statusCheckRollup?.contexts.nodes ?? [])
+    .map((c) => checkState(c))
+    .filter((c) => c.name !== REVIEW_CONTEXT);
+  const names = (state: string): string[] =>
+    [...new Set(checks.filter((c) => c.state === state).map((c) => c.name))].toSorted();
+  return { failing: names('failing'), pending: names('pending') };
 }
 
-export function toSnapshot(pr: GqlPr): Snapshot {
-  const contexts = pr.commits.nodes[0]?.commit.statusCheckRollup?.contexts.nodes ?? [];
-  const failing = contexts.flatMap((c) => failedName(c));
+function countUnanswered(pr: GqlPr, me: string): number {
+  const isMe = (a: Author): boolean => a?.login === me;
+  const fromPerson = (a: Author): boolean => !isMe(a) && a?.__typename !== 'Bot';
+  const lastReply =
+    [
+      ...pr.comments.nodes.filter((c) => isMe(c.author)).map((c) => c.createdAt),
+      ...pr.reviews.nodes.flatMap((r) => (isMe(r.author) && r.submittedAt !== null ? [r.submittedAt] : [])),
+    ]
+      .toSorted()
+      .at(-1) ?? '';
+  const comments = pr.comments.nodes.filter((c) => fromPerson(c.author) && !c.isMinimized && c.createdAt > lastReply);
+  const reviews = pr.reviews.nodes.filter(
+    (r) =>
+      fromPerson(r.author) &&
+      !r.isMinimized &&
+      (r.submittedAt ?? '') > lastReply &&
+      (r.body.trim() !== '' || r.state === 'CHANGES_REQUESTED'),
+  );
+  const threads = pr.reviewThreads.nodes.filter((t) => !t.isResolved && !isMe(t.comments.nodes.at(-1)?.author ?? null));
+  return comments.length + reviews.length + threads.length;
+}
+
+function reviewHistory(commits: GqlPr['commits']['nodes']) {
+  const reviewed: string[] = [];
+  let lastReviewedCommit: string | null = null;
+  let rounds = 0;
+  for (const { commit } of commits) {
+    const status = commit.status?.contexts.find((c) => c.context === REVIEW_CONTEXT);
+    if (status?.state === 'SUCCESS' && status.description) {
+      reviewed.push(status.description);
+      lastReviewedCommit = commit.oid;
+      rounds = 0;
+    } else if (status?.state === 'FAILURE') {
+      rounds += 1;
+    }
+  }
+  return { lastReviewedCommit, reviewed, rounds };
+}
+
+export function toPrFacts(pr: GqlPr, me: string): PrFacts {
+  const head = pr.head.nodes[0]?.commit;
   return {
-    comments:
-      pr.comments.totalCount +
-      pr.reviews.totalCount +
-      pr.reviewThreads.nodes.reduce((n, t) => n + t.comments.totalCount, 0),
-    failingChecks: [...new Set(failing)].toSorted().join(','),
+    ...checkNames(head),
+    ...reviewHistory(pr.commits.nodes),
+    conflicting: pr.mergeable === 'CONFLICTING',
+    deadline: Math.floor(Date.parse(head?.committedDate ?? '') / 1000) + WATCH_DAYS * 86_400,
     head: pr.headRefOid,
-    mergeable: pr.mergeable,
     state: pr.state,
+    unanswered: countUnanswered(pr, me),
   };
 }
 
-export type Step = { exit: string } | { baseline: Snapshot };
+export interface Facts {
+  onBase: boolean;
+  unheld: number;
+  ahead: number;
+  behindRemote: number;
+  aheadOfRemote: number | null;
+  diffId: string;
+  now: number;
+  pr: PrFacts | null;
+}
 
-export function step(baseline: Snapshot | undefined, now: Snapshot): Step {
-  if (now.state === 'MERGED') return { exit: 'merged' };
-  if (now.state === 'CLOSED') return { exit: 'closed' };
-  if (baseline === undefined) return { baseline: now };
+export type Phase =
+  | 'stop'
+  | 'done'
+  | 'branch'
+  | 'commit'
+  | 'pull'
+  | 'publish'
+  | 'address'
+  | 'review'
+  | 'park'
+  | 'watch';
 
-  const base =
-    baseline.mergeable === 'UNKNOWN' && now.mergeable === 'MERGEABLE'
-      ? { ...baseline, mergeable: now.mergeable }
-      : baseline;
-  const seen = now.mergeable === 'UNKNOWN' ? { ...now, mergeable: base.mergeable } : now;
+export interface Decision {
+  phase: Phase;
+  reason: string;
+  exit: 0 | 10 | 20;
+}
 
-  const changed = (Object.keys(seen) as (keyof Snapshot)[]).flatMap((k) =>
-    seen[k] === base[k] ? [] : [`changed: ${k}: '${base[k]}' -> '${seen[k]}'`],
-  );
-  return changed.length > 0 ? { exit: changed.join('\n') } : { baseline: base };
+const act = (phase: Phase, reason: string): Decision => ({ exit: 10, phase, reason });
+const end = (phase: Phase, reason: string): Decision => ({ exit: 0, phase, reason });
+const wait = (reason: string): Decision => ({ exit: 20, phase: 'watch', reason });
+
+type Rule<T> = (f: Facts, pr: T) => Decision | undefined;
+
+const LOCAL_RULES: Rule<PrFacts | null>[] = [
+  (_, pr) => (pr && pr.state !== 'OPEN' ? end('done', `the pull request is ${pr.state.toLowerCase()}`) : undefined),
+  (f, pr) => (!pr && f.unheld === 0 && f.ahead === 0 ? end('stop', 'nothing to ship') : undefined),
+  (f) => (f.onBase ? act('branch', 'the work is on the base branch') : undefined),
+  (f) => (f.unheld > 0 ? act('commit', `${f.unheld} uncommitted file(s)`) : undefined),
+  (f) =>
+    f.behindRemote > 0
+      ? act('pull', `the remote branch has ${f.behindRemote} commit(s) that HEAD does not`)
+      : undefined,
+  (_, pr) => (pr ? undefined : act('publish', 'no open pull request')),
+  (f) => (f.aheadOfRemote === 0 ? undefined : act('publish', 'HEAD is not pushed')),
+];
+
+const PR_RULES: Rule<PrFacts>[] = [
+  (f, pr) => (f.now >= pr.deadline ? end('done', `no push for ${WATCH_DAYS} days`) : undefined),
+  (_, pr) => (pr.conflicting ? act('address', 'the pull request conflicts with the base') : undefined),
+  (f, pr) => {
+    if (f.diffId === '' || pr.reviewed.includes(f.diffId)) return;
+    if (pr.rounds >= MAX_ROUNDS) return end('park', `${pr.rounds} review rounds without a clean review`);
+    return act('review', 'this diff has no clean local review');
+  },
+  (_, pr) => (pr.failing.length > 0 ? act('address', `failing checks: ${pr.failing.join(', ')}`) : undefined),
+  (_, pr) => (pr.unanswered > 0 ? act('address', `${pr.unanswered} comment(s) or thread(s) with no reply`) : undefined),
+  (_, pr) => (pr.pending.length > 0 ? wait(`checks running: ${pr.pending.join(', ')}`) : undefined),
+];
+
+export function decide(f: Facts): Decision {
+  for (const rule of LOCAL_RULES) {
+    const d = rule(f, f.pr);
+    if (d) return d;
+  }
+  const { pr } = f;
+  if (!pr) return act('publish', 'no open pull request');
+  for (const rule of PR_RULES) {
+    const d = rule(f, pr);
+    if (d) return d;
+  }
+  return wait('nothing to do until the pull request changes');
 }
