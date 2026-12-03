@@ -2,7 +2,7 @@
 name: ship
 description: Commit the work on this branch, review it and fix what the review finds before anything is pushed, then push, open a GitHub pull request if there is none, wait for its checks, and take every failing check, conflict and review comment to a conclusion until the pull request only waits on a person. Never merges.
 license: MIT
-argument-hint: '[base branch]'
+argument-hint: '[base branch] [--skip-local-review]'
 disable-model-invocation: true
 ---
 
@@ -22,7 +22,7 @@ It prints JSON with the `phase` to do now, the `reason`, and the facts that the 
 
 Do the phase that it names, then run `next` again. Never pick a phase yourself. Between phases, tell the user in one line what changed and what you did.
 
-Pass `$ARGUMENTS` as the base until the pull request exists. After that the pull request gives the base.
+Pass the base branch from `$ARGUMENTS` until the pull request exists. After that the pull request gives the base. When `$ARGUMENTS` has `--skip-local-review`, pass it to every `next` and `watch`: the loop then has no review phase, and the pull request's checks and reviewers are its only review.
 
 ## Phases
 

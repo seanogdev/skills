@@ -167,6 +167,11 @@ test('decide reviews the diff before it pushes or opens a pull request', () => {
   assert.equal(decide(facts({ diffId: 'd2', pr: null, review: { ...NO_REVIEWS, rounds: MAX_ROUNDS } })).phase, 'park');
 });
 
+test('decide skips the local review when asked', () => {
+  assert.equal(decide(facts({ diffId: 'd2', pr: null, skipReview: true })).phase, 'publish');
+  assert.equal(decide(facts({ diffId: 'd2', skipReview: true })).phase, 'ready');
+});
+
 test('decide ignores held files', () => {
   assert.equal(decide(facts({ unheld: 0 })).phase, 'ready');
 });
