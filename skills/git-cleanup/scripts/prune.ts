@@ -1,22 +1,32 @@
 #!/usr/bin/env node
 
 import { spawnSync } from 'node:child_process';
+import { homedir } from 'node:os';
+import { dirname } from 'node:path';
 
 const USAGE = `prune.ts — remove LOCAL branches and their worktrees that are
 fully merged into their head (the PR base branch), plus branches merged into
 the fallback base.
+
+SCOPE: the current branch or worktree by default, or the one --branch names; every branch of this
+repository with --repo; every repository under each --root (default: your
+home folder) with --all.
 
 LOCAL ONLY: this never touches the remote. It removes local worktrees and
 deletes local branches. It never pushes, never deletes a remote branch, and
 never closes a pull request. GitHub is consulted READ-ONLY (gh pr view) to
 learn each branch's base and merge status.
 
-SAFE BY DEFAULT: dry-run. It prints a plan and changes nothing until you
-pass --apply.
+One branch applies at once. --repo and --all are a dry-run: they print a
+plan and change nothing until you pass --apply.
 
 Usage:
-  prune.ts                 # dry-run: show what would be removed
-  prune.ts --apply         # actually remove merged worktrees/branches
+  prune.ts                 # clean the current branch or worktree
+  prune.ts --branch <name> # clean one branch and its worktree
+  prune.ts --repo          # dry-run for every branch of this repository
+  prune.ts --all           # dry-run for every repository under each --root
+  prune.ts --root <dir>    # where --all looks (repeatable; default: ~)
+  prune.ts --apply         # carry out a --repo or --all plan
   prune.ts --base <ref>    # override fallback base (default: origin/<default>)
   prune.ts --force-dirty   # also remove worktrees with uncommitted changes
   prune.ts --no-gh         # ignore GitHub; use the git-ancestor check only
@@ -35,9 +45,9 @@ GitHub detection needs gh installed and authenticated; without it (or with
 --no-gh) only the ancestor check runs, and squash-merged branches are kept
 for manual review.
 
-Worktrees with uncommitted tracked changes are skipped unless --force-dirty.
-Ignored files (node_modules, build caches) never block removal.
-Run from your main checkout (not from inside a linked worktree).`;
+A worktree, or the main checkout on the branch being deleted, with
+uncommitted changes is skipped unless --force-dirty. Ignored files
+(node_modules, build caches) never block removal.`;
 
 type Kind = 'MERGED' | 'REVIEW' | 'KEEP';
 
@@ -67,6 +77,11 @@ function printList(heading: string, items: string[]): void {
   for (const item of items) console.log(`  - ${item}`);
 }
 
+type Scope = 'branch' | 'repo' | 'all';
+
+let scope: Scope = 'branch';
+let named = '';
+const roots: string[] = [];
 let apply = false;
 let forceDirty = false;
 let useGh = true;
@@ -78,7 +93,15 @@ for (let i = 0; i < argv.length; i += 1) {
   if (arg === '--apply') apply = true;
   else if (arg === '--force-dirty') forceDirty = true;
   else if (arg === '--no-gh') useGh = false;
-  else if (arg === '--base') {
+  else if (arg === '--branch') {
+    i += 1;
+    named = argv[i] ?? '';
+  } else if (arg === '--repo') scope = 'repo';
+  else if (arg === '--all') scope = 'all';
+  else if (arg === '--root') {
+    i += 1;
+    roots.push(argv[i] ?? '');
+  } else if (arg === '--base') {
     i += 1;
     baseOverride = argv[i] ?? '';
   } else if (arg === '-h' || arg === '--help') {
@@ -90,11 +113,60 @@ for (let i = 0; i < argv.length; i += 1) {
   }
 }
 
+if (scope === 'branch') apply = true;
+
+if (scope === 'all') {
+  if (baseOverride) {
+    console.error('error: --base names one repository; it does not combine with --all');
+    process.exit(2);
+  }
+  const passed = argv.filter((arg) => ['--apply', '--force-dirty', '--no-gh'].includes(arg));
+  const found = run('find', [
+    ...(roots.length > 0 ? roots : [homedir()]),
+    '(',
+    '-name',
+    'node_modules',
+    '-o',
+    '-name',
+    'Library',
+    '-o',
+    '-name',
+    '.Trash',
+    '-o',
+    '(',
+    '-name',
+    '.*',
+    '!',
+    '-name',
+    '.git',
+    ')',
+    ')',
+    '-prune',
+    '-o',
+    '-name',
+    '.git',
+    '-type',
+    'd',
+    '-print',
+  ]);
+  const repos = found.out
+    .split('\n')
+    .filter(Boolean)
+    .map((gitDir) => dirname(gitDir));
+  console.log(`Found ${repos.length} repositories.`);
+  for (const repo of repos) {
+    console.log();
+    spawnSync(process.execPath, [process.argv[1], '--repo', ...passed], { cwd: repo, stdio: 'inherit' });
+  }
+  process.exit(0);
+}
+
 if (!git('rev-parse', '--is-inside-work-tree').ok) {
   console.error('error: not inside a git repository');
   process.exit(1);
 }
-const root = git('rev-parse', '--show-toplevel').out;
+const current = named || git('branch', '--show-current').out;
+const root = git('worktree', 'list', '--porcelain').out.split('\n')[0].slice('worktree '.length);
 process.chdir(root);
 
 let base = baseOverride;
@@ -123,7 +195,7 @@ if (!git('rev-parse', '--verify', '--quiet', base).ok) {
   process.exit(1);
 }
 
-const current = git('branch', '--show-current').out;
+const checkedOut = git('branch', '--show-current').out;
 
 const worktrees = new Map<string, string>();
 let worktreePath = '';
@@ -199,11 +271,19 @@ function plan(branch: string): void {
     }
     removeWorktrees.push(path);
   }
-  if (branch === current) switchCurrent = true;
+  if (branch === checkedOut) {
+    if (git('status', '--porcelain').out && !forceDirty) {
+      skip.push(`${branch} — main checkout has uncommitted changes (${root})`);
+      return;
+    }
+    switchCurrent = true;
+  }
   deleteBranches.push({ branch, reason: detail });
 }
 
-for (const branch of git('for-each-ref', '--format=%(refname:short)', 'refs/heads/').out.split('\n')) {
+const branches =
+  scope === 'repo' ? git('for-each-ref', '--format=%(refname:short)', 'refs/heads/').out.split('\n') : [current];
+for (const branch of branches) {
   if (branch && branch !== baseName) plan(branch);
 }
 
