@@ -40,7 +40,7 @@ node <skill-folder>/scripts/ship.ts publish <base> [--title <title> --body-file 
 
 It pushes without force, opens the pull request when the branch has none, and returns `{url, created}` once GitHub shows the pull request at the local `HEAD`. When `created` is `false`, compare the description with `git diff <base>...HEAD` and update it with `gh pr edit` where the branch no longer matches it, with the same skill.
 
-**review**: every diff gets a clean local review before it is pushed, so the review's fixes land before a pull request, its checks or its reviewers see them. Each commit that changes the code comes back here, also on a pull request that is open.
+**review**: every diff gets a clean local review before it is pushed, so the review's fixes land before a pull request, its checks or its reviewers see them. Each unpushed commit that changes the code comes back here, also on a pull request that is open. A diff that is already on the pull request is not reviewed again here: its checks and reviewers review it, and their findings come back as `address`.
 
 ```bash
 node <skill-folder>/scripts/ship.ts review

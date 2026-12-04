@@ -269,7 +269,9 @@ const wait = (reason: string): Decision => ({ exit: 20, phase: 'watch', reason }
 
 type Rule<T> = (f: Facts, pr: T) => Decision | undefined;
 
-function reviewRule(f: Facts): Decision | undefined {
+// A diff already on the pull request is reviewed there, by its checks and reviewers.
+function reviewRule(f: Facts, pr: PrFacts | null): Decision | undefined {
+  if (pr && f.aheadOfRemote === 0) return undefined;
   if (f.skipReview || f.diffId === '' || f.review.reviewed.includes(f.diffId)) return undefined;
   return f.review.rounds >= (f.maxRounds ?? MAX_ROUNDS)
     ? end('park', `${f.review.rounds} review rounds without a clean review`)
@@ -286,7 +288,7 @@ const LOCAL_RULES: Rule<PrFacts | null>[] = [
       ? act('pull', `the remote branch has ${f.behindRemote} commit(s) that HEAD does not`)
       : undefined,
   (_, pr) => (pr?.conflicting ? act('address', 'the pull request conflicts with the base') : undefined),
-  (f) => reviewRule(f),
+  (f, pr) => reviewRule(f, pr),
   (_, pr) => (pr ? undefined : act('publish', 'no open pull request')),
   (f) => (f.aheadOfRemote === 0 ? undefined : act('publish', 'HEAD is not pushed')),
 ];

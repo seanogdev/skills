@@ -174,8 +174,11 @@ test('decide skips the local review when asked', () => {
 
 test('decide parks after the number of review rounds it was given', () => {
   const review = { ...NO_REVIEWS, rounds: 1 };
-  assert.equal(decide(facts({ diffId: 'd2', maxRounds: 1, review })).phase, 'park');
-  assert.equal(decide(facts({ diffId: 'd2', maxRounds: 5, review: { ...NO_REVIEWS, rounds: 4 } })).phase, 'review');
+  assert.equal(decide(facts({ aheadOfRemote: 1, diffId: 'd2', maxRounds: 1, review })).phase, 'park');
+  assert.equal(
+    decide(facts({ aheadOfRemote: 1, diffId: 'd2', maxRounds: 5, review: { ...NO_REVIEWS, rounds: 4 } })).phase,
+    'review',
+  );
 });
 
 test('decide ignores held files', () => {
@@ -203,14 +206,21 @@ test('decide fixes a conflict before it reviews', () => {
   assert.equal(decide(facts({ diffId: 'd2', pr: prFacts({ conflicting: true }) })).phase, 'address');
 });
 
-test('decide reviews every diff that has no clean review, before checks and comments', () => {
-  const got = decide(facts({ diffId: 'd2', pr: prFacts({ failing: ['test'], unanswered: 2 }) }));
+test('decide reviews unpushed commits before checks and comments', () => {
+  const got = decide(facts({ aheadOfRemote: 1, diffId: 'd2', pr: prFacts({ failing: ['test'], unanswered: 2 }) }));
   assert.deepEqual(got, { exit: 10, phase: 'review', reason: 'this diff has no clean local review' });
 });
 
+test('decide leaves a diff on the pull request to its checks and reviewers', () => {
+  assert.equal(decide(facts({ diffId: 'd2', pr: prFacts({ unanswered: 1 }) })).phase, 'address');
+  assert.equal(decide(facts({ diffId: 'd2', pr: prFacts({ pending: ['review'] }) })).phase, 'watch');
+  assert.equal(decide(facts({ diffId: 'd2', review: { ...NO_REVIEWS, rounds: MAX_ROUNDS } })).phase, 'ready');
+});
+
 test('decide parks after too many review rounds', () => {
-  assert.equal(decide(facts({ diffId: 'd2', review: { ...NO_REVIEWS, rounds: MAX_ROUNDS } })).exit, 0);
-  assert.equal(decide(facts({ diffId: 'd2', review: { ...NO_REVIEWS, rounds: MAX_ROUNDS } })).phase, 'park');
+  const parked = decide(facts({ aheadOfRemote: 1, diffId: 'd2', review: { ...NO_REVIEWS, rounds: MAX_ROUNDS } }));
+  assert.equal(parked.exit, 0);
+  assert.equal(parked.phase, 'park');
 });
 
 test('decide skips review when the branch has no diff', () => {
