@@ -6,7 +6,8 @@ import { dirname } from 'node:path';
 
 const USAGE = `prune.ts — remove LOCAL branches and their worktrees that are
 fully merged into their head (the PR base branch), plus branches merged into
-the fallback base.
+the fallback base. The one branch of the default scope also goes once the
+remote holds each of its commits, merged or not.
 
 SCOPE: the current branch or worktree by default, or the one --branch names; every branch of this
 repository with --repo; every repository under each --root (default: your
@@ -45,11 +46,16 @@ GitHub detection needs gh installed and authenticated; without it (or with
 --no-gh) only the ancestor check runs, and squash-merged branches are kept
 for manual review.
 
+A branch counts as PUSHED, in the default scope only, when its tip is an
+ancestor of origin/<branch> (or its upstream). The remote then keeps all of
+its work, so the local copy can go. --repo and --all keep pushed branches,
+since they would also take the worktrees of other open work.
+
 A worktree, or the main checkout on the branch being deleted, with
 uncommitted changes is skipped unless --force-dirty. Ignored files
 (node_modules, build caches) never block removal.`;
 
-type Kind = 'MERGED' | 'REVIEW' | 'KEEP';
+type Kind = 'MERGED' | 'PUSHED' | 'REVIEW' | 'KEEP';
 
 interface PullRequest {
   state: string;
@@ -237,11 +243,25 @@ function aheadOf(branch: string, pr: PullRequest | undefined): Verdict {
   return { detail: `${ahead} ahead of ${prBase} (PR base${state ? `, ${state}` : ''})`, kind: 'KEEP' };
 }
 
+function remoteRef(branch: string): string | undefined {
+  if (git('rev-parse', '--verify', '--quiet', `origin/${branch}`).ok) return `origin/${branch}`;
+  const upstream = git('rev-parse', '--abbrev-ref', '--symbolic-full-name', `${branch}@{upstream}`);
+  return upstream.ok && upstream.out ? upstream.out : undefined;
+}
+
+// The one branch the user named is done here once the remote holds each of its commits, merged or not.
+function pushed(branch: string, pr: PullRequest | undefined): Verdict | undefined {
+  if (scope !== 'branch') return undefined;
+  const ref = remoteRef(branch);
+  if (!ref || !git('merge-base', '--is-ancestor', branch, ref).ok) return undefined;
+  return { detail: `every commit is on ${ref}${pr ? ` (PR #${pr.number} ${pr.state})` : ''}`, kind: 'PUSHED' };
+}
+
 function classify(branch: string): Verdict {
   const pr = pullRequest(branch);
   if (pr?.state === 'MERGED') return mergedPullRequest(branch, pr);
   if (git('merge-base', '--is-ancestor', branch, base).ok) return { detail: `ancestor of ${base}`, kind: 'MERGED' };
-  return aheadOf(branch, pr);
+  return pushed(branch, pr) ?? aheadOf(branch, pr);
 }
 
 const removeWorktrees: string[] = [];
@@ -293,15 +313,15 @@ if (removeWorktrees.length > 0) printList('Worktrees to remove:', removeWorktree
 else console.log('Worktrees to remove: none');
 if (deleteBranches.length > 0) {
   printList(
-    'Branches to delete (merged, local only):',
+    'Branches to delete (local only):',
     deleteBranches.map(({ branch, reason }) => `${branch}  [${reason}]`),
   );
 } else {
   console.log('Branches to delete: none');
 }
-if (switchCurrent) console.log(`Note: current branch is merged; main checkout will switch to '${baseName}' first.`);
+if (switchCurrent) console.log(`Note: the main checkout is on this branch, so it will switch to '${baseName}' first.`);
 printList('Merged on GitHub but local tip differs (review before deleting):', review);
-printList('Keeping (unmerged):', keep);
+printList('Keeping:', keep);
 printList('Skipped (use --force-dirty to include):', skip);
 
 if (deleteBranches.length === 0 && removeWorktrees.length === 0) {
