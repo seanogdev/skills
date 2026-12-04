@@ -24,7 +24,7 @@ node scripts/fetch.ts [PR] > "$DIR/fetch.json"   # defaults to the current branc
 
 Returns unresolved inline threads, resolved ones with a reviewer reply after your answer, and unhidden review bodies and conversation comments. Run it at the start of every pass; earlier reads are stale. Skip bot CI and coverage noise. A bot comment that only tallies its inline findings ("🚨 1 blocking, 4 non-blocking") gets the outcome `settled` in **Reply**.
 
-A thread with `isResolved: true` came back because a reviewer replied after your answer: decide from that reply, the comments after your last one. `post.ts` marks it seen with 👀 instead of resolving it.
+A thread with `isResolved: true` came back because a reviewer replied after your answer: decide from that reply, the comments after your last one. The thread stays resolved; `post.ts` marks the reply seen with 👀 so the next fetch skips it.
 
 When `commentCount` is more than the comments you got, the middle of that thread is missing; read it on the PR before you reply.
 
@@ -80,7 +80,7 @@ Write `$DIR/decisions.json`, one entry per item from `fetch.json`, keyed by the 
 node scripts/post.ts "$DIR/fetch.json" < "$DIR/decisions.json"
 ```
 
-It checks every decision before it posts any; when it refuses, fix the file and rerun. Then it replies, votes 👍 on fixed and out-of-scope feedback and 👎 on declined bot feedback, unless `userVotes` already holds one, resolves or hides everything but `asked`, reacts 👀 on the reply in a resolved thread instead of resolving it, and hides each `me` reply comment once nothing it answers is open. It posts a few at a time, and closes nothing whose reply failed. Relay each `failed` and `skipped` line it prints.
+It checks every decision before it posts any; when it refuses, fix the file and rerun. Then it replies, votes 👍 on fixed and out-of-scope feedback and 👎 on declined bot feedback, unless `userVotes` already holds one, resolves or hides everything but `asked`, reacts 👀 on the reply in a resolved thread, which stays resolved, and hides each `me` reply comment once nothing it answers is open. It posts a few at a time, and closes nothing whose reply failed. Relay each `failed` and `skipped` line it prints.
 
 Replies are one or two sentences, outcome first. Fixed: what changed plus the linked sha, and the reason when the fix is not the one suggested. Declined: the line or symbol that answers the comment, or, when the code can't show the answer, the decision behind it, such as parity with existing behaviour, a spec or a product call. Out of scope: agree and say it goes to a follow-up. No openers like "Great point" or "You're right", and no recap of their comment.
 
