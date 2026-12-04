@@ -45,6 +45,7 @@ export function errText(e: unknown): string {
 
 export const WATCH_HOURS = 3;
 export const MAX_ROUNDS = 3;
+export const PR_ROUNDS = 2;
 
 export const TEMPLATES = [
   '.github/pull_request_template.md',
@@ -270,10 +271,19 @@ const wait = (reason: string): Decision => ({ exit: 20, phase: 'watch', reason }
 type Rule<T> = (f: Facts, pr: T) => Decision | undefined;
 
 // A diff already on the pull request is reviewed there, by its checks and reviewers.
+function needsReview(f: Facts, pr: PrFacts | null): boolean {
+  if (pr && f.aheadOfRemote === 0) return false;
+  return !f.skipReview && f.diffId !== '' && !f.review.reviewed.includes(f.diffId);
+}
+
 function reviewRule(f: Facts, pr: PrFacts | null): Decision | undefined {
-  if (pr && f.aheadOfRemote === 0) return undefined;
-  if (f.skipReview || f.diffId === '' || f.review.reviewed.includes(f.diffId)) return undefined;
-  return f.review.rounds >= (f.maxRounds ?? MAX_ROUNDS)
+  if (!needsReview(f, pr)) return undefined;
+  const maxRounds = f.maxRounds ?? MAX_ROUNDS;
+  // A local round gives feedback sooner than the pull request does; after a few, push the fixes.
+  if (pr && f.review.rounds >= Math.min(maxRounds, PR_ROUNDS)) {
+    return act('publish', `${f.review.rounds} local review rounds on the fixes: push them`);
+  }
+  return f.review.rounds >= maxRounds
     ? end('park', `${f.review.rounds} review rounds without a clean review`)
     : act('review', 'this diff has no clean local review');
 }

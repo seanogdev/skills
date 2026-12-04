@@ -22,7 +22,7 @@ It prints JSON with the `phase` to do now, the `reason`, and the facts that the 
 
 Do the phase that it names, then run `next` again. Never pick a phase yourself. Between phases, tell the user in one line what changed and what you did.
 
-Pass the base branch from `$ARGUMENTS` until the pull request exists. After that the pull request gives the base. Pass the options in `$ARGUMENTS` to every `next` and `watch`. `--skip-local-review` takes out the review phase, so the pull request's checks and reviewers are its only review. `--review-rounds <n>` sets how many review rounds run without a clean result before the loop parks (default 3).
+Pass the base branch from `$ARGUMENTS` until the pull request exists. After that the pull request gives the base. Pass the options in `$ARGUMENTS` to every `next` and `watch`. `--skip-local-review` takes out the review phase, so the pull request's checks and reviewers are its only review. `--review-rounds <n>` sets how many review rounds run without a clean result before the loop parks (default 3); on an open pull request, at most 2 run before it pushes.
 
 ## Phases
 
@@ -40,7 +40,7 @@ node <skill-folder>/scripts/ship.ts publish <base> [--title <title> --body-file 
 
 It pushes without force, opens the pull request when the branch has none, and returns `{url, created}` once GitHub shows the pull request at the local `HEAD`. When `created` is `false`, compare the description with `git diff <base>...HEAD` and update it with `gh pr edit` where the branch no longer matches it, with the same skill.
 
-**review**: every diff gets a clean local review before it is pushed, so the review's fixes land before a pull request, its checks or its reviewers see them. Each unpushed commit that changes the code comes back here, also on a pull request that is open. A diff that is already on the pull request is not reviewed again here: its checks and reviewers review it, and their findings come back as `address`.
+**review**: every diff gets a clean local review before it is pushed, so the review's fixes land before a pull request, its checks or its reviewers see them. Each unpushed commit that changes the code comes back here, also on a pull request that is open. A diff that is already on the pull request is not reviewed again here: its checks and reviewers review it, and their findings come back as `address`. On an open pull request, fixes get at most two local rounds, then `publish` pushes them: a local round answers sooner than the pull request does, and the pull request's reviewers see the result.
 
 ```bash
 node <skill-folder>/scripts/ship.ts review
@@ -67,11 +67,11 @@ Record the result before you change anything:
 
 `ship.ts` keeps the `diffId` of each clean review in the user's cache folder (`$XDG_CACHE_HOME/ship`, or `~/.cache/ship`), under the branch until the pull request exists, so a clean merge of the base does not need a new review. When the file is gone, the next run reviews again.
 
-**address**: run `address-pr` on the pull request. `reason` says what it is for: a conflict, failing checks, or comments and threads with no reply from you.
+**address**: run `address-pr` on the pull request. `reason` says what it is for: a conflict, failing checks, or comments and threads with no reply from you. Commit the fixes and stop before you push them: `next` reviews them locally, pushes them, then comes back here to post the replies. When the fixes are already pushed, post the replies.
 
 **watch**: checks are still running. Run `ship.ts watch` in the background, so that the session stays free and you get notified when it exits. It polls GitHub each minute and prints the same JSON as `next` once the phase changes. It gives up 3 hours after the last push. It reads only GitHub, so the worktree can go while it runs. When a later phase needs a change, check out the branch again first. If it fails, fix a local cause such as an expired `gh` sign-in and start it again.
 
-**park**: the review has run `reviewRounds` times without a clean result. Show the user the findings that keep coming back and ask how to go on. To accept the change as it is, run `ship.ts review --clean`.
+**park**: before the pull request exists, the review has run `reviewRounds` times without a clean result. Show the user the findings that keep coming back and ask how to go on. To accept the change as it is, run `ship.ts review --clean`.
 
 **ready**, **done** and **stop**: go to the report. `ready` means the review is clean, the checks pass and every comment has a reply, so the pull request waits on a person. Run `/ship` again when a reviewer answers.
 

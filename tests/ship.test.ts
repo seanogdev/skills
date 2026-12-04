@@ -8,6 +8,7 @@ import {
   holdReason,
   MAX_ROUNDS,
   NO_REVIEWS,
+  PR_ROUNDS,
   parsePrUrl,
   parseReviewRecord,
   parseStatus,
@@ -174,9 +175,9 @@ test('decide skips the local review when asked', () => {
 
 test('decide parks after the number of review rounds it was given', () => {
   const review = { ...NO_REVIEWS, rounds: 1 };
-  assert.equal(decide(facts({ aheadOfRemote: 1, diffId: 'd2', maxRounds: 1, review })).phase, 'park');
+  assert.equal(decide(facts({ diffId: 'd2', maxRounds: 1, pr: null, review })).phase, 'park');
   assert.equal(
-    decide(facts({ aheadOfRemote: 1, diffId: 'd2', maxRounds: 5, review: { ...NO_REVIEWS, rounds: 4 } })).phase,
+    decide(facts({ diffId: 'd2', maxRounds: 5, pr: null, review: { ...NO_REVIEWS, rounds: 4 } })).phase,
     'review',
   );
 });
@@ -211,6 +212,18 @@ test('decide reviews unpushed commits before checks and comments', () => {
   assert.deepEqual(got, { exit: 10, phase: 'review', reason: 'this diff has no clean local review' });
 });
 
+test('decide pushes fixes to an open pull request after two local review rounds, instead of parking', () => {
+  const unpushed = { aheadOfRemote: 1, diffId: 'd2' };
+  assert.equal(decide(facts({ ...unpushed, review: { ...NO_REVIEWS, rounds: 1 } })).phase, 'review');
+  assert.deepEqual(decide(facts({ ...unpushed, review: { ...NO_REVIEWS, rounds: PR_ROUNDS } })), {
+    exit: 10,
+    phase: 'publish',
+    reason: '2 local review rounds on the fixes: push them',
+  });
+  assert.equal(decide(facts({ ...unpushed, maxRounds: 1, review: { ...NO_REVIEWS, rounds: 1 } })).phase, 'publish');
+  assert.equal(decide(facts({ ...unpushed, pr: null, review: { ...NO_REVIEWS, rounds: PR_ROUNDS } })).phase, 'review');
+});
+
 test('decide leaves a diff on the pull request to its checks and reviewers', () => {
   assert.equal(decide(facts({ diffId: 'd2', pr: prFacts({ unanswered: 1 }) })).phase, 'address');
   assert.equal(decide(facts({ diffId: 'd2', pr: prFacts({ pending: ['review'] }) })).phase, 'watch');
@@ -218,7 +231,7 @@ test('decide leaves a diff on the pull request to its checks and reviewers', () 
 });
 
 test('decide parks after too many review rounds', () => {
-  const parked = decide(facts({ aheadOfRemote: 1, diffId: 'd2', review: { ...NO_REVIEWS, rounds: MAX_ROUNDS } }));
+  const parked = decide(facts({ diffId: 'd2', pr: null, review: { ...NO_REVIEWS, rounds: MAX_ROUNDS } }));
   assert.equal(parked.exit, 0);
   assert.equal(parked.phase, 'park');
 });

@@ -263,15 +263,22 @@ async function publish(args: string[]): Promise<void> {
 
   const created = (await openPr(branch)) === undefined;
   if (created) await createPr(base, branch, values.title, values['body-file']);
-  console.log(JSON.stringify({ created, url: await waitForHead(branch) }));
+  const url = await waitForHead(branch);
+  const { facts, record } = await gather(base);
+  if (record && facts.review.rounds > 0) await writeRecord(record, { ...facts.review, rounds: 0 });
+  console.log(JSON.stringify({ created, url }));
+}
+
+async function writeRecord(ref: RecordRef, record: ReviewRecord): Promise<void> {
+  const path = recordPath(ref);
+  await mkdir(dirname(path), { recursive: true });
+  await writeFile(path, `${JSON.stringify(record, null, 2)}\n`);
 }
 
 async function recordReview(ref: RecordRef, record: ReviewRecord, diff: string, clean: boolean): Promise<void> {
   const head = await git(['rev-parse', 'HEAD']);
   const next = addReview(record, diff, head, clean);
-  const path = recordPath(ref);
-  await mkdir(dirname(path), { recursive: true });
-  await writeFile(path, `${JSON.stringify(next, null, 2)}\n`);
+  await writeRecord(ref, next);
   console.log(JSON.stringify({ clean, diffId: diff, head, rounds: next.rounds }));
 }
 
