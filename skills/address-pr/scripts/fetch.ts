@@ -37,7 +37,6 @@ interface Voteable {
 
 interface ThreadComment extends Voteable {
   databaseId: number;
-  seen: Reacted;
 }
 
 interface Page {
@@ -82,7 +81,6 @@ fragment C on PullRequestReviewComment {
   author { login __typename }
   up: reactions(content:THUMBS_UP) { viewerHasReacted }
   down: reactions(content:THUMBS_DOWN) { viewerHasReacted }
-  seen: reactions(content:EYES) { viewerHasReacted }
 }
 query($owner:String!, $repo:String!, $number:Int!) {
   viewer { login }
@@ -196,7 +194,7 @@ try {
           comments.map((c) => ({
             author: c.author?.login,
             id: c.id,
-            reacted: c.up.viewerHasReacted || c.down.viewerHasReacted || c.seen.viewerHasReacted,
+            reacted: c.up.viewerHasReacted || c.down.viewerHasReacted,
           })),
         )
       : undefined;

@@ -85,7 +85,7 @@ export interface Decision {
 export type Action =
   | { kind: 'thread-reply'; id: string; databaseId: number; body: string }
   | { kind: 'comment'; body: string; answers: string[]; ids: string[] }
-  | { kind: 'vote'; id: string; subject: string; content: 'THUMBS_UP' | 'THUMBS_DOWN' | 'EYES' }
+  | { kind: 'vote'; id: string; subject: string; content: 'THUMBS_UP' | 'THUMBS_DOWN' }
   | { kind: 'resolve'; id: string }
   | { kind: 'hide'; id: string; url: string; answered?: true };
 
@@ -152,7 +152,14 @@ export function answeredUrls(body: string): string[] {
 }
 
 function threadClose(d: Decision, t: Thread): Action | undefined {
-  if (t.isResolved) return { content: 'EYES', id: d.id, kind: 'vote', subject: t.seenId! };
+  if (t.isResolved) {
+    return {
+      content: d.outcome === 'declined' ? 'THUMBS_DOWN' : 'THUMBS_UP',
+      id: d.id,
+      kind: 'vote',
+      subject: t.seenId!,
+    };
+  }
   return d.outcome === 'asked' ? undefined : { id: d.id, kind: 'resolve' };
 }
 

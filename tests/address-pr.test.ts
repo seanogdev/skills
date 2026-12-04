@@ -234,17 +234,19 @@ test('pool keeps at most the limit in flight and keeps the order of results', as
   assert.deepEqual(out, [50, 10, 40, 20, 30]);
 });
 
-test('planActions reacts 👀 on a resolved thread instead of resolving it', () => {
+test('planActions votes on the reply in a resolved thread instead of resolving it', () => {
   const f = fetched({ threads: [thread('T1', { isResolved: true, seenId: 'T1-c9' })] });
   for (const outcome of ['fixed', 'asked'] as const) {
     const actions = planActions(f, [{ body: 'Ok.', id: 'T1', outcome }], new Map());
-    assert.ok(actions.some((a) => a.kind === 'vote' && a.content === 'EYES' && a.subject === 'T1-c9'));
+    assert.ok(actions.some((a) => a.kind === 'vote' && a.content === 'THUMBS_UP' && a.subject === 'T1-c9'));
     assert.ok(!actions.some((a) => a.kind === 'resolve'));
   }
   assert.deepEqual(kinds(planActions(f, [{ id: 'T1', outcome: 'settled' }], new Map())), ['vote:T1']);
+  const declined = planActions(f, [{ body: 'No.', id: 'T1', outcome: 'declined' }], new Map());
+  assert.ok(declined.some((a) => a.kind === 'vote' && a.content === 'THUMBS_DOWN' && a.subject === 'T1-c9'));
 });
 
-test('blocked holds back the 👀 on a resolved thread whose reply failed', () => {
+test('blocked holds back the vote on a resolved thread whose reply failed', () => {
   const f = fetched({ threads: [thread('T1', { isResolved: true, seenId: 'T1-c9' })] });
   const actions = planActions(f, [{ body: 'Ok.', id: 'T1', outcome: 'fixed' }], new Map());
   const skip = unanswered(actions.filter((a) => a.kind === 'thread-reply'));
