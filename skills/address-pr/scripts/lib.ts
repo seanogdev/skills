@@ -41,9 +41,23 @@ export interface Thread {
   id: string;
   isBot: boolean;
   isOutdated: boolean;
+  isResolved: boolean;
   line: number | null;
   path: string;
+  seenId?: string;
   userVotes: string[];
+}
+
+// A resolved thread comes back only for a reviewer reply after my first comment that I have not
+// reacted to. Returns that reply's id.
+export function unseenReplyId(
+  me: string,
+  comments: { author?: string; id: string; reacted: boolean }[],
+): string | undefined {
+  const firstMine = comments.findIndex((c) => c.author === me);
+  const latest = comments.findLast((c) => c.author !== me);
+  if (firstMine === -1 || !latest || latest.reacted) return undefined;
+  return comments.indexOf(latest) > firstMine ? latest.id : undefined;
 }
 
 export interface Fetched {
@@ -71,7 +85,7 @@ export interface Decision {
 export type Action =
   | { kind: 'thread-reply'; id: string; databaseId: number; body: string }
   | { kind: 'comment'; body: string; answers: string[]; ids: string[] }
-  | { kind: 'vote'; id: string; subject: string; content: 'THUMBS_UP' | 'THUMBS_DOWN' }
+  | { kind: 'vote'; id: string; subject: string; content: 'THUMBS_UP' | 'THUMBS_DOWN' | 'EYES' }
   | { kind: 'resolve'; id: string }
   | { kind: 'hide'; id: string; url: string; answered?: true };
 
@@ -137,6 +151,11 @@ export function answeredUrls(body: string): string[] {
   return [...body.matchAll(RE_LINE)].map((m) => m[1]);
 }
 
+function threadClose(d: Decision, t: Thread): Action | undefined {
+  if (t.isResolved) return { content: 'EYES', id: d.id, kind: 'vote', subject: t.seenId! };
+  return d.outcome === 'asked' ? undefined : { id: d.id, kind: 'resolve' };
+}
+
 // links maps each commit a decision names to its markdown link.
 export function planActions(f: Fetched, decisions: Decision[], links: Map<string, string>): Action[] {
   const fill = (d: Decision) => (d.commit ? d.body!.replaceAll(SHA, links.get(d.commit)!) : d.body!).trim();
@@ -156,7 +175,8 @@ export function planActions(f: Fetched, decisions: Decision[], links: Map<string
       if (replied) {
         replies.push({ body: fill(d), databaseId: target.item.comments[0].databaseId, id: d.id, kind: 'thread-reply' });
       }
-      if (d.outcome !== 'asked') closes.push({ id: d.id, kind: 'resolve' });
+      const close = threadClose(d, target.item);
+      if (close) closes.push(close);
     } else {
       if (replied) {
         grouped.push(`- Re [${d.label!.trim()}](${target.item.url}): ${fill(d)}`);

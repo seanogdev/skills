@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Read the unresolved inline threads and unhidden review bodies and conversation comments on a PR,
+// Read the unresolved inline threads (and resolved ones with a reviewer reply after mine) and unhidden review bodies and conversation comments on a PR,
 // and whether it conflicts with its base (mergeable: MERGEABLE, CONFLICTING or UNKNOWN).
 // base: the branch the PR merges into. checks: whether CI has reported on the PR yet.
 // userVotes: 👍/👎 already on the feedback from this account. isBot: a GitHub App author.
@@ -7,7 +7,7 @@
 
 import { setTimeout } from 'node:timers/promises';
 
-import { die as dieBase, DieError, errText, gh } from './lib.ts';
+import { die as dieBase, DieError, errText, gh, unseenReplyId } from './lib.ts';
 
 const UNKNOWN_RETRIES = 10;
 const UNKNOWN_WAIT_MS = 3000;
@@ -37,6 +37,7 @@ interface Voteable {
 
 interface ThreadComment extends Voteable {
   databaseId: number;
+  seen: Reacted;
 }
 
 interface Page {
@@ -81,6 +82,7 @@ fragment C on PullRequestReviewComment {
   author { login __typename }
   up: reactions(content:THUMBS_UP) { viewerHasReacted }
   down: reactions(content:THUMBS_DOWN) { viewerHasReacted }
+  seen: reactions(content:EYES) { viewerHasReacted }
 }
 query($owner:String!, $repo:String!, $number:Int!) {
   viewer { login }
@@ -128,7 +130,7 @@ try {
   const arg = process.argv[2];
   if (arg === '-h' || arg === '--help') {
     console.log(
-      "Read the unresolved threads, review bodies and conversation comments on a PR, and whether it conflicts with its base.\nUsage: fetch.ts [PR]   (number, url or branch; defaults to the current branch's PR)",
+      "Read the unresolved threads (and resolved ones with a reviewer reply after mine), review bodies and conversation comments on a PR, and whether it conflicts with its base.\nUsage: fetch.ts [PR]   (number, url or branch; defaults to the current branch's PR)",
     );
     process.exit(0);
   }
@@ -185,9 +187,20 @@ try {
   }
 
   const threads = pr.reviewThreads.nodes.flatMap((t) => {
-    if (!t || t.isResolved) return [];
-    const seen = new Set<string>();
-    const comments = [...t.comments.nodes, ...t.tail.nodes].filter((c) => !seen.has(c.id) && seen.add(c.id));
+    if (!t) return [];
+    const ids = new Set<string>();
+    const comments = [...t.comments.nodes, ...t.tail.nodes].filter((c) => !ids.has(c.id) && ids.add(c.id));
+    const seenId = t.isResolved
+      ? unseenReplyId(
+          viewer.login,
+          comments.map((c) => ({
+            author: c.author?.login,
+            id: c.id,
+            reacted: c.up.viewerHasReacted || c.down.viewerHasReacted || c.seen.viewerHasReacted,
+          })),
+        )
+      : undefined;
+    if (t.isResolved && !seenId) return [];
     const [first] = comments;
     return [
       {
@@ -202,8 +215,10 @@ try {
         id: t.id,
         isBot: isBot(first),
         isOutdated: t.isOutdated,
+        isResolved: t.isResolved,
         line: t.line ?? t.originalLine,
         path: t.path,
+        seenId,
         userVotes: votes(first),
       },
     ];
