@@ -1,0 +1,18 @@
+[
+  { "query": "this landing page looks so AI-generated, can you de-slop it", "should_trigger": true },
+  { "query": "make the dashboard look less generic", "should_trigger": true },
+  { "query": "audit src/components for UI slop", "should_trigger": true },
+  { "query": "review the copy and visual polish on the settings page", "should_trigger": true },
+  { "query": "get rid of the purple gradients and glassmorphism, it looks like every other AI app", "should_trigger": true },
+  { "query": "why does this page feel like a template? clean it up", "should_trigger": true },
+  { "query": "remove the emoji headings and the pulsing LIVE badge from the header", "should_trigger": true },
+  { "query": "the marketing copy on the login screen is cringe, rewrite it plainly", "should_trigger": true },
+  { "query": "fix the TypeScript error in Button.tsx", "should_trigger": false },
+  { "query": "make the table load faster", "should_trigger": false },
+  { "query": "add dark mode support to the app", "should_trigger": false },
+  { "query": "write a blog post about AI slop in design", "should_trigger": false },
+  { "query": "check this page for accessibility issues", "should_trigger": false },
+  { "query": "review this PR for bugs", "should_trigger": false },
+  { "query": "set up Tailwind in this Vite project", "should_trigger": false },
+  { "query": "make a bar chart of monthly signups", "should_trigger": false }
+]
