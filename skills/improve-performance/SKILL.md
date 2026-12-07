@@ -70,7 +70,7 @@ If nothing can run, sweep by reading, and grade each finding Traced or Suspected
 
 ## 5. Sweep for signals
 
-Read the area with `references/signals.md` open. Go through each hot path in this order. Stop early on a path when a large win shows:
+Read the area with `references/signals.md` open. For code that runs in a browser, also open `references/web.md`. Go through each hot path in this order. Stop early on a path when a large win shows:
 
 1. Work that does not need to happen.
 2. Hidden cost in abstractions, and algorithmic cost.

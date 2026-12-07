@@ -124,6 +124,8 @@ Watch out: branchless code is slower when the branch is predictable. The compile
 
 ## 10. Perceived speed
 
+For a browser UI, `web.md` has the rendering, reactivity, and loading signals.
+
 - **The main action waits on secondary work.** A record button waits for a file list. → Unblock the main action. Load the secondary data after it, or in parallel.
 - **A UI that looks ready and is not.** → Disable the control or show its state. Do not accept input and then ignore it.
 - **Work that starts only when the user confirms.** → Start it early, while the user is still busy. Upload the photo while they write the caption.
