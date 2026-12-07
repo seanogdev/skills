@@ -34,6 +34,10 @@ Find the goal. Each goal has its own metric:
 
 If the user gave no goal, infer it from the code. A request handler means latency. A batch job means throughput. A cache or a long-lived process means memory. A CLI or app start means load. A UI means perceived speed. Tell the user which goal you chose.
 
+Find the target, if one exists: a budget, an SLO, the number in the complaint. The target tells you when to stop. If there is none, say what you will treat as done.
+
+Two requests take a different route. If the code "got slower", find the change that caused it first: bisect the commits with a timing harness, then sweep that change. If a slow path also fails often, the failures come first. A fast error is a reliability problem, not a win.
+
 The goals trade against each other. Batching raises throughput and delays each item. A cache cuts latency and costs memory. A busy loop cuts latency and burns a core. For each change, say which goal it serves and what it costs the others.
 
 ## 2. Model the workload
@@ -58,7 +62,13 @@ Estimate a floor before you trust the current number. Use one of these:
 
 If the code is 10× or more off the floor, a hidden cost exists. Find it. If the code is near the floor, say so and stop. More cleverness gives nothing at the hardware limit.
 
-## 4. Sweep for signals
+## 4. Profile before you read
+
+If the area can run, take a baseline of the goal metric on the workload from step 2, and one profile, before you read the code. Reading finds code that looks slow. The profile finds code that is slow, so let it choose the hot paths for the sweep. If no benchmark exists, build one first. `references/measurement.md` says how to build one and how to read the profile.
+
+If nothing can run, sweep by reading, and grade each finding Traced or Suspected.
+
+## 5. Sweep for signals
 
 Read the area with `references/signals.md` open. Go through each hot path in this order. Stop early on a path when a large win shows:
 
@@ -79,7 +89,7 @@ Look above the code too. Sometimes the requirement itself is the cost. Agents th
 
 For a large area, split the sweep. Give each subagent one sub-module or one group of signal categories. Each subagent returns candidate findings with `file:line`, the mechanism, and the evidence.
 
-## 5. Confirm
+## 6. Confirm
 
 A signal is a hypothesis. Confirm the large ones before you report them as fact. Use `references/measurement.md`.
 
@@ -95,24 +105,36 @@ Give each finding a confidence level:
 - **Traced.** You read the full path and counted the work. You did not run it.
 - **Suspected.** The pattern matches. You did not trace or run it.
 
-Do not change code unless the user asked for fixes. If they did, change one thing at a time and measure each change alone. Keep the old path as the correctness oracle. The output must not change.
+Explain each number before you trust it: say what limits it, and why it is not twice or half as large. `references/measurement.md` → Check each number lists the ways a timing lies.
 
-## 6. Report
+Before you report a finding, check that it holds at this site:
+
+- No fix exists upstream already: a cache, a prefetch, pagination, a batch loader.
+- The path is hot at the real N. Tests, admin-only tools, migrations, and code behind a disabled flag rarely are.
+- Each `file:line`, count, and "X is absent" claim matches the code. Search for it again.
+
+Zero findings is a valid result.
+
+Change code only when the user asked for fixes. Then, for each change, write the gain you expect first, make that one change, and judge it by `references/measurement.md` → Keep or revert. Keep the old path as the correctness oracle. The output must not change.
+
+## 7. Report
 
 Rank findings by expected gain × confidence ÷ cost. For each finding, give:
 
 - **Where.** `file:line`.
 - **What.** The extra work, in one sentence.
 - **Why it costs.** The mechanism, with the real N.
-- **Gain.** An estimate, and the goal it serves.
+- **Gain.** The goal it serves and the size. A gain is capped by the path's share of the total: removing a path that takes 10% of the time makes the whole at most about 11% faster. Without a measurement, say large, medium, or small instead of a figure. Gains on the same cost overlap, so their sum stays below the baseline.
 - **Fix.** The move, plus a cheaper alternative if one exists.
 - **Cost.** Complexity, memory, compatibility, correctness risk, and where the win stops applying.
 - **Evidence.** Measured, Traced, or Suspected, plus the step that would confirm it.
+- **Guard.** The cheapest check that fails if the cost comes back. Prefer a count (queries, allocations, renders, bytes) to a time limit, because counts do not flake.
 
 Then give:
 
 - **Requirement changes.** Wins that need a product or design decision.
 - **Checked and fine.** One line for each hot path you checked that has no problem, so the user knows the sweep covered it.
+- **Tried and reverted.** If you changed code, each attempt you reverted and its number, so nobody tries it again.
 
 Leave out micro-optimizations that the compiler or runtime already does, such as shifts for powers of two. Leave out wins on paths that do not run often enough to matter.
 
@@ -122,6 +144,7 @@ Leave out micro-optimizations that the compiler or runtime already does, such as
 - Test the folk explanation before you accept it.
 - If a speedup is larger than your model predicts, explain it. The baseline can be the thing that changed.
 - After each fix the bottleneck moves, often to a different kind of cost.
+- Work that moved is not work removed. Compare the profiles before and after: the time can reappear in a callee, a later phase, or the first use.
 - Fix the algorithm first, tune second, and rewrite in another language last. A rewrite often hides algorithmic gains the old language could have had.
 - Performance that depends on an optimizer heuristic is fragile. Prefer a construct that guarantees the result.
 - Every win has a cost. Write down where it stops applying.

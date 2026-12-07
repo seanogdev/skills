@@ -114,7 +114,7 @@ Watch out: branchless code is slower when the branch is predictable. The compile
 
 ## 9. Startup and load time
 
-- **Work at start that the first screen does not need.** → Defer it until first use, or run it in the background.
+- **Work at start that the first screen does not need.** → Defer it until first use, or run it in the background. Then measure the first use: deferred work still runs, and it can make the first action slow.
 - **Work at start that is the same every run.** → Do it once ahead of time and cache the result.
 - **Interpreter start, VM warm-up, or JIT warm-up that dominates short runs.** → Use a native or AOT build for that entry point.
 - **A waterfall of dependent fetches.** → Start independent fetches at the same time.
