@@ -1,6 +1,6 @@
 # Measurement
 
-Use this file to confirm a signal, and to check a claimed speedup.
+Use this file to take a baseline, to confirm a signal, and to judge a change.
 
 ## Triage before you profile
 
@@ -49,9 +49,10 @@ An empty-call probe isolates the intercept: time a call that does no work, at th
 - **Profile the build that ships.** Release mode, `-O2` or `-O3`, and the production target-CPU, LTO, and PGO flags. A debug build makes every other number wrong.
 - **Use real, worst-case input.** A real edit trace, a real large file, an edit at the start of the file, a real user's data folder. Synthetic averages hide the problem. Measure the common case next to the worst case. A change that makes the common case slower is not a win.
 - **Control the machine.** Pin the CPU frequency. Run several times. Report the median and the spread.
-- **Measure the noise before you compare.** Run the baseline against itself. Then write the decision rule, before you see a result: a relative threshold above the noise, plus an absolute floor. Fix the run count in advance as well. Alternate A and B runs, and take fresh numbers for both sides. A difference inside the noise is "can't tell", which is not the same as "no change".
+- **Measure the noise before you compare.** Run the baseline against itself, and set the threshold of the decision rule above that noise. Alternate A and B runs, and take fresh numbers for both sides. A difference inside the noise is "can't tell", which is not the same as "no change".
 - **Use two clocks when wall time is noisy.** Instruction counts are stable, so iterate on them. Confirm on wall time, and revert a win that shows only in the counts.
 - **Record the conditions with each number.** The commit, uncommitted changes, and tool and runtime versions. A fresh checkout or a new machine is a new baseline.
+- **Label each number lab or field.** A lab number comes from a trace on your machine and finds causes. A field number comes from real users and shows whether they feel it. When there is no field data, report it as unavailable, not as a pass.
 - **Separate cold from warm.** Caches hide bugs.
 - **Separate latency from throughput.** Independent queries measure throughput. A dependent chain measures latency.
 - **Measure CPU time as well as wall time.** A spin lock looks fast on wall time and burns cores.
@@ -106,7 +107,7 @@ Before you quote the final gain, remove each kept change once and measure again.
 
 ## When to stop
 
-- The target from step 1 is met.
+- The target or the done condition is met.
 - The profile is flat: no path holds a large share of the time.
 - Several fixes in a row each gave little. A default: three in a row under 5%, unless the user set a different bar.
 - Two attempts at the same hotspot failed. Move to the next hotspot.

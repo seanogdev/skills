@@ -4,7 +4,6 @@ Read this file for code that runs in a browser. It adds to `signals.md` and `mea
 
 ## Measure
 
-- **Label each number lab or field.** A lab number comes from a trace on your machine and finds causes. A field number comes from real users and shows whether they feel it. When there is no field data, report it as unavailable, not as a pass.
 - **Throttle to the users' devices.** Set CPU and network throttling. Record the throttling, viewport, and device pixel ratio with the number.
 - **Use the project's budget.** If it has none, use the Core Web Vitals "good" lines at p75: LCP 2.5 s, INP 200 ms, CLS 0.1.
 
