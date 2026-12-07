@@ -34,7 +34,7 @@ Classify the bottleneck before you pick a technique. CPU-bound, memory-bound, I/
 - **`[unknown]` frames mean missing symbols.** Fix the symbols before you read the stacks.
 - **Follow the critical path.** For overlapping async spans, the path that sets the end time matters. The largest sum of span times can be work that overlaps and costs nothing.
 - **Parse a large capture with a script.** Heap snapshots and long traces are too large to read raw. Read the summary the script prints.
-- **Compare the profiles before and after a change, on the same workload.** Check that the time went away. It often moves into a new callee, a later phase, or the first use.
+- **Profile again after each fix, on the same workload.** The bottleneck moves, often to a different kind of cost. Work that moved is not work removed: check that the time did not reappear in a callee, a later phase, or the first use.
 
 ## Split the number into phases
 
@@ -46,11 +46,12 @@ An empty-call probe isolates the intercept: time a call that does no work, at th
 
 ## Build a benchmark you can trust
 
+- **Profile the build that ships.** Release mode, `-O2` or `-O3`, and the production target-CPU, LTO, and PGO flags. A debug build makes every other number wrong.
 - **Use real, worst-case input.** A real edit trace, a real large file, an edit at the start of the file, a real user's data folder. Synthetic averages hide the problem.
 - **Control the machine.** Pin the CPU frequency. Run several times. Report the median and the spread.
 - **Measure the noise before you compare.** Run the baseline against itself. Then write the decision rule, before you see a result: a relative threshold above the noise, plus an absolute floor. Fix the run count in advance as well. Alternate A and B runs, and take fresh numbers for both sides. A difference inside the noise is "can't tell", which is not the same as "no change".
 - **Use two clocks when wall time is noisy.** Instruction counts are stable, so iterate on them. Confirm on wall time, and revert a win that shows only in the counts.
-- **Record the conditions with each number.** The commit, uncommitted changes, tool and runtime versions, throttling, viewport, and device pixel ratio. A fresh checkout or a new machine is a new baseline.
+- **Record the conditions with each number.** The commit, uncommitted changes, and tool and runtime versions. A fresh checkout or a new machine is a new baseline.
 - **Separate cold from warm.** Caches hide bugs.
 - **Separate latency from throughput.** Independent queries measure throughput. A dependent chain measures latency.
 - **Measure CPU time as well as wall time.** A spin lock looks fast on wall time and burns cores.
@@ -67,14 +68,12 @@ A number you cannot explain is not yet a result. For each one:
 - **Prove the work ran inside the timed region.** An unawaited promise, a discarded result, a lazy iterator nobody drained, or a compiler that deleted the loop all time nothing.
 - **Count errors and check the output.** A rejection is fast. A run that fails half its requests looks like a speedup.
 - **Check that the measurement tool is not the bottleneck.** A pipe viewer or a logger can cap the number you see.
-- **Run both sides with the same tuning.** The same flags, warm-up, pool sizes, and data.
+- **Compare like with like.** Run both sides with the same flags, warm-up, pool sizes, and data. Check that the new version is not also carrying algorithmic fixes the old one lacks, and that both sides are equally durable.
 
 ## Distrust these
 
 - **The folk explanation.** "It is a big app." "This algorithm is slow." "The other one is fast because of its language." Test each with a controlled comparison.
 - **A speedup larger than your model predicts.** Check the baseline first. A compiler regression in the old build can make a small gain look large.
-- **An unfair comparison.** The new version has algorithmic fixes the old one lacks. One side is durable and the other is not. Compare like with like.
-- **A tuning list copied from elsewhere.** Apply each item alone and measure it.
 - **A microbenchmark of the pathological case.** It can reward behavior that hurts real use, such as an unfair lock.
 
 ## Find a leak
@@ -85,14 +84,13 @@ A leak shows as growth across repeats of one action, so one snapshot cannot show
 2. Do the action and undo it 10 times: open and close the dialog, or navigate there and back.
 3. Force a GC and take a second snapshot.
 
-Compare the two. Object counts that grew by a multiple of 10 belong to the leak. Follow each one's retainer chain to the root that holds it. Parse large snapshots with a script.
+Compare the two. Object counts that grew by a multiple of 10 belong to the leak. Follow each one's retainer chain to the root that holds it.
 
 Read the shape of the growth over time. A steady climb is a leak per action. A step and then a flat line is a cache that fills to its limit. A sawtooth with a rising floor means the GC cannot reclaim something. One drop in memory is not a fix: repeat the cycle and check that the line stays flat.
 
 ## When the profiler shows nothing
 
 - Contended atomics look like slow ordinary instructions spread across the profile. Suspect contention when scaling is flat.
-- The cost can be in another process. Trace the whole system.
 - Bisect by removal. Delete layers until the smallest reproduction still shows the problem.
 - Look at the data, not only the code. Dump the input the slow path gets.
 

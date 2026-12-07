@@ -18,7 +18,7 @@ Each path in this skill is relative to the directory that holds this file. Expan
 
 ## 1. Set the scope and the goal
 
-`$ARGUMENTS` holds what the user typed after the skill name. It can name an area, a goal, or both.
+The user's arguments: `$ARGUMENTS`. They can name an area, a goal, or both.
 
 Find the area: a path, a module, an endpoint, a screen, a job. If the user gave none, ask. Do not sweep the whole codebase.
 
@@ -46,7 +46,7 @@ Learn the shape of the work before you look for problems:
 
 - **Size.** How many items, how large, and how the count grows. Use real data, not the test fixture. A user with 44,000 files, a 10 MB catalog, or 250 billion cache entries is the real case.
 - **Distribution.** Which case is 90% of the traffic. Which case is rare but large.
-- **Repetition.** Do inputs repeat? If yes, a cache can pay. If 94% are unique, a cache is waste.
+- **Repetition.** Do inputs repeat? A cache pays only when its hits save more than all its lookups cost.
 - **Frequency.** Does the code run once at start, or per request, per item, per keystroke, per frame?
 - **Location.** Is the data in memory, on disk, over the network, or in another process?
 
@@ -56,7 +56,7 @@ Multiply the per-item cost by the count. One byte per entry × 250 billion entri
 
 Estimate a floor before you trust the current number. Use one of these:
 
-- **Rough costs.** L1 read ~1 ns. RAM read ~100 ns. Syscall ~0.1–1 µs. Context switch a few µs. SSD read ~20–100 µs. Round trip in one data center ~0.5 ms. Round trip across a continent ~50–150 ms. Memory bandwidth ~10–50 GB/s. SSD read ~1–7 GB/s.
+- **Rough costs.** L1 read ~1 ns. RAM read ~100 ns. Syscall ~0.1–1 µs. Context switch a few µs. SSD random read ~20–100 µs. Round trip in one data center ~0.5 ms. Round trip within a continent ~30–80 ms, between continents ~70–250 ms. Memory bandwidth ~10–20 GB/s per core, several hundred GB/s per server socket. SSD sequential read ~1–14 GB/s.
 - **A naive reference.** `cat file > /dev/null` for read speed. `dir /s` or `find` for a directory walk. A simple loop over the same data. The same operation in another tool.
 - **A comparable case.** The same operation on similar hardware, or a sibling feature in the same app that is fast.
 
@@ -83,9 +83,9 @@ Read the area with `references/signals.md` open. For code that runs in a browser
 9. Startup and load time, if the goal is load.
 10. Perceived speed, if the goal is perceived.
 
-Follow calls down into libraries, the framework, and the runtime. When a library call is on a hot path, read its source or its docs, and write down what it really costs. `sscanf` calls `strlen` on the whole buffer. An `Arc` clone writes to shared memory. A file query can be a cross-process call for each file.
+Follow calls down into libraries, the framework, and the runtime. When a library call is on a hot path, read its source or its docs, and write down what it really costs.
 
-Look above the code too. Sometimes the requirement itself is the cost. Agents that skip collision checks, or a search with a fixed budget, can beat all micro-tuning. Put requirement changes in their own list, because the owner must decide them.
+Look above the code too. Sometimes the requirement itself is the cost. Put requirement changes in their own list, because the owner must decide them.
 
 For a large area, split the sweep. Give each subagent one sub-module or one group of signal categories. Each subagent returns candidate findings with `file:line`, the mechanism, and the evidence.
 
@@ -97,7 +97,7 @@ Start with the cheapest check that can prove you wrong:
 
 1. Trace the path from end to end. Count the calls, the allocations, and the round trips for one realistic input.
 2. Check that the N you assumed is real.
-3. If you can run the code, measure. Use a realistic, worst-case input, and change one thing at a time.
+3. If you can run the code, measure.
 
 Give each finding a confidence level:
 
@@ -105,7 +105,7 @@ Give each finding a confidence level:
 - **Traced.** You read the full path and counted the work. You did not run it.
 - **Suspected.** The pattern matches. You did not trace or run it.
 
-Explain each number before you trust it: say what limits it, and why it is not twice or half as large. `references/measurement.md` → Check each number lists the ways a timing lies.
+Before you trust a number, apply `references/measurement.md` → Check each number.
 
 Before you report a finding, check that it holds at this site:
 
@@ -137,14 +137,3 @@ Then give:
 - **Tried and reverted.** If you changed code, each attempt you reverted and its number, so nobody tries it again.
 
 Leave out micro-optimizations that the compiler or runtime already does, such as shifts for powers of two. Leave out wins on paths that do not run often enough to matter.
-
-## Rules of thumb
-
-- There is no code faster than no code.
-- Test the folk explanation before you accept it.
-- If a speedup is larger than your model predicts, explain it. The baseline can be the thing that changed.
-- After each fix the bottleneck moves, often to a different kind of cost.
-- Work that moved is not work removed. Compare the profiles before and after: the time can reappear in a callee, a later phase, or the first use.
-- Fix the algorithm first, tune second, and rewrite in another language last. A rewrite often hides algorithmic gains the old language could have had.
-- Performance that depends on an optimizer heuristic is fragile. Prefer a construct that guarantees the result.
-- Every win has a cost. Write down where it stops applying.
