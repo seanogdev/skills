@@ -77,6 +77,18 @@ A number you cannot explain is not yet a result. For each one:
 - **A tuning list copied from elsewhere.** Apply each item alone and measure it.
 - **A microbenchmark of the pathological case.** It can reward behavior that hurts real use, such as an unfair lock.
 
+## Find a leak
+
+A leak shows as growth across repeats of one action, so one snapshot cannot show it.
+
+1. Do the action once to warm up. Force a GC and take a heap snapshot.
+2. Do the action and undo it 10 times: open and close the dialog, or navigate there and back.
+3. Force a GC and take a second snapshot.
+
+Compare the two. Object counts that grew by a multiple of 10 belong to the leak. Follow each one's retainer chain to the root that holds it. Parse large snapshots with a script.
+
+Read the shape of the growth over time. A steady climb is a leak per action. A step and then a flat line is a cache that fills to its limit. A sawtooth with a rising floor means the GC cannot reclaim something. One drop in memory is not a fix: repeat the cycle and check that the line stays flat.
+
 ## When the profiler shows nothing
 
 - Contended atomics look like slow ordinary instructions spread across the profile. Suspect contention when scaling is flat.

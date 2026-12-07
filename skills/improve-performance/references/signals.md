@@ -67,10 +67,21 @@ Watch out: a packed layout can turn random access into a sequential walk. That i
 - **A large, long-lived, pointer-rich heap under a tracing GC.** The cost scales with the live heap, not with the garbage. → Use pointer-free layouts, off-heap storage, a smaller live set, or deterministic freeing.
 - **An allocation per call where a buffer can be reused.** → Reuse it.
 - **Objects that all die at the same time.** → Use an arena or a bump allocator.
-- **Many objects of the same size.** → Use a pool or size classes.
+- **Many objects of the same size.** → Use a pool or size classes. A pool keeps its peak memory for good, and it can hand out stale data, so reset each object when it comes back.
 - **JIT cost-model misses.** A call site with many shapes, an argument count that does not match the parameters, objects in dictionary mode. → Keep hot call sites to one shape. Make a copy of a hot generic function for each caller.
 - **The runtime itself is the floor** after years of tuning inside it. → Port to a runtime with layout control and real threads. Keep the architecture, and use the old version as the oracle. This is the last resort.
 - **A speedup that relies on an optimizer heuristic.** → Prefer a construct that guarantees the result (`musttail`, explicit SIMD, typed arrays). Check again after each toolchain upgrade.
+
+### Memory that stays held
+
+Churn and held memory are different problems. Churn costs GC time. Held memory grows with each repeat of an action until the process slows or dies. Confirm a leak with the leak test in `measurement.md`.
+
+- **A listener, subscription, or observer added on setup and never removed on teardown.** → Remove it in the matching teardown.
+- **A timer or interval that outlives its owner.** → Clear it on teardown.
+- **A closure that captures a large object it no longer needs.** → Capture only the fields it reads.
+- **Detached DOM nodes that script still references.** → Drop the reference when the node leaves the page.
+- **A cache or map with no size limit, or keyed by objects that never die.** → Bound it, or key it weakly (`WeakMap`, `WeakRef`).
+- **Objects logged to the console in a build that keeps them.** → Log in development only, or log plain values.
 
 ## 6. Concurrency and contention
 
