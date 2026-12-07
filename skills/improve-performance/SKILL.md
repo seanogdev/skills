@@ -128,7 +128,7 @@ Rank findings by expected gain × confidence ÷ cost. For each finding, give:
 - **Fix.** The move, plus a cheaper alternative if one exists.
 - **Cost.** Complexity, memory, compatibility, correctness risk, and where the win stops applying.
 - **Evidence.** Measured, Traced, or Suspected, plus the step that would confirm it.
-- **Guard.** The cheapest check that fails if the cost comes back. Prefer a count (queries, allocations, renders, bytes) to a time limit, because counts do not flake.
+- **Guard.** The cheapest check that fails if the cost comes back. Prefer a count (queries, allocations, renders, bytes) to a time limit, because counts do not flake. Assert that the count does not grow with N, or set an upper bound with headroom, not an exact number.
 
 Then give:
 

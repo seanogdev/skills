@@ -21,8 +21,8 @@ Read this file for code that runs in a browser. It adds to `signals.md` and `mea
 - **Forced layout.** A style write and then a layout read (`offsetHeight`, `getBoundingClientRect`) in the same frame, often in a loop. → Do all the reads, then all the writes. Or read in one frame and write in the next.
 - **Media with no size.** It shifts the layout when it loads. → Set width and height, or an aspect ratio.
 - **The LCP image is lazy-loaded, or the browser finds it late.** → Load it eagerly with high fetch priority, and reference it in the HTML, not only from script.
-- **A heavy component that unmounts and mounts again on each toggle.** → Keep it alive or hide it, if its memory cost is acceptable.
-- **A long list rendered in full.** → Render only the visible rows.
+- **A heavy component that unmounts and mounts again on each toggle.** → Keep it alive or hide it, if its memory cost is acceptable and it pauses its effects while hidden.
+- **A long list rendered in full.** → Try `content-visibility: auto` first. If the list is still slow when you measure it, render only the visible rows. Keep find in page, focus, and the ARIA set size working.
 
 ### Reactivity
 
@@ -33,11 +33,11 @@ These apply to any reactive framework: Vue, React, Svelte, Solid, signals.
 - **A subscription to a continuous value where a threshold is enough.** A component reads the scroll position to compute `isScrolled`. → Derive the boolean once, and subscribe to the boolean.
 - **A fast-changing value in shared reactive state.** Pointer position, scroll offset, or a timer makes every subscriber render on each frame. → Keep it local, and publish only the values the UI shows.
 - **Deep reactivity on large data that is replaced, not mutated.** → Use shallow reactivity.
-- **A new object or function made during render and passed as a prop, key, or dependency.** It never compares equal, so the child renders each time. A cache or memo key built from an inline object never hits for the same reason. → Hoist it, or key by a stable primitive.
+- **A new object or function made during render and passed as a prop, key, or dependency.** It never compares equal, so the child renders each time. A cache or memo key built from an inline object never hits for the same reason. → Hoist it, or key by a stable primitive. A key built with `JSON.stringify` on each render can cost more than it saves.
 
 ### Events and timers
 
-- **Scroll and touch listeners that are not passive.** → Mark them passive.
+- **Scroll and touch listeners that are not passive.** → Mark them passive when the handler never calls `preventDefault()`.
 - **One listener or observer per item.** → Use one shared listener with event delegation, or one shared observer.
 - **Polling where the server can push.** → Use the push channel.
 

@@ -47,7 +47,7 @@ An empty-call probe isolates the intercept: time a call that does no work, at th
 ## Build a benchmark you can trust
 
 - **Profile the build that ships.** Release mode, `-O2` or `-O3`, and the production target-CPU, LTO, and PGO flags. A debug build makes every other number wrong.
-- **Use real, worst-case input.** A real edit trace, a real large file, an edit at the start of the file, a real user's data folder. Synthetic averages hide the problem.
+- **Use real, worst-case input.** A real edit trace, a real large file, an edit at the start of the file, a real user's data folder. Synthetic averages hide the problem. Measure the common case next to the worst case. A change that makes the common case slower is not a win.
 - **Control the machine.** Pin the CPU frequency. Run several times. Report the median and the spread.
 - **Measure the noise before you compare.** Run the baseline against itself. Then write the decision rule, before you see a result: a relative threshold above the noise, plus an absolute floor. Fix the run count in advance as well. Alternate A and B runs, and take fresh numbers for both sides. A difference inside the noise is "can't tell", which is not the same as "no change".
 - **Use two clocks when wall time is noisy.** Instruction counts are stable, so iterate on them. Confirm on wall time, and revert a win that shows only in the counts.
