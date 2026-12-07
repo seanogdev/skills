@@ -13,6 +13,7 @@ Look here first. This category holds the largest wins.
 - **Fetch the whole object to get a small part.** → Ask for the cheapest source first: a metadata endpoint, a range request for an index at the end of an archive, a projection.
 - **A copy between layers.** Data goes from user space to a kernel buffer and back. Each environment gets its own copy of the same files. Wire bytes are parsed only to be serialized again. → Move references, not bytes (splice, hardlinks, copy-on-write). Keep the wire format as the storage format.
 - **A cache that costs more than it saves.** The hash plus the lookup costs more than computing the value again. The inputs never repeat. → Measure the cache against recomputation. Delete it if it loses.
+- **A cache that can serve the wrong value.** → When you add or review a cache, check four things. The key holds every input that changes the result: tenant, viewer, locale, permissions, feature flags. Errors stay out of the cache. Concurrent misses on a hot key share one fetch. The cache has a size limit.
 - **Invariant work inside a loop.** → Hoist it out. Sometimes the loop disappears.
 - **Legacy or compatibility paths on the hot path.** Fallbacks for old formats, permissive parsing, a subprocess to read config. → Put them behind a flag or a slow path. Or drop them if the owner agrees.
 - **Unbounded search.** → Put a hard budget on depth or iterations. Make the result at the budget acceptable.
@@ -22,7 +23,7 @@ Look here first. This category holds the largest wins.
 ## 2. Hidden cost in abstractions, and algorithmic cost
 
 - **A library call whose cost scales with the whole input, inside a loop.** `sscanf` or `strtok` on a large buffer, string concatenation in a loop, `list.contains`, `indexOf`, `in` on a list, `array.shift`, a regex compiled per call, an ORM lazy load per row. → Know the real cost of each call on large input. Read the source when it is on a hot path.
-- **A linear search where a key exists.** → Use a hash map or an index.
+- **A linear search where a key exists.** → Use a hash map or an index. Below about 10 items, a linear scan is usually faster.
 - **Time per operation grows as the data grows.** This means O(n) per operation, so O(n²) in total. → Plot the time per operation across a whole run to see it. Then store relative values (lengths, not absolute positions). Add subtree counts to tree nodes. Reuse unchanged subtrees.
 - **A search always starts from the beginning.** → Remember the last position and start there. Real workloads have locality.
 - **A generic sort on data that is already partly ordered.** → Bucket as you parse, then sort small groups. Use insertion sort for tiny arrays.
@@ -92,9 +93,17 @@ Churn and held memory are different problems. Churn costs GC time. Held memory g
 - **A blocking call on an event loop.** A disk `open`, a sync log write, a sync DNS lookup. It stalls every connection on that worker. → Move it off the loop. Use one pool per disk.
 - **A second thread pool on top of the first.** → Fit the host's thread model.
 - **Lockstep workers on cores of unequal speed.** The slowest core sets the pace. → Keep them on cores of equal speed.
-- **Independent work done one item at a time.** Per-file parse, sequential downloads. → Run it in parallel.
+- **Independent work done one item at a time.** Per-file parse, sequential downloads. → Run it in parallel when the items wait on I/O. For CPU-bound work, measure a wait first. Keep each check that guards a fetch, such as an auth check, ahead of the fetch. Each worker holds its own working set, so N workers multiply peak memory.
 - **Idle cores.** → Check use before you micro-tune. A server that uses 2 of 4 cores has an easy 2× left.
 - **A task that was just woken.** → Run it next while its data is hot in cache. This costs some fairness.
+
+### Queues and retries
+
+- **An unbounded queue.** Throughput looks higher while work piles up. → Bound the queue, and watch the age of the oldest item, not only the rate.
+- **Retries with no jitter.** Clients retry in lockstep and hit the service in waves. → Add jitter and backoff.
+- **Retries at several layers.** Three retries at each of three layers make 27 calls. → Retry at one layer.
+- **Cancellation that stops at the caller.** The client gave up, and the work still runs downstream. → Pass the cancellation down.
+- **Fan-out with no limit.** One request starts N calls, with N set by the data. → Cap the concurrency.
 
 ## 7. I/O, syscalls, and network
 
@@ -106,6 +115,8 @@ Churn and held memory are different problems. Churn costs GC time. Held memory g
 - **Repeated handshakes and repeated compression.** → Cache TLS sessions. Serve pre-compressed static files. Cache open file handles.
 - **A hot library with a faster, compatible fork.** → Swap it. For example zlib-ng for zlib. Then confirm in the profile that the fast path runs.
 - **Copied sysctl or tuning lists.** → Apply one change at a time and measure it. Old tunings can be harmful on new kernels.
+- **A slow query.** → Read its plan with `EXPLAIN ANALYZE`, or the database's equivalent, before and after the change. A row estimate far from the actual count means the statistics are old. An index speeds reads and adds cost to every write, so check the write path too.
+- **Requests that wait for a database connection.** → Measure the time to get a connection apart from the query time before you resize the pool. A larger pool can move the queue into the database.
 
 ## 8. CPU and hardware detail
 
@@ -116,6 +127,8 @@ Look here last. These wins are real but smaller, and they are the most fragile.
 - **An irregular parse, byte by byte.** → Split it into a regular pass that finds the structure and a second pass over only those positions.
 - **A dependent chain of cache misses.** → Batch independent queries, prefetch the next line, and interleave work so that stalls overlap.
 - **An inner kernel that loads the same values again and again.** → Tile in registers. Unroll the outer loop so that each load serves many operations.
+- **Memory zeroed and then overwritten at once.** → Allocate without zeroing where the language allows it.
+- **Round trips between float and int, or a general math call for a simple case** (`pow(x, 2)`). → Stay in one type. Write `x * x`.
 - **Generality the callers never use.** Parameters that are always the same value, sizes that always divide evenly. → Specialize for the real calls.
 - **Levels of indirection in a hot path.** → Hoist the dereference. Inline hot helpers.
 - **Dead code in a hot binary.** → Remove it. Smaller code fits the instruction cache.
