@@ -35,10 +35,12 @@ Pass the base branch from `$ARGUMENTS` until the pull request exists. After that
 **publish**: when `pr` is `null`, write the title and the body first. When the repository or your harness has a skill whose description says that it writes a pull request body, load it and write the body with it; a repository skill comes before a harness skill. Fill `template` when it has one, and put that skill's content under the template's headings. Write the body for a reader who was not in this session. Say what the change does and why before you say how. Put the body in a file. `pr.mine` is `false`: ask before you push to someone else's pull request.
 
 ```bash
-node <skill-folder>/scripts/ship.ts publish <base> [--title <title> --body-file <file>]
+node <skill-folder>/scripts/ship.ts publish <base> [--title <title> --body-file <file> [--attach '<file>#<alt text>']...]
 ```
 
-It pushes without force, opens the pull request when the branch has none, and returns `{url, created}` once GitHub shows the pull request at the local `HEAD`. When `created` is `false`, compare the description with `git diff <base>...HEAD` and update it with `gh pr edit` where the branch no longer matches it, with the same skill.
+Give each image or video that the body shows as an `--attach`, with an absolute path. A `![alt text](./file.png)` reference in the body becomes the uploaded file.
+
+It pushes without force, opens the pull request when the branch has none, and returns `{url, created}` once GitHub shows the pull request at the local `HEAD`. When `created` is `false`, compare the description with `git diff <base>...HEAD` and update it with `gh pr edit` where the branch no longer matches it, with the same skill. `gh pr edit` takes `--attach` in the same form.
 
 **review**: every diff gets a clean local review before it is pushed, so the review's fixes land before a pull request, its checks or its reviewers see them. Each unpushed commit that changes the code comes back here, also on a pull request that is open. A diff that is already on the pull request is not reviewed again here: its checks and reviewers review it, and their findings come back as `address`. On an open pull request, fixes get at most two local rounds, then `publish` pushes them: a local round answers sooner than the pull request does, and the pull request's reviewers see the result.
 

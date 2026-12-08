@@ -3,7 +3,7 @@
 // user's cache folder: each diff that passed a local review, so that each new diff gets one.
 // Usage:
 //   ship.ts next [base] [--skip-local-review] [--review-rounds <n>]  the phase to do now, as JSON; exit 10 act, 20 wait, 0 end
-//   ship.ts publish <base> [--title <t> --body-file <f>] push, open the PR if none, wait for GitHub to show HEAD
+//   ship.ts publish <base> [--title <t> --body-file <f> [--attach <file#alt>]...] push, open the PR if none, wait for GitHub to show HEAD
 //   ship.ts review [base] [--clean | --found <n>]       the range to review; record the result
 //   ship.ts watch [base] [interval] [loop options]      poll GitHub until the phase is no longer watch
 
@@ -224,10 +224,36 @@ async function openPr(branch: string): Promise<{ url: string; headRefOid: string
   return pr?.state === 'OPEN' ? pr : undefined;
 }
 
-async function createPr(base: string, branch: string, title?: string, bodyFile?: string): Promise<void> {
+interface PrContent {
+  attach: string[];
+  bodyFile?: string;
+  title?: string;
+}
+
+function prContent(values: { attach?: string[]; 'body-file'?: string; title?: string }): PrContent {
+  const attach = values.attach ?? [];
+  const missing = attach.map((attachment) => attachment.split('#')[0] ?? '').filter((path) => !existsSync(path));
+  if (missing.length > 0) die(`--attach: no file at ${missing.join(', ')}`);
+  return { attach, bodyFile: values['body-file'], title: values.title };
+}
+
+async function createPr(base: string, branch: string, { attach, bodyFile, title }: PrContent): Promise<void> {
   if (!title || !bodyFile) die('no open PR: give --title and --body-file');
+  const attachArgs = attach.flatMap((attachment) => ['--attach', attachment]);
   try {
-    await gh(['pr', 'create', '--base', base, '--head', branch, '--title', title, '--body-file', bodyFile]);
+    await gh([
+      'pr',
+      'create',
+      '--base',
+      base,
+      '--head',
+      branch,
+      '--title',
+      title,
+      '--body-file',
+      bodyFile,
+      ...attachArgs,
+    ]);
   } catch (error) {
     die(`gh pr create failed: ${errText(error)}`);
   }
@@ -247,10 +273,15 @@ async function publish(args: string[]): Promise<void> {
   const { values, positionals } = parseArgs({
     allowPositionals: true,
     args,
-    options: { 'body-file': { type: 'string' }, title: { type: 'string' } },
+    options: {
+      attach: { multiple: true, type: 'string' },
+      'body-file': { type: 'string' },
+      title: { type: 'string' },
+    },
   });
   const base = positionals[0]?.replace(/^origin\//u, '');
-  if (!base) die('usage: ship.ts publish <base> [--title <title> --body-file <file>]');
+  if (!base) die('usage: ship.ts publish <base> [--title <title> --body-file <file> [--attach <file#alt>]...]');
+  const content = prContent(values);
 
   const branch = await git(['branch', '--show-current']);
   if (branch === '' || branch === base) die(`push from a branch other than ${base}`);
@@ -262,7 +293,8 @@ async function publish(args: string[]): Promise<void> {
   }
 
   const created = (await openPr(branch)) === undefined;
-  if (created) await createPr(base, branch, values.title, values['body-file']);
+  if (created) await createPr(base, branch, content);
+  else if (content.attach.length > 0) die('--attach needs a new PR: use gh pr edit --attach');
   const url = await waitForHead(branch);
   const { facts, record } = await gather(base);
   if (record && facts.review.rounds > 0) await writeRecord(record, { ...facts.review, rounds: 0 });
