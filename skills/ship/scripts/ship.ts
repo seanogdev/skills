@@ -29,6 +29,7 @@ import {
   pickBase,
   MAX_ROUNDS,
   QUERY,
+  reviewRange,
   TEMPLATES,
   toPrFacts,
 } from './lib.ts';
@@ -359,16 +360,8 @@ async function review(args: string[]): Promise<void> {
     return;
   }
   if (facts.unheld > 0) die('commit before you review');
-  const since = facts.review.lastReviewedCommit;
-  const range = `origin/${g.base}...HEAD`;
-  console.log(
-    JSON.stringify({
-      diffId: facts.diffId,
-      focus: since ? `${since}..HEAD` : null,
-      range,
-      rounds: facts.review.rounds,
-    }),
-  );
+  const { range, since } = await reviewRange(g.base, facts.review.lastReviewedCommit);
+  console.log(JSON.stringify({ diffId: facts.diffId, range, rounds: facts.review.rounds, since }));
 }
 
 async function pollPr(ref: PrRef, me: string, interval: number): Promise<PrFacts> {

@@ -235,7 +235,35 @@ export function parseReviewRecord(json: unknown): ReviewRecord {
 
 export function addReview(record: ReviewRecord, diffId: string, head: string, clean: boolean): ReviewRecord {
   if (clean) return { lastReviewedCommit: head, reviewed: [...new Set([...record.reviewed, diffId])], rounds: 0 };
-  return { ...record, rounds: record.rounds + 1 };
+  return { ...record, lastReviewedCommit: head, rounds: record.rounds + 1 };
+}
+
+async function mergeTree(ours: string, theirs: string): Promise<string> {
+  try {
+    return await git(['merge-tree', '--write-tree', ours, theirs]);
+  } catch (error) {
+    // Status 1 means conflicts: the tree then holds conflict markers, and the diff shows their resolutions.
+    const { code, stdout } = error as { code?: unknown; stdout?: unknown };
+    if (code === 1 && typeof stdout === 'string') return stdout;
+    throw error;
+  }
+}
+
+// After the first review, review only the changes since the last one. Merge that commit into the newest base that
+// HEAD contains, so that a merge of the base shows only its conflict resolutions.
+export async function reviewRange(
+  base: string,
+  since: string | null,
+): Promise<{ range: string; since: string | null }> {
+  const head = await git(['rev-parse', 'HEAD']);
+  const whole = { range: `origin/${base}...${head}`, since: null };
+  const known = since !== null && (await attempt(async () => git(['rev-parse', '--verify', `${since}^{commit}`])));
+  if (since === null || !known) return whole;
+  const mergeBase = await git(['merge-base', `origin/${base}`, head]);
+  const tree = (await mergeTree(mergeBase, since)).split('\n')[0] ?? '';
+  // Nothing changed since a review with findings: review the whole branch again.
+  if (tree === (await git(['rev-parse', 'HEAD^{tree}']))) return whole;
+  return { range: `${tree} ${head}`, since };
 }
 
 export function toPrFacts(pr: GqlPr, me: string, ci: CiFacts): PrFacts {

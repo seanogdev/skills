@@ -1,5 +1,9 @@
 /* eslint-disable import/no-relative-parent-imports -- tests live outside the skill folder */
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { test } from 'node:test';
 
 import {
@@ -14,6 +18,7 @@ import {
   parseReviewRecord,
   parseStatus,
   pickBase,
+  reviewRange,
   toPrFacts,
 } from '../skills/ship/scripts/lib.ts';
 import type { Facts, GqlPr, PrFacts } from '../skills/ship/scripts/lib.ts';
@@ -170,9 +175,9 @@ test('toPrFacts counts feedback from people newer than my last reply, and thread
   assert.equal(got.unanswered, 4);
 });
 
-test('addReview records a clean diff and resets the rounds, and counts a round with findings', () => {
+test('addReview records a clean diff and resets the rounds, and counts a round with findings, each from its commit', () => {
   const once = addReview(NO_REVIEWS, 'd1', 'h1', false);
-  assert.deepEqual(once, { lastReviewedCommit: null, reviewed: [], rounds: 1 });
+  assert.deepEqual(once, { lastReviewedCommit: 'h1', reviewed: [], rounds: 1 });
   assert.deepEqual(addReview(once, 'd2', 'h2', true), { lastReviewedCommit: 'h2', reviewed: ['d2'], rounds: 0 });
 });
 
@@ -335,4 +340,90 @@ test('holdReason flags secrets and files that set rules', () => {
     assert.equal(holdReason(p), 'rules', p);
   for (const p of ['.env.example', 'src/env.ts', 'docs/agents.md', 'keys.ts', 'README.md'])
     assert.equal(holdReason(p), undefined, p);
+});
+
+function sandbox() {
+  const dir = mkdtempSync(join(tmpdir(), 'ship-'));
+  const home = process.cwd();
+  const sh = (...args: string[]): string =>
+    execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { encoding: 'utf8' }).trim();
+  const commit = (file: string, text: string): string => {
+    writeFileSync(join(dir, file), text);
+    sh('add', file);
+    sh('commit', '-qm', file);
+    return sh('rev-parse', 'HEAD');
+  };
+  execFileSync('git', ['init', '-q', '--bare', '-b', 'main', join(dir, 'origin.git')]);
+  process.chdir(dir);
+  sh('init', '-q', '-b', 'main');
+  sh('remote', 'add', 'origin', join(dir, 'origin.git'));
+  commit('a.txt', 'a\n');
+  sh('push', '-q', 'origin', 'main');
+  sh('checkout', '-qb', 'feature');
+  return {
+    commit,
+    diff: (range: string): string => sh('diff', '--name-only', ...range.split(' ')),
+    done: () => {
+      process.chdir(home);
+      rmSync(dir, { force: true, recursive: true });
+    },
+    sh,
+  };
+}
+
+test('reviewRange covers the whole branch with no earlier review, or one that git cannot find', async () => {
+  const s = sandbox();
+  try {
+    const head = s.commit('b.txt', 'b\n');
+    assert.deepEqual(await reviewRange('main', null), { range: `origin/main...${head}`, since: null });
+    assert.deepEqual(await reviewRange('main', 'f'.repeat(40)), { range: `origin/main...${head}`, since: null });
+  } finally {
+    s.done();
+  }
+});
+
+test('reviewRange covers only the changes since the last review, without a merge of the base', async () => {
+  const s = sandbox();
+  try {
+    const reviewed = s.commit('b.txt', 'b\n');
+    s.sh('checkout', '-q', 'main');
+    s.commit('base.txt', 'base\n');
+    s.sh('push', '-q', 'origin', 'main');
+    s.sh('checkout', '-q', 'feature');
+    s.sh('merge', '-q', '--no-edit', 'origin/main');
+    s.commit('c.txt', 'c\n');
+    const { range, since } = await reviewRange('main', reviewed);
+    assert.equal(since, reviewed);
+    assert.equal(s.diff(range), 'c.txt');
+  } finally {
+    s.done();
+  }
+});
+
+test('reviewRange shows the resolution of a conflict with the base', async () => {
+  const s = sandbox();
+  try {
+    const reviewed = s.commit('a.txt', 'feature\n');
+    s.sh('checkout', '-q', 'main');
+    s.commit('a.txt', 'base\n');
+    s.sh('push', '-q', 'origin', 'main');
+    s.sh('checkout', '-q', 'feature');
+    assert.throws(() => s.sh('merge', '-q', 'origin/main'));
+    writeFileSync('a.txt', 'both\n');
+    s.sh('commit', '-qam', 'merge');
+    const { range } = await reviewRange('main', reviewed);
+    assert.equal(s.diff(range), 'a.txt');
+  } finally {
+    s.done();
+  }
+});
+
+test('reviewRange covers the whole branch again when nothing changed since a review', async () => {
+  const s = sandbox();
+  try {
+    const head = s.commit('b.txt', 'b\n');
+    assert.deepEqual(await reviewRange('main', head), { range: `origin/main...${head}`, since: null });
+  } finally {
+    s.done();
+  }
 });
