@@ -66,8 +66,8 @@ Run a skill or the brief in a subagent with a fresh context when your harness ha
 
 Record the result before you commit or change anything. `ship.ts` refuses a result for a diff other than the one that `ship.ts review` printed.
 
-- Nothing to fix: `ship.ts review --clean`. This includes findings that you decline with a reason. Decline a nit (wording, naming, or a style point that no written rule asks for) and say so in the report, so that a nit does not count as a round.
-- Defects to fix before the push: `ship.ts review --found <n>`, with `n` the number of them, then take them through `address-pr` as findings already in the session.
+- No defects: `ship.ts review --clean`. A round that finds only nits (wording, naming, or a style point that no written rule asks for) is clean. Fix the nits that make the change better, and decline the rest with a reason in the report. The next round reviews only those fixes.
+- Defects to fix before the push: `ship.ts review --found <n>`, with `n` the number of defects, then take them through `address-pr` as findings already in the session. Fix the nits that came with them in the same pass.
 
 Both record `HEAD` as the commit that the next review starts from.
 
