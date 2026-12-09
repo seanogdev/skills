@@ -8,7 +8,7 @@ disable-model-invocation: true
 
 Take the work on this branch from the working tree to a pull request that a person can merge. The person merges. You never do.
 
-`scripts/ship.ts`, in the folder that holds this file, runs each phase. Run it with `node` and its full path. It reads git and GitHub. It writes nothing to the repository or to GitHub except the push and the pull request. On failure it prints an error on stderr and exits 1.
+`scripts/ship.ts`, in the folder that holds this file, runs each phase. Run it with `node` and its full path. It reads git and GitHub. It writes nothing to the repository or to GitHub except the push and the pull request. On failure it prints an error on stderr and exits 1. When the error is from `gh` (no network, a VPN, an expired sign-in), tell the user and stop: only they can fix it.
 
 The sibling skill `address-pr` takes review findings, comments, conflicts and failing checks to a conclusion. The `review` and `address` phases hand their work to it. Load it with your harness's skill tool. If it is not installed, stop and tell the user.
 
@@ -28,11 +28,11 @@ Pass the base branch from `$ARGUMENTS` until the pull request exists. After that
 
 **branch**: make a new branch for the change.
 
-**commit**: commit the work of this change in small commits that each do one thing. Stage each file by its path. `next` ignores a file in `changes` that has a `hold` (it may hold a secret, or it sets rules); commit one only when the user named it or this session made it for this change. Leave out build output, logs and large binaries that the repository does not track today. Ask the user about each file that you leave out: they commit it, stash it or delete it, since `next` asks for a commit while it is there.
+**commit**: commit the work of this change in small commits that each do one thing. Stage each file by its path. `next` ignores a file in `changes` that has a `hold` (it may hold a secret, or it sets rules); commit one only when the user named it or this session made it for this change. Leave out build output, logs and large binaries that the repository does not track today. Ask the user about each file that you leave out: they commit it, stash it or delete it, since `next` asks for a commit while it is there. Put a scratch file that this session made, such as a test harness or a temporary config, outside the worktree.
 
 **pull**: someone pushed to the branch. Run `git pull --no-rebase`.
 
-**publish**: when `pr` is `null`, write the title and the body first. When the repository or your harness has a skill whose description says that it writes a pull request body, load it and write the body with it; a repository skill comes before a harness skill. Fill `template` when it has one, and put that skill's content under the template's headings. Write the body for a reader who was not in this session. Say what the change does and why before you say how. Put the body in a file. `pr.mine` is `false`: ask before you push to someone else's pull request.
+**publish**: when `pr` is `null`, write the title and the body first. When the repository or your harness has a skill whose description says that it writes a pull request body, load it and write the body with it; a repository skill comes before a harness skill. Fill `template` when it has one, and put that skill's content under the template's headings. Write the body for a reader who was not in this session. Say what the change does and why before you say how. Put the body in a file. `pr.mine` is `false`: ask before you push to someone else's pull request. Before `publish` opens a pull request, run each check that the repository's `AGENTS.md`, `CLAUDE.md` or contributing guide says must pass before one opens, such as a `verify` command: `publish` runs `gh pr create` itself, so a hook on that command does not fire.
 
 ```bash
 node <skill-folder>/scripts/ship.ts publish <base> [--title <title> --body-file <file> [--attach '<file>#<alt text>']...]
@@ -40,7 +40,7 @@ node <skill-folder>/scripts/ship.ts publish <base> [--title <title> --body-file 
 
 Give each image or video that the body shows as an `--attach`, with an absolute path. A `![alt text](./file.png)` reference in the body becomes the uploaded file.
 
-It pushes without force, opens the pull request when the branch has none, and returns `{url, created}` once GitHub shows the pull request at the local `HEAD`. When `created` is `false`, compare the description with `git diff <base>...HEAD` and update it with `gh pr edit` where the branch no longer matches it, with the same skill. `gh pr edit` takes `--attach` in the same form.
+It pushes without force, opens the pull request when the branch has none, and returns `{url, created}` once GitHub shows the pull request at the local `HEAD`. When `created` is `false`, compare the description with `git diff <base>...HEAD`. Where the branch no longer matches it, write the new body with the same skill and run `publish` again with `--body-file`, and `--title` or `--attach` when they change: it edits the open pull request, and it refuses a body file that is missing or empty.
 
 **review**: every diff gets a clean local review before it is pushed, so the review's fixes land before a pull request, its checks or its reviewers see them. Each unpushed commit that changes the code comes back here, also on a pull request that is open. A diff that is already on the pull request is not reviewed again here: its checks and reviewers review it, and their findings come back as `address`. On an open pull request, fixes get at most two local rounds, then `publish` pushes them: a local round answers sooner than the pull request does, and the pull request's reviewers see the result.
 
@@ -54,7 +54,7 @@ It prints the `range` to review, `since` and `rounds` so far. The first review c
 2. A review skill in your harness: one whose description says that it reviews a branch, a pull request, or the changes since a commit. When more than one fits, take the one that covers the most kinds of defect.
 3. The brief below.
 
-Tell a command or a skill to review only `git diff <range>`. If it takes only a commit to review from, give it `since`, or `<base>` when `since` is `null`.
+Tell a command or a skill to review only `git diff <range>`. If it takes only a commit to review from, give it `since`, or `<base>` when `since` is `null`. Use the same reviewer on every round, also for a small change: `range` makes a later round smaller, not lighter. Leave lockfiles and generated files out of the diff, with a `':!<path>'` pathspec for each. When a reviewer has returned nothing after 15 minutes, stop it and use the results of the reviewers that returned.
 
 Run a skill or the brief in a subagent with a fresh context when your harness has one, unless the skill dispatches its own reviewers. If it has none, read the skill or the brief again and do the review yourself as a separate pass. Whichever you use reports findings and changes no file; when a skill offers to apply its fixes, decline.
 
@@ -64,20 +64,20 @@ Run a skill or the brief in a subagent with a fresh context when your harness ha
 >
 > For each finding give the file and line, what is wrong, the evidence, and the fix you suggest. Report "no findings" if there are none.
 
-Record the result before you change anything:
+Record the result before you commit or change anything. `ship.ts` refuses a result for a diff other than the one that `ship.ts review` printed.
 
-- Nothing to fix (no findings, or each one declined with a reason): `ship.ts review --clean`.
-- Findings to fix: `ship.ts review --found <n>`, then take them through `address-pr` as findings already in the session.
+- Nothing to fix: `ship.ts review --clean`. This includes findings that you decline with a reason. Decline a nit (wording, naming, or a style point that no written rule asks for) and say so in the report, so that a nit does not count as a round.
+- Defects to fix before the push: `ship.ts review --found <n>`, with `n` the number of them, then take them through `address-pr` as findings already in the session.
 
 Both record `HEAD` as the commit that the next review starts from.
 
 `ship.ts` keeps the `diffId` of each clean review in the user's cache folder (`$XDG_CACHE_HOME/ship`, or `~/.cache/ship`), under the branch until the pull request exists, so a clean merge of the base does not need a new review. When the file is gone, the next run reviews again.
 
-**address**: run `address-pr` on the pull request. `reason` says what it is for: a conflict, failing checks, or comments and threads with no reply from you. Commit the fixes and stop before you push them: `next` reviews them locally, pushes them, then comes back here to post the replies. When the fixes are already pushed, post the replies.
+**address**: run `address-pr` on the pull request. `reason` says what it is for: a conflict, failing checks, or comments and threads with no reply from you. Commit the fixes and stop before you push them: `next` reviews them locally, pushes them, then comes back here to post the replies. When the fixes are already pushed, post the replies. When a failing check also failed on the base's last run (`gh run list --branch <base> --workflow <name> --limit 1`), it is not this change's failure: report it, and change CI only when the user asks.
 
-**watch**: checks are still running. Run `ship.ts watch` in the background, so that the session stays free and you get notified when it exits. It polls GitHub each minute and prints the same JSON as `next` once the phase changes. A workflow run that GitHub has queued but not started counts as a running check. Just after a push, before any check has run, it waits up to 10 minutes for checks to start, so a push that CI has not picked up yet does not read as passing; a repository with no CI reaches `ready` after that. It gives up 3 hours after the last push. It waits only on checks: once they finish and only a reviewer's answer is left, it exits with `ready` at once, because a review can take days. It reads only GitHub, so the worktree can go while it runs. When a later phase needs a change, check out the branch again first. If it fails, fix a local cause such as an expired `gh` sign-in and start it again.
+**watch**: checks are still running. Run `ship.ts watch` in the background, so that the session stays free and you get notified when it exits. Run one for each pull request: stop an earlier one before you start another. It exits 0 for every phase, so read the phase from its JSON. It polls GitHub each minute and prints the same JSON as `next` once the phase changes. A workflow run that GitHub has queued but not started counts as a running check. Just after a push, before any check has run, it waits up to 10 minutes for checks to start, so a push that CI has not picked up yet does not read as passing; a repository with no CI reaches `ready` after that. It gives up 3 hours after the last push. It waits only on checks: once they finish and only a reviewer's answer is left, it exits with `ready` at once, because a review can take days. It reads only GitHub, so the worktree can go while it runs. When a later phase needs a change, check out the branch again first. If it fails, fix a local cause such as an expired `gh` sign-in and start it again.
 
-**park**: before the pull request exists, the review has run `reviewRounds` times without a clean result. Show the user the findings that keep coming back and ask how to go on. To accept the change as it is, run `ship.ts review --clean`.
+**park**: before the pull request exists, the review has run `reviewRounds` times without a clean result. Show the user the findings that keep coming back and ask how to go on. To accept the change as it is, run `ship.ts review`, then `ship.ts review --clean`.
 
 **ready**, **done** and **stop**: go to the report. `ready` means the review is clean, the checks pass and every comment has a reply, so the pull request waits on a person. Run `/ship` again when a reviewer answers.
 
