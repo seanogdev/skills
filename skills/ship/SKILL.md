@@ -48,15 +48,17 @@ It pushes without force, opens the pull request when the branch has none, and re
 node <skill-folder>/scripts/ship.ts review
 ```
 
-It prints the `range` to review, the `focus` (the commits since the last clean review, or `null`) and `rounds` so far. Get a review of `range` from a reviewer who did not write it, and ask it to look hardest at `focus`. Use the first of these that exists:
+It prints the `range` to review, `since` and `rounds` so far. The first review covers the whole branch, and `since` is `null`. Each later review covers only the changes since the last review: `since` is the commit that it reviewed, and `range` starts at a tree that merges `since` into the newest base that `HEAD` contains, so a merge of the base adds only its conflict resolutions. Get a review of `range`, and only `range`, from a reviewer who did not write it. Use the first of these that exists:
 
 1. A review command, agent or skill that the repository defines for itself, in its project skills or in its `AGENTS.md`, `CLAUDE.md` or contributing guide.
-2. A review skill in your harness: one whose description says that it reviews a branch, a pull request, or the changes since a commit. When more than one fits, take the one that covers the most kinds of defect. Pass it `<base>` as the point to review from.
+2. A review skill in your harness: one whose description says that it reviews a branch, a pull request, or the changes since a commit. When more than one fits, take the one that covers the most kinds of defect.
 3. The brief below.
+
+Tell a command or a skill to review only `git diff <range>`. If it takes only a commit to review from, give it `since`, or `<base>` when `since` is `null`.
 
 Run a skill or the brief in a subagent with a fresh context when your harness has one, unless the skill dispatches its own reviewers. If it has none, read the skill or the brief again and do the review yourself as a separate pass. Whichever you use reports findings and changes no file; when a skill offers to apply its fixes, decline.
 
-> Review the change in `<range>` on this branch: `git diff <range>`. Look hardest at `<focus>`. Report findings only. Change no file.
+> Review the change in `<range>` on this branch: `git diff <range>`. Read the rest of the branch only for context, and report only on what `<range>` changes. A conflict marker that the diff removes is the author's resolution of a conflict, not a marker in a commit. Report findings only. Change no file.
 >
 > Look for real defects: a bug, a regression, a security hole, a broken contract with a caller, a missing test for new behaviour, a rule broken that the repository writes down (`AGENTS.md`, `CLAUDE.md`, contributing and style guides). Read the code at each line before you report it, and trace the path from a real caller.
 >
@@ -65,7 +67,9 @@ Run a skill or the brief in a subagent with a fresh context when your harness ha
 Record the result before you change anything:
 
 - Nothing to fix (no findings, or each one declined with a reason): `ship.ts review --clean`.
-- Findings to fix: `ship.ts review --found <n>`, then take them through `address-pr` as findings already in the session. It only counts the round, so it also works after you commit a fix.
+- Findings to fix: `ship.ts review --found <n>`, then take them through `address-pr` as findings already in the session.
+
+Both record `HEAD` as the commit that the next review starts from.
 
 `ship.ts` keeps the `diffId` of each clean review in the user's cache folder (`$XDG_CACHE_HOME/ship`, or `~/.cache/ship`), under the branch until the pull request exists, so a clean merge of the base does not need a new review. When the file is gone, the next run reviews again.
 
