@@ -3,11 +3,11 @@
 // user's cache folder: each diff that passed a local review, so that each new diff gets one.
 // Usage:
 //   ship.ts next [base] [--skip-local-review] [--review-rounds <n>]  the phase to do now, as JSON; exit 10 act, 20 wait, 0 end
-//   ship.ts publish <base> [--title <t> --body-file <f> [--attach <file#alt>]...] push, open the PR if none, wait for GitHub to show HEAD
+//   ship.ts publish <base> [--title <t> --body-file <f> [--attach <file#alt>]...] push, open or edit the PR, wait for GitHub to show HEAD
 //   ship.ts review [base] [--clean | --found <n>]       the range to review; record the result
-//   ship.ts watch [base] [interval] [loop options]      poll GitHub until the phase is no longer watch
+//   ship.ts watch [base] [interval] [loop options]      poll GitHub until the phase is no longer watch; exit 0
 
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -47,10 +47,22 @@ interface ViewedPr {
   author: { login: string };
 }
 
+// A failed gh call (no network, VPN, sign-in) stops the run: read as "no pull request", it would pick a wrong phase.
+async function ghOrDie(args: string[]): Promise<string> {
+  try {
+    return await gh(args);
+  } catch (error) {
+    die(`gh ${args.slice(0, 2).join(' ')} failed: ${errText(error)}`);
+  }
+}
+
 async function viewPr(branch: string): Promise<ViewedPr | undefined> {
-  return attempt(
-    async () => JSON.parse(await gh(['pr', 'view', branch, '--json', 'url,number,baseRefName,author'])) as ViewedPr,
-  );
+  try {
+    return JSON.parse(await gh(['pr', 'view', branch, '--json', 'url,number,baseRefName,author'])) as ViewedPr;
+  } catch (error) {
+    if (/no pull requests found/iu.test(errText(error))) return undefined;
+    die(`gh pr view failed: ${errText(error)}`);
+  }
 }
 
 async function pushTime(repo: string, branch: string, head: string): Promise<number | undefined> {
@@ -112,15 +124,11 @@ async function readRecord(refs: RecordRef[]): Promise<ReviewRecord> {
 }
 
 async function recordRefs(ref: PrRef | undefined, branch: string, onBase: boolean): Promise<RecordRef[]> {
-  const repo =
-    ref ??
-    (await attempt(async () => {
-      const [owner = '', name = ''] = (
-        await gh(['repo', 'view', '--json', 'nameWithOwner', '--jq', '.nameWithOwner'])
-      ).split('/');
-      return { owner, repo: name };
-    }));
-  if (!repo) return [];
+  const nameWithOwner = ref
+    ? undefined
+    : await ghOrDie(['repo', 'view', '--json', 'nameWithOwner', '--jq', '.nameWithOwner']);
+  const [owner = '', name = ''] = nameWithOwner?.split('/') ?? [];
+  const repo = ref ?? { owner, repo: name };
   const refs: RecordRef[] = [];
   if (ref) refs.push({ name: String(ref.number), owner: ref.owner, repo: ref.repo });
   if (!onBase) refs.push({ name: `branch-${encodeURIComponent(branch)}`, owner: repo.owner, repo: repo.repo });
@@ -160,7 +168,7 @@ async function gather(baseArg: string | undefined, loop: LoopOptions = {}) {
   const changes = parseStatus(await git(['status', '--porcelain=v1', '-z', '-uall'], { raw: true }));
   const ahead = Number((await attempt(async () => git(['rev-list', '--count', `origin/${base}..HEAD`]))) ?? 0);
   const [behindRemote, aheadOfRemote] = await remoteCounts(branch);
-  const me = (await attempt(async () => gh(['api', 'user', '--jq', '.login']))) ?? '';
+  const me = await ghOrDie(['api', 'user', '--jq', '.login']);
   const ref = viewed ? parsePrUrl(viewed.url) : undefined;
   const records = await recordRefs(ref, branch, onBase);
 
@@ -187,7 +195,7 @@ function prSummary(g: Gathered, pr: PrFacts | null) {
   return {
     deadline,
     failing,
-    mine: g.me === '' ? null : g.viewed.author.login === g.me,
+    mine: g.viewed.author.login === g.me,
     number: g.viewed.number,
     pending,
     state,
@@ -257,7 +265,11 @@ function prContent(values: { attach?: string[]; 'body-file'?: string; title?: st
   const attach = values.attach ?? [];
   const missing = attach.map((attachment) => attachment.split('#')[0] ?? '').filter((path) => !existsSync(path));
   if (missing.length > 0) die(`--attach: no file at ${missing.join(', ')}`);
-  return { attach, bodyFile: values['body-file'], title: values.title };
+  const bodyFile = values['body-file'];
+  if (bodyFile !== undefined && (!existsSync(bodyFile) || readFileSync(bodyFile, 'utf8').trim() === '')) {
+    die(`--body-file: ${bodyFile} is missing or empty`);
+  }
+  return { attach, bodyFile, title: values.title };
 }
 
 async function createPr(base: string, branch: string, { attach, bodyFile, title }: PrContent): Promise<void> {
@@ -279,6 +291,20 @@ async function createPr(base: string, branch: string, { attach, bodyFile, title 
     ]);
   } catch (error) {
     die(`gh pr create failed: ${errText(error)}`);
+  }
+}
+
+async function editPr(branch: string, { attach, bodyFile, title }: PrContent): Promise<void> {
+  const args = [
+    ...(title ? ['--title', title] : []),
+    ...(bodyFile ? ['--body-file', bodyFile] : []),
+    ...attach.flatMap((attachment) => ['--attach', attachment]),
+  ];
+  if (args.length === 0) return;
+  try {
+    await gh(['pr', 'edit', branch, ...args]);
+  } catch (error) {
+    die(`gh pr edit failed: ${errText(error)}`);
   }
 }
 
@@ -317,7 +343,7 @@ async function publish(args: string[]): Promise<void> {
 
   const created = (await openPr(branch)) === undefined;
   if (created) await createPr(base, branch, content);
-  else if (content.attach.length > 0) die('--attach needs a new PR: use gh pr edit --attach');
+  else await editPr(branch, content);
   const url = await waitForHead(branch);
   const { facts, record } = await gather(base);
   if (record && facts.review.rounds > 0) await writeRecord(record, { ...facts.review, rounds: 0 });
@@ -356,11 +382,15 @@ async function review(args: string[]): Promise<void> {
   if (!record) die('no branch to review: run next');
   if (facts.diffId === '') die('the branch has no diff from the base');
   if (result !== undefined) {
+    if (facts.review.pending !== facts.diffId) {
+      die('this diff was not sent to a reviewer: run ship.ts review, review its range, then record the result');
+    }
     await recordReview(record, facts.review, facts.diffId, result);
     return;
   }
   if (facts.unheld > 0) die('commit before you review');
   const { range, since } = await reviewRange(g.base, facts.review.lastReviewedCommit);
+  await writeRecord(record, { ...facts.review, pending: facts.diffId });
   console.log(JSON.stringify({ diffId: facts.diffId, range, rounds: facts.review.rounds, since }));
 }
 
@@ -381,7 +411,11 @@ async function watch(args: string[]): Promise<void> {
   if (!(interval > 0)) die('usage: ship.ts watch [base] [interval-seconds] [loop options]');
   const g = await gather(positionals[0], loop);
   const { ref } = g;
-  if (decide(g.facts).phase !== 'watch' || !ref || !g.facts.pr) process.exit(report(g));
+  // A harness reads a background command's non-zero exit as a failure, so watch exits 0 and the JSON carries the phase.
+  if (decide(g.facts).phase !== 'watch' || !ref || !g.facts.pr) {
+    report(g);
+    return;
+  }
 
   const startHead = g.facts.pr.head;
   for (;;) {
@@ -392,7 +426,10 @@ async function watch(args: string[]): Promise<void> {
       now: Math.floor(Date.now() / 1000),
       pr,
     };
-    if (decide(facts).phase !== 'watch') process.exit(report(g, facts));
+    if (decide(facts).phase !== 'watch') {
+      report(g, facts);
+      return;
+    }
   }
 }
 

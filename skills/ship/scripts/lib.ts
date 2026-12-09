@@ -218,23 +218,27 @@ function countUnanswered(pr: GqlPr, me: string): number {
 export interface ReviewRecord {
   reviewed: string[];
   lastReviewedCommit: string | null;
+  // The diffId that `ship.ts review` last printed: a result is recorded only for the diff that a reviewer saw.
+  pending: string | null;
   rounds: number;
 }
 
-export const NO_REVIEWS: ReviewRecord = { lastReviewedCommit: null, reviewed: [], rounds: 0 };
+export const NO_REVIEWS: ReviewRecord = { lastReviewedCommit: null, pending: null, reviewed: [], rounds: 0 };
 
 export function parseReviewRecord(json: unknown): ReviewRecord {
   if (typeof json !== 'object' || json === null) return NO_REVIEWS;
   const r = json as Partial<ReviewRecord>;
   return {
     lastReviewedCommit: typeof r.lastReviewedCommit === 'string' ? r.lastReviewedCommit : null,
+    pending: typeof r.pending === 'string' ? r.pending : null,
     reviewed: Array.isArray(r.reviewed) ? r.reviewed.filter((x) => typeof x === 'string') : [],
     rounds: typeof r.rounds === 'number' ? r.rounds : 0,
   };
 }
 
 export function addReview(record: ReviewRecord, diffId: string, head: string, clean: boolean): ReviewRecord {
-  if (clean) return { lastReviewedCommit: head, reviewed: [...new Set([...record.reviewed, diffId])], rounds: 0 };
+  if (clean)
+    return { ...record, lastReviewedCommit: head, reviewed: [...new Set([...record.reviewed, diffId])], rounds: 0 };
   return { ...record, lastReviewedCommit: head, rounds: record.rounds + 1 };
 }
 

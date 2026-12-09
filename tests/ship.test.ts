@@ -66,7 +66,7 @@ function facts(over: Partial<Facts> = {}): Facts {
     now: 1_900_000_000,
     onBase: false,
     pr: prFacts(),
-    review: { lastReviewedCommit: 'abc', reviewed: ['d1'], rounds: 0 },
+    review: { lastReviewedCommit: 'abc', pending: null, reviewed: ['d1'], rounds: 0 },
     unheld: 0,
     ...over,
   };
@@ -177,14 +177,20 @@ test('toPrFacts counts feedback from people newer than my last reply, and thread
 
 test('addReview records a clean diff and resets the rounds, and counts a round with findings, each from its commit', () => {
   const once = addReview(NO_REVIEWS, 'd1', 'h1', false);
-  assert.deepEqual(once, { lastReviewedCommit: 'h1', reviewed: [], rounds: 1 });
-  assert.deepEqual(addReview(once, 'd2', 'h2', true), { lastReviewedCommit: 'h2', reviewed: ['d2'], rounds: 0 });
+  assert.deepEqual(once, { lastReviewedCommit: 'h1', pending: null, reviewed: [], rounds: 1 });
+  assert.deepEqual(addReview(once, 'd2', 'h2', true), {
+    lastReviewedCommit: 'h2',
+    pending: null,
+    reviewed: ['d2'],
+    rounds: 0,
+  });
 });
 
 test('parseReviewRecord falls back to no reviews on a bad file', () => {
   assert.deepEqual(parseReviewRecord('nope'), NO_REVIEWS);
-  assert.deepEqual(parseReviewRecord({ reviewed: ['d1', 3], rounds: 'x' }), {
+  assert.deepEqual(parseReviewRecord({ pending: 4, reviewed: ['d1', 3], rounds: 'x' }), {
     lastReviewedCommit: null,
+    pending: null,
     reviewed: ['d1'],
     rounds: 0,
   });
