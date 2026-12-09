@@ -32,7 +32,7 @@ import {
   TEMPLATES,
   toPrFacts,
 } from './lib.ts';
-import type { Facts, GqlPr, PrFacts, PrRef, ReviewRecord } from './lib.ts';
+import type { Facts, GqlPr, PrFacts, PrRef, ReviewRecord, WorkflowRun } from './lib.ts';
 
 function die(msg: string): never {
   console.error(`ship.ts: ${msg}`);
@@ -52,6 +52,16 @@ async function viewPr(branch: string): Promise<ViewedPr | undefined> {
   );
 }
 
+async function pushTime(repo: string, branch: string, head: string): Promise<number | undefined> {
+  const out = await gh([
+    'api',
+    `${repo}/activity?ref=${encodeURIComponent(branch)}&activity_type=push&per_page=100`,
+    '--jq',
+    `[.[] | select(.after == "${head}") | .timestamp][0] // ""`,
+  ]);
+  return out === '' ? undefined : Math.floor(Date.parse(out) / 1000);
+}
+
 async function fetchPr(ref: PrRef, me: string): Promise<PrFacts> {
   const out = await gh([
     'api',
@@ -65,8 +75,20 @@ async function fetchPr(ref: PrRef, me: string): Promise<PrFacts> {
     '-F',
     `n=${ref.number}`,
   ]);
-  const res = JSON.parse(out) as { data: { repository: { pullRequest: GqlPr } } };
-  return toPrFacts(res.data.repository.pullRequest, me);
+  const pr = (JSON.parse(out) as { data: { repository: { pullRequest: GqlPr } } }).data.repository.pullRequest;
+  const repo = `repos/${ref.owner}/${ref.repo}`;
+  const [runs, pushedAt] = await Promise.all([
+    attempt(async () =>
+      gh([
+        'api',
+        `${repo}/actions/runs?head_sha=${pr.headRefOid}&per_page=100`,
+        '--jq',
+        '[.workflow_runs[] | {name, status}]',
+      ]),
+    ),
+    attempt(async () => pushTime(repo, pr.headRefName, pr.headRefOid)),
+  ]);
+  return toPrFacts(pr, me, { pushedAt, runs: JSON.parse(runs ?? '[]') as WorkflowRun[] });
 }
 
 interface RecordRef {

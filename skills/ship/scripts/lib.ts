@@ -44,6 +44,7 @@ export function errText(e: unknown): string {
 }
 
 export const WATCH_HOURS = 3;
+export const CI_START_MINUTES = 10;
 export const MAX_ROUNDS = 3;
 export const PR_ROUNDS = 2;
 
@@ -117,7 +118,7 @@ export function parsePrUrl(url: string): PrRef | undefined {
 }
 
 export const QUERY = `query($o:String!,$r:String!,$n:Int!){repository(owner:$o,name:$r){pullRequest(number:$n){
-  state mergeable headRefOid
+  state mergeable headRefOid headRefName
   comments(last:100){nodes{author{__typename login} createdAt isMinimized}}
   reviews(last:100){nodes{author{__typename login} submittedAt body state isMinimized}}
   reviewThreads(first:100){nodes{isResolved comments(last:1){nodes{author{login}}}}}
@@ -134,6 +135,7 @@ export interface GqlPr {
   state: 'OPEN' | 'CLOSED' | 'MERGED';
   mergeable: 'MERGEABLE' | 'CONFLICTING' | 'UNKNOWN';
   headRefOid: string;
+  headRefName: string;
   comments: { nodes: { author: Author; createdAt: string; isMinimized: boolean }[] };
   reviews: {
     nodes: { author: Author; submittedAt: string | null; body: string; state: string; isMinimized: boolean }[];
@@ -154,24 +156,41 @@ export interface PrFacts {
   pending: string[];
   unanswered: number;
   deadline: number;
+  startBy: number;
+}
+
+export interface WorkflowRun {
+  name: string;
+  status: string;
+}
+
+export interface CiFacts {
+  runs: WorkflowRun[];
+  pushedAt?: number;
 }
 
 const FAILED = new Set(['FAILURE', 'ERROR', 'TIMED_OUT', 'CANCELLED', 'ACTION_REQUIRED', 'STARTUP_FAILURE']);
 
-function checkState(c: CheckContext): { name: string; state: 'failing' | 'pending' | 'passed' } {
+type CheckState = 'failing' | 'pending' | 'passed' | 'skipped';
+
+function checkState(c: CheckContext): { name: string; state: CheckState } {
   if ('name' in c) {
     if (c.status !== 'COMPLETED') return { name: c.name, state: 'pending' };
+    if (c.conclusion === 'SKIPPED') return { name: c.name, state: 'skipped' };
     return { name: c.name, state: c.conclusion !== null && FAILED.has(c.conclusion) ? 'failing' : 'passed' };
   }
   if (c.state === 'PENDING' || c.state === 'EXPECTED') return { name: c.context, state: 'pending' };
   return { name: c.context, state: FAILED.has(c.state) ? 'failing' : 'passed' };
 }
 
-function checkNames(head: GqlPr['head']['nodes'][number]['commit'] | undefined) {
-  const checks = (head?.statusCheckRollup?.contexts.nodes ?? []).map((c) => checkState(c));
-  const names = (state: string): string[] =>
+function checkNames(head: GqlPr['head']['nodes'][number]['commit'] | undefined, runs: WorkflowRun[]) {
+  const checks = [
+    ...(head?.statusCheckRollup?.contexts.nodes ?? []).map((c) => checkState(c)),
+    ...runs.filter((r) => r.status !== 'completed').map((r) => ({ name: r.name, state: 'pending' as const })),
+  ];
+  const names = (state: CheckState): string[] =>
     [...new Set(checks.filter((c) => c.state === state).map((c) => c.name))].toSorted();
-  return { failing: names('failing'), pending: names('pending') };
+  return { failing: names('failing'), passed: names('passed'), pending: names('pending') };
 }
 
 function countUnanswered(pr: GqlPr, me: string): number {
@@ -219,13 +238,18 @@ export function addReview(record: ReviewRecord, diffId: string, head: string, cl
   return { ...record, rounds: record.rounds + 1 };
 }
 
-export function toPrFacts(pr: GqlPr, me: string): PrFacts {
+export function toPrFacts(pr: GqlPr, me: string, ci: CiFacts): PrFacts {
   const head = pr.head.nodes[0]?.commit;
+  const pushedAt = ci.pushedAt ?? Math.floor(Date.parse(head?.committedDate ?? '') / 1000);
+  const { failing, passed, pending } = checkNames(head, ci.runs);
+  const started = failing.length + passed.length + pending.length > 0;
   return {
-    ...checkNames(head),
     conflicting: pr.mergeable === 'CONFLICTING',
-    deadline: Math.floor(Date.parse(head?.committedDate ?? '') / 1000) + WATCH_HOURS * 3600,
+    deadline: pushedAt + WATCH_HOURS * 3600,
+    failing,
     head: pr.headRefOid,
+    pending,
+    startBy: started ? 0 : pushedAt + CI_START_MINUTES * 60,
     state: pr.state,
     unanswered: countUnanswered(pr, me),
   };
@@ -311,6 +335,10 @@ const PR_RULES: Rule<PrFacts>[] = [
       ? end('done', `checks still running ${WATCH_HOURS} hours after the last push`)
       : undefined,
   (_, pr) => (pr.pending.length > 0 ? wait(`checks running: ${pr.pending.join(', ')}`) : undefined),
+  (f, pr) =>
+    f.now < pr.startBy
+      ? wait(`no check has run on the head yet: waiting up to ${CI_START_MINUTES} minutes after the push`)
+      : undefined,
 ];
 
 export function decide(f: Facts): Decision {

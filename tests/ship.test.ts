@@ -4,6 +4,7 @@ import { test } from 'node:test';
 
 import {
   addReview,
+  CI_START_MINUTES,
   decide,
   holdReason,
   MAX_ROUNDS,
@@ -25,6 +26,7 @@ function gql(over: Partial<GqlPr> = {}): GqlPr {
   return {
     comments: { nodes: [] },
     head: { nodes: [{ commit: { committedDate: '2026-12-01T00:00:00Z', statusCheckRollup: null } }] },
+    headRefName: 'feature',
     headRefOid: 'abc',
     mergeable: 'MERGEABLE',
     reviewThreads: { nodes: [] },
@@ -34,6 +36,8 @@ function gql(over: Partial<GqlPr> = {}): GqlPr {
   };
 }
 
+const noCi = { runs: [] };
+
 function prFacts(over: Partial<PrFacts> = {}): PrFacts {
   return {
     conflicting: false,
@@ -41,6 +45,7 @@ function prFacts(over: Partial<PrFacts> = {}): PrFacts {
     failing: [],
     head: 'abc',
     pending: [],
+    startBy: 0,
     state: 'OPEN',
     unanswered: 0,
     ...over,
@@ -85,13 +90,44 @@ test('toPrFacts sorts checks into failing and pending, once each, without its ow
       },
     }),
     'me',
+    noCi,
   );
   assert.deepEqual(got.failing, ['deploy', 'test']);
   assert.deepEqual(got.pending, ['build', 'coverage']);
+  assert.equal(got.startBy, 0);
 });
 
-test('toPrFacts sets the deadline three hours after the head commit', () => {
-  assert.equal(toPrFacts(gql(), 'me').deadline, Date.parse('2026-12-01T03:00:00Z') / 1000);
+test('toPrFacts counts a workflow run that has not completed as pending', () => {
+  const runs = [
+    { name: 'PR', status: 'queued' },
+    { name: 'Preview', status: 'completed' },
+    { name: 'Deploy', status: 'in_progress' },
+  ];
+  assert.deepEqual(toPrFacts(gql(), 'me', { runs }).pending, ['Deploy', 'PR']);
+});
+
+test('toPrFacts waits for checks to start after a push with no checks, or only skipped ones', () => {
+  const pushedAt = Date.parse('2026-12-01T01:00:00Z') / 1000;
+  const skipped = gql({
+    head: {
+      nodes: [
+        {
+          commit: {
+            committedDate: '2026-12-01T00:00:00Z',
+            statusCheckRollup: { contexts: { nodes: [{ conclusion: 'SKIPPED', name: 'Build', status: 'COMPLETED' }] } },
+          },
+        },
+      ],
+    },
+  });
+  assert.equal(toPrFacts(skipped, 'me', { pushedAt, runs: [] }).startBy, pushedAt + CI_START_MINUTES * 60);
+  assert.equal(toPrFacts(gql(), 'me', noCi).startBy, Date.parse('2026-12-01T00:00:00Z') / 1000 + CI_START_MINUTES * 60);
+});
+
+test('toPrFacts sets the deadline three hours after the push, or the head commit when the push time is unknown', () => {
+  assert.equal(toPrFacts(gql(), 'me', noCi).deadline, Date.parse('2026-12-01T03:00:00Z') / 1000);
+  const pushedAt = Date.parse('2026-12-01T01:00:00Z') / 1000;
+  assert.equal(toPrFacts(gql(), 'me', { pushedAt, runs: [] }).deadline, pushedAt + 3 * 3600);
 });
 
 test('toPrFacts counts feedback from people newer than my last reply, and threads that wait on me, bots included', () => {
@@ -129,6 +165,7 @@ test('toPrFacts counts feedback from people newer than my last reply, and thread
       },
     }),
     'me',
+    noCi,
   );
   assert.equal(got.unanswered, 4);
 });
@@ -192,6 +229,12 @@ test('decide ends ready when the review is clean, checks pass and nothing waits 
     phase: 'ready',
     reason: 'reviewed, checks pass and every comment has a reply: the pull request waits on a person',
   });
+});
+
+test('decide waits for checks to start until the start window closes, then ends ready', () => {
+  assert.equal(decide(facts({ now: 1000, pr: prFacts({ startBy: 1001 }) })).phase, 'watch');
+  assert.equal(decide(facts({ now: 1001, pr: prFacts({ startBy: 1001 }) })).phase, 'ready');
+  assert.equal(decide(facts({ now: 1000, pr: prFacts({ failing: ['test'], startBy: 1001 }) })).phase, 'address');
 });
 
 test('decide stops watching checks that still run at the deadline', () => {
