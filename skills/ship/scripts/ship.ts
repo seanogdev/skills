@@ -269,6 +269,10 @@ function prContent(values: { attach?: string[]; 'body-file'?: string; title?: st
   if (bodyFile !== undefined && (!existsSync(bodyFile) || readFileSync(bodyFile, 'utf8').trim() === '')) {
     die(`--body-file: ${bodyFile} is missing or empty`);
   }
+  // gh prints hints on stderr; a body read back with stderr merged carries them into the PR.
+  if (bodyFile !== undefined && /^hint: |gh event listen/m.test(readFileSync(bodyFile, 'utf8'))) {
+    die(`--body-file: ${bodyFile} holds gh CLI hint text; read the body with stderr discarded and write it again`);
+  }
   return { attach, bodyFile, title: values.title };
 }
 
