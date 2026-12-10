@@ -22,6 +22,7 @@ import {
   gh,
   git,
   gitWithInput,
+  isPrRef,
   NO_REVIEWS,
   parsePrUrl,
   parseReviewRecord,
@@ -142,6 +143,8 @@ async function diffId(base: string): Promise<string> {
 }
 
 async function resolveBase(baseArg: string | undefined, viewed: ViewedPr | undefined): Promise<string> {
+  if (baseArg !== undefined && isPrRef(baseArg))
+    die(`${baseArg} is a pull request, not a base branch: check out its branch, then run without it`);
   const originHead = await attempt(async () => git(['symbolic-ref', '--short', 'refs/remotes/origin/HEAD']));
   const base = pickBase(baseArg, viewed?.baseRefName, originHead);
   if (base === undefined) die('no base branch: name one, or set origin/HEAD (git remote set-head origin -a)');

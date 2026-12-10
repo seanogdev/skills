@@ -14,6 +14,7 @@ import {
   MAX_ROUNDS,
   NO_REVIEWS,
   PR_ROUNDS,
+  isPrRef,
   parsePrUrl,
   parseReviewRecord,
   parseStatus,
@@ -77,6 +78,14 @@ test('parsePrUrl reads owner, repo and number', () => {
   assert.deepEqual(parsePrUrl('https://github.com/o/r/pull/12/files'), { number: 12, owner: 'o', repo: 'r' });
   assert.equal(parsePrUrl('https://github.com/o/r/issues/12'), undefined);
   assert.equal(parsePrUrl('12'), undefined);
+});
+
+test('isPrRef knows a pull request number or URL from a branch name', () => {
+  assert.equal(isPrRef('12'), true);
+  assert.equal(isPrRef('#12'), true);
+  assert.equal(isPrRef('https://github.com/o/r/pull/12'), true);
+  assert.equal(isPrRef('main'), false);
+  assert.equal(isPrRef('release-2'), false);
 });
 
 test('toPrFacts sorts checks into failing and pending, once each, without its own status', () => {

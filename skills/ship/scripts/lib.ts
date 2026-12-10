@@ -117,6 +117,10 @@ export function parsePrUrl(url: string): PrRef | undefined {
   return g ? { number: Number(g.number), owner: g.owner, repo: g.repo } : undefined;
 }
 
+export function isPrRef(arg: string): boolean {
+  return /^#?\d+$/u.test(arg) || parsePrUrl(arg) !== undefined;
+}
+
 export const QUERY = `query($o:String!,$r:String!,$n:Int!){repository(owner:$o,name:$r){pullRequest(number:$n){
   state mergeable headRefOid headRefName
   comments(last:100){nodes{author{__typename login} createdAt isMinimized}}
