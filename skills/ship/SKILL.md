@@ -2,7 +2,7 @@
 name: ship
 description: Commit the work on this branch, review it and fix what the review finds before anything is pushed, then push, open a GitHub pull request if there is none, wait for its checks, and take every failing check, conflict and review comment to a conclusion until the pull request only waits on a person. Never merges.
 license: MIT
-argument-hint: '[base branch] [--skip-local-review] [--review-rounds <n>]'
+argument-hint: '[base branch | PR number | PR URL] [--skip-local-review] [--review-rounds <n>]'
 disable-model-invocation: true
 ---
 
@@ -11,6 +11,19 @@ Take the work on this branch from the working tree to a pull request that a pers
 `scripts/ship.ts`, in the folder that holds this file, runs each phase. Run it with `node` and its full path. It reads git and GitHub. It writes nothing to the repository or to GitHub except the push and the pull request. On failure it prints an error on stderr and exits 1. When the error is from `gh` (no network, a VPN, an expired sign-in), tell the user and stop: only they can fix it.
 
 The sibling skill `address-pr` takes review findings, comments, conflicts and failing checks to a conclusion. The `review` and `address` phases hand their work to it. Load it with your harness's skill tool. If it is not installed, stop and tell the user.
+
+## A pull request in the arguments
+
+When the first argument of `$ARGUMENTS` is a pull request number (`123` or `#123`) or URL, ship that pull request, not the current branch. Take the argument out of `$ARGUMENTS`: the pull request gives the base.
+
+```bash
+gh pr view <number or URL> --json url,headRefName,isCrossRepository,state
+```
+
+- When `state` is not `OPEN`, tell the user and stop.
+- When the URL names a repository other than the one you are in, or `isCrossRepository` is `true` (a fork), tell the user and stop: `publish` pushes to `origin`.
+- When the current branch is `headRefName`, run the loop here.
+- Otherwise, get a worktree on `headRefName`. Use the one that `git worktree list` shows for it, or make one with `git fetch origin <headRefName>` and `git worktree add <path> <headRefName>`, next to the main checkout unless the repository says where worktrees go. Run every command of the loop in that worktree. Leave the user's checkout as it is.
 
 ## The loop
 
