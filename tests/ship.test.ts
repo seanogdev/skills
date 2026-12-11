@@ -54,6 +54,7 @@ function prFacts(over: Partial<PrFacts> = {}): PrFacts {
     startBy: 0,
     state: 'OPEN',
     unanswered: 0,
+    unresolved: [],
     ...over,
   };
 }
@@ -158,10 +159,11 @@ test('toPrFacts counts feedback from people newer than my last reply, and thread
       },
       reviewThreads: {
         nodes: [
-          { comments: { nodes: [{ author: them }] }, isResolved: false },
-          { comments: { nodes: [{ author: me }] }, isResolved: false },
-          { comments: { nodes: [{ author: bot }] }, isResolved: false },
-          { comments: { nodes: [{ author: them }] }, isResolved: true },
+          { comments: { nodes: [{ author: them, url: 'u1' }] }, isResolved: false },
+          { comments: { nodes: [{ author: me, url: 'u2' }] }, isResolved: false },
+          { comments: { nodes: [{ author: bot, url: 'u3' }] }, isResolved: false },
+          { comments: { nodes: [{ author: them, url: 'u4' }] }, isResolved: true },
+          { comments: { nodes: [{ author: me, url: 'u5' }] }, isResolved: true },
         ],
       },
       reviews: {
@@ -182,6 +184,7 @@ test('toPrFacts counts feedback from people newer than my last reply, and thread
     noCi,
   );
   assert.equal(got.unanswered, 4);
+  assert.deepEqual(got.unresolved, ['u2']);
 });
 
 test('addReview records a clean diff and resets the rounds, and counts a round with findings, each from its commit', () => {
@@ -248,6 +251,15 @@ test('decide ends ready when the review is clean, checks pass and nothing waits 
     exit: 0,
     phase: 'ready',
     reason: 'reviewed, checks pass and every comment has a reply: the pull request waits on a person',
+  });
+});
+
+test('decide ends ready but names open threads with my reply last', () => {
+  assert.deepEqual(decide(facts({ pr: prFacts({ unresolved: ['u1', 'u2'] }) })), {
+    exit: 0,
+    phase: 'ready',
+    reason:
+      'reviewed, checks pass and every comment has a reply, but 2 thread(s) with your reply last are not resolved',
   });
 });
 
