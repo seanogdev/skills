@@ -297,6 +297,8 @@ export interface Facts {
   ahead: number;
   behindRemote: number;
   aheadOfRemote: number | null;
+  // HEAD contains the newest base.
+  baseMerged: boolean;
   diffId: string;
   now: number;
   pr: PrFacts | null;
@@ -330,6 +332,11 @@ const wait = (reason: string): Decision => ({ exit: 20, phase: 'watch', reason }
 
 type Rule<T> = (f: Facts, pr: T) => Decision | undefined;
 
+// GitHub reads mergeability from the pushed head, so it reports a conflict until an unpushed merge of the base is pushed.
+function resolvedLocally(f: Facts): boolean {
+  return f.baseMerged && (f.aheadOfRemote ?? 0) > 0;
+}
+
 // A diff already on the pull request is reviewed there, by its checks and reviewers.
 function needsReview(f: Facts, pr: PrFacts | null): boolean {
   if (pr && f.aheadOfRemote === 0) return false;
@@ -357,7 +364,8 @@ const LOCAL_RULES: Rule<PrFacts | null>[] = [
     f.behindRemote > 0
       ? act('pull', `the remote branch has ${f.behindRemote} commit(s) that HEAD does not`)
       : undefined,
-  (_, pr) => (pr?.conflicting ? act('address', 'the pull request conflicts with the base') : undefined),
+  (f, pr) =>
+    pr?.conflicting && !resolvedLocally(f) ? act('address', 'the pull request conflicts with the base') : undefined,
   (f, pr) => reviewRule(f, pr),
   (_, pr) => (pr ? undefined : act('publish', 'no open pull request')),
   (f) => (f.aheadOfRemote === 0 ? undefined : act('publish', 'HEAD is not pushed')),

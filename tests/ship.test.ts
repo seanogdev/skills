@@ -62,6 +62,7 @@ function facts(over: Partial<Facts> = {}): Facts {
   return {
     ahead: 2,
     aheadOfRemote: 0,
+    baseMerged: false,
     behindRemote: 0,
     diffId: 'd1',
     now: 1_900_000_000,
@@ -268,6 +269,20 @@ test('decide still acts on a pull request past the deadline', () => {
 
 test('decide fixes a conflict before it reviews', () => {
   assert.equal(decide(facts({ diffId: 'd2', pr: prFacts({ conflicting: true }) })).phase, 'address');
+});
+
+test('decide reviews and pushes a local merge that resolves the conflict', () => {
+  const conflicting = prFacts({ conflicting: true });
+  assert.deepEqual(decide(facts({ aheadOfRemote: 1, baseMerged: true, diffId: 'd2', pr: conflicting })), {
+    exit: 10,
+    phase: 'review',
+    reason: 'this diff has no clean local review',
+  });
+  assert.equal(decide(facts({ aheadOfRemote: 1, baseMerged: true, pr: conflicting })).phase, 'publish');
+});
+
+test('decide fixes a conflict on a pushed head that contains the base', () => {
+  assert.equal(decide(facts({ baseMerged: true, pr: prFacts({ conflicting: true }) })).phase, 'address');
 });
 
 test('decide reviews unpushed commits before checks and comments', () => {

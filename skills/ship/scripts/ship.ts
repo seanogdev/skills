@@ -170,6 +170,7 @@ async function gather(baseArg: string | undefined, loop: LoopOptions = {}) {
 
   const changes = parseStatus(await git(['status', '--porcelain=v1', '-z', '-uall'], { raw: true }));
   const ahead = Number((await attempt(async () => git(['rev-list', '--count', `origin/${base}..HEAD`]))) ?? 0);
+  const behindBase = Number((await attempt(async () => git(['rev-list', '--count', `HEAD..origin/${base}`]))) ?? 1);
   const [behindRemote, aheadOfRemote] = await remoteCounts(branch);
   const me = await ghOrDie(['api', 'user', '--jq', '.login']);
   const ref = viewed ? parsePrUrl(viewed.url) : undefined;
@@ -178,6 +179,7 @@ async function gather(baseArg: string | undefined, loop: LoopOptions = {}) {
   const facts: Facts = {
     ahead,
     aheadOfRemote,
+    baseMerged: behindBase === 0,
     behindRemote,
     diffId: await diffId(base),
     now: Math.floor(Date.now() / 1000),
