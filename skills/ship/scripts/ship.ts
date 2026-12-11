@@ -196,7 +196,7 @@ type Gathered = Awaited<ReturnType<typeof gather>>;
 
 function prSummary(g: Gathered, pr: PrFacts | null) {
   if (!g.viewed || !pr) return null;
-  const { deadline, failing, pending, state, unanswered } = pr;
+  const { deadline, failing, pending, state, unanswered, unresolved } = pr;
   return {
     deadline,
     failing,
@@ -205,6 +205,7 @@ function prSummary(g: Gathered, pr: PrFacts | null) {
     pending,
     state,
     unanswered,
+    unresolved,
     url: g.viewed.url,
   };
 }

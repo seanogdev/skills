@@ -125,7 +125,7 @@ export const QUERY = `query($o:String!,$r:String!,$n:Int!){repository(owner:$o,n
   state mergeable headRefOid headRefName
   comments(last:100){nodes{author{__typename login} createdAt isMinimized}}
   reviews(last:100){nodes{author{__typename login} submittedAt body state isMinimized}}
-  reviewThreads(first:100){nodes{isResolved comments(last:1){nodes{author{login}}}}}
+  reviewThreads(first:100){nodes{isResolved comments(last:1){nodes{author{login} url}}}}
   head:commits(last:1){nodes{commit{committedDate statusCheckRollup{contexts(first:100){nodes{
     ... on CheckRun{name status conclusion}
     ... on StatusContext{context state}
@@ -144,7 +144,7 @@ export interface GqlPr {
   reviews: {
     nodes: { author: Author; submittedAt: string | null; body: string; state: string; isMinimized: boolean }[];
   };
-  reviewThreads: { nodes: { isResolved: boolean; comments: { nodes: { author: Author }[] } }[] };
+  reviewThreads: { nodes: { isResolved: boolean; comments: { nodes: { author: Author; url: string }[] } }[] };
   head: {
     nodes: {
       commit: { committedDate: string; statusCheckRollup: { contexts: { nodes: CheckContext[] } } | null };
@@ -159,6 +159,8 @@ export interface PrFacts {
   failing: string[];
   pending: string[];
   unanswered: number;
+  // Open threads whose last comment is mine: a reply that settled one did not resolve it, or one waits on a reviewer.
+  unresolved: string[];
   deadline: number;
   startBy: number;
 }
@@ -217,6 +219,13 @@ function countUnanswered(pr: GqlPr, me: string): number {
   );
   const threads = pr.reviewThreads.nodes.filter((t) => !t.isResolved && !isMe(t.comments.nodes.at(-1)?.author ?? null));
   return comments.length + reviews.length + threads.length;
+}
+
+function unresolvedThreads(pr: GqlPr, me: string): string[] {
+  return pr.reviewThreads.nodes.flatMap((t) => {
+    const last = t.comments.nodes.at(-1);
+    return !t.isResolved && last?.author?.login === me ? [last.url] : [];
+  });
 }
 
 export interface ReviewRecord {
@@ -288,6 +297,7 @@ export function toPrFacts(pr: GqlPr, me: string, ci: CiFacts): PrFacts {
     startBy: started ? 0 : pushedAt + CI_START_MINUTES * 60,
     state: pr.state,
     unanswered: countUnanswered(pr, me),
+    unresolved: unresolvedThreads(pr, me),
   };
 }
 
@@ -395,6 +405,12 @@ export function decide(f: Facts): Decision {
   for (const rule of PR_RULES) {
     const d = rule(f, pr);
     if (d) return d;
+  }
+  if (pr.unresolved.length > 0) {
+    return end(
+      'ready',
+      `reviewed, checks pass and every comment has a reply, but ${pr.unresolved.length} thread(s) with your reply last are not resolved`,
+    );
   }
   return end('ready', 'reviewed, checks pass and every comment has a reply: the pull request waits on a person');
 }

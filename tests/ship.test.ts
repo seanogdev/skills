@@ -54,6 +54,7 @@ function prFacts(over: Partial<PrFacts> = {}): PrFacts {
     startBy: 0,
     state: 'OPEN',
     unanswered: 0,
+    unresolved: [],
     ...over,
   };
 }
@@ -159,10 +160,10 @@ test('toPrFacts counts feedback from people newer than my last reply, and thread
       },
       reviewThreads: {
         nodes: [
-          { comments: { nodes: [{ author: them }] }, isResolved: false },
-          { comments: { nodes: [{ author: me }] }, isResolved: false },
-          { comments: { nodes: [{ author: bot }] }, isResolved: false },
-          { comments: { nodes: [{ author: them }] }, isResolved: true },
+          { comments: { nodes: [{ author: them, url: '' }] }, isResolved: false },
+          { comments: { nodes: [{ author: me, url: '' }] }, isResolved: false },
+          { comments: { nodes: [{ author: bot, url: '' }] }, isResolved: false },
+          { comments: { nodes: [{ author: them, url: '' }] }, isResolved: true },
         ],
       },
       reviews: {
@@ -265,6 +266,30 @@ test('decide stops watching checks that still run at the deadline', () => {
 test('decide still acts on a pull request past the deadline', () => {
   assert.equal(decide(facts({ now: 2_000_000_000, pr: prFacts({ failing: ['test'] }) })).phase, 'address');
   assert.equal(decide(facts({ now: 2_000_000_000 })).phase, 'ready');
+});
+
+test('toPrFacts lists the open threads whose last comment is mine', () => {
+  const thread = (isResolved: boolean, login: string, url: string) => ({
+    comments: { nodes: [{ author: { __typename: 'User', login }, url }] },
+    isResolved,
+  });
+  const pr = gql({
+    reviewThreads: {
+      nodes: [thread(false, 'me', 'u1'), thread(true, 'me', 'u2'), thread(false, 'reviewer', 'u3')],
+    },
+  });
+  const got = toPrFacts(pr, 'me', noCi);
+  assert.deepEqual(got.unresolved, ['u1']);
+  assert.equal(got.unanswered, 1);
+});
+
+test('decide names the threads with my reply last that are still open', () => {
+  assert.deepEqual(decide(facts({ pr: prFacts({ unresolved: ['u1'] }) })), {
+    exit: 0,
+    phase: 'ready',
+    reason:
+      'reviewed, checks pass and every comment has a reply, but 1 thread(s) with your reply last are not resolved',
+  });
 });
 
 test('decide fixes a conflict before it reviews', () => {
