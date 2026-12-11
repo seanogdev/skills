@@ -92,7 +92,7 @@ Both record `HEAD` as the commit that the next review starts from.
 
 **park**: before the pull request exists, the review has run `reviewRounds` times without a clean result. Show the user the findings that keep coming back and ask how to go on. To accept the change as it is, run `ship.ts review`, then `ship.ts review --clean`.
 
-**ready**, **done** and **stop**: go to the report. `ready` means the review is clean, the checks pass and every comment has a reply, so the pull request waits on a person. Run `/ship` again when a reviewer answers.
+**ready**, **done** and **stop**: go to the report. `ready` means the review is clean, the checks pass and every comment has a reply, so the pull request waits on a person. `pr.unresolved` lists each open thread whose last comment is yours: a reply that settled it but did not resolve it, or a question that waits on a reviewer. When it is not empty, run `address-pr` once on the pull request before the report: it resolves the settled threads and leaves the questions open. Run `/ship` again when a reviewer answers.
 
 ## Several pull requests
 
@@ -110,4 +110,4 @@ Tell the user:
 - The pull request link, and its state: ready, merged, closed, checks still running at the deadline, or parked.
 - What each review found and what happened to each finding, in the table that `address-pr` gives.
 - Each phase after the first push: what changed and what you did, in one line each.
-- What still needs their call: a question to a reviewer that no one answered, a check that also fails on the base, or files that you left out of a commit.
+- What still needs their call: a question to a reviewer that no one answered, with the link from `pr.unresolved`, a check that also fails on the base, or files that you left out of a commit.
