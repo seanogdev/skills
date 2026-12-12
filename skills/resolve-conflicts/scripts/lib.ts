@@ -38,8 +38,8 @@ export interface StatusEntry {
   path: string;
 }
 
-export function parseStatus(porcelainZ: string): StatusEntry[] {
-  const parts = porcelainZ.split('\0').filter((p) => p !== '');
+export function parseStatus(output: string): StatusEntry[] {
+  const parts = output.split('\0').filter((p) => p !== '');
   const out: StatusEntry[] = [];
   for (let i = 0; i < parts.length; i += 1) {
     const xy = parts[i].slice(0, 2);
