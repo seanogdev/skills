@@ -3,7 +3,7 @@
 // issues it links or is linked from, the author's merged-PR count, and my last review of it.
 // Usage: fetch.ts [PR]   (number, url or branch; defaults to the current branch's PR)
 
-import { die as dieBase, DieError, errText, gh, lastReview, refsIn } from './lib.ts';
+import { die as dieBase, DieError, errText, gh, lastReview, refsIn, uniqueRefs } from './lib.ts';
 import type { Ref, Review } from './lib.ts';
 
 const MAX_RELATED = 15;
@@ -216,11 +216,7 @@ try {
     ),
     ...texts.flatMap((t) => refsIn(t, self)),
   ];
-  const seen = new Set([`${self.toLowerCase()}#${pr.number}`]);
-  const refs = linked.filter((r) => {
-    const key = `${r.repo.toLowerCase()}#${r.number}`;
-    return !seen.has(key) && seen.add(key);
-  });
+  const refs = uniqueRefs(linked).filter((r) => r.number !== pr.number || r.repo.toLowerCase() !== self.toLowerCase());
   if (refs.length > MAX_RELATED) {
     console.error(`fetch.ts: warning: ${refs.length} linked PRs and issues; read the first ${MAX_RELATED}`);
   }

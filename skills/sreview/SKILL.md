@@ -1,6 +1,6 @@
 ---
 name: sreview
-description: Review a pull request or diff, the user's own or someone else's, for whether it is the simplest, most idiomatic solution for its codebase, then for its tests, correctness and intent. Drafts the review and posts it to GitHub only once the user approves. Use when the user pastes a PR to look at, asks "is this the simplest solution", "is this overengineered", "is this idiomatic", "review this PR", "review my branch", or "review it again". Not for working through review comments already left on a PR, or for changing code.
+description: Review a pull request or diff for whether it is the simplest, most idiomatic solution for its codebase, then for its tests, correctness and intent. Drafts the review and posts it to GitHub only once the user approves. Use when the user pastes a PR to look at, asks "is this the simplest solution", "is this overengineered", "is this idiomatic", "review this PR", "review my branch", or "review it again". Not for working through review comments already left on a PR, or for changing code.
 license: MIT
 argument-hint: '[PR number or URL, several, or a branch] [note about the author]'
 ---

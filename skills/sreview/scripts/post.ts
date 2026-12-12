@@ -39,7 +39,10 @@ try {
   if (errors.length > 0) die(`nothing posted. Fix these, then rerun:\n${errors.map((e) => `- ${e}`).join('\n')}`);
 
   const pull = `repos/${fetched.repo}/pulls/${fetched.number}`;
-  const head = await gh(['api', pull, '--jq', '.head.sha']);
+  const [head, listing] = await Promise.all([
+    gh(['api', pull, '--jq', '.head.sha']),
+    gh(['api', '--paginate', `${pull}/files`, '--jq', '.[] | {filename, patch} | tojson']),
+  ]);
   if (head !== fetched.headOid) {
     die(
       `nothing posted: the PR moved from ${fetched.headOid} to ${head} since fetch.ts read it. Review the new commits first.`,
@@ -47,7 +50,6 @@ try {
   }
 
   const files = new Map<string, Commentable>();
-  const listing = await gh(['api', '--paginate', `${pull}/files`, '--jq', '.[] | {filename, patch} | tojson']);
   for (const line of listing.split('\n').filter(Boolean)) {
     const f = JSON.parse(line) as { filename: string; patch?: string };
     files.set(f.filename, commentableLines(f.patch));
@@ -55,9 +57,9 @@ try {
 
   const { inline, moved } = place(draft.comments, files);
   const payload = reviewPayload(head, bodyWithMoved(draft.body, moved), inline);
+  for (const c of moved) console.error(`moved  ${c.path}:${c.line} into the body: not a line in the diff`);
   if (dryRun) {
     console.log(JSON.stringify(payload, undefined, 2));
-    for (const c of moved) console.error(`moves  ${c.path}:${c.line} into the body (not a line in the diff)`);
     process.exit(0);
   }
   const dir = mkdtempSync(join(tmpdir(), 'sreview-'));
@@ -72,7 +74,6 @@ try {
     rmSync(dir, { force: true, recursive: true });
   }
   console.log(`posted ${posted}: ${inline.length} inline, ${moved.length} moved into the body`);
-  for (const c of moved) console.log(`moved  ${c.path}:${c.line} (not a line in the diff)`);
 } catch (error) {
   if (!(error instanceof DieError)) throw error;
   console.error(error.message);

@@ -4,8 +4,6 @@ import { promisify } from 'node:util';
 // eslint-disable-next-line typescript/strict-void-return -- promisify resolves execFile's callback overload
 const run = promisify(execFile);
 
-const MAX_BUFFER = 64 * 1024 * 1024;
-
 export class DieError extends Error {
   public constructor(message: string) {
     super(message);
@@ -19,7 +17,7 @@ export function die(prog: string, msg: string): never {
 
 // No shell, so a body or an id never gets a chance to be parsed as one.
 export async function gh(args: string[]): Promise<string> {
-  const { stdout } = await run('gh', args, { maxBuffer: MAX_BUFFER });
+  const { stdout } = await run('gh', args, { maxBuffer: 64 * 1024 * 1024 });
   return stdout.trim();
 }
 
@@ -38,15 +36,20 @@ const REF_PATTERNS = [
   /https:\/\/github\.com\/(?<repo>[\w.-]+\/[\w.-]+)\/(?:pull|issues)\/(?<number>\d+)\b/gu,
 ];
 
-// Every PR or issue a text links, by #n, owner/repo#n or URL, in the order first seen.
-export function refsIn(text: string, repo: string): Ref[] {
+// Drops repeats, keeping each ref where it first appears.
+export function uniqueRefs(refs: Ref[]): Ref[] {
   const seen = new Map<string, Ref>();
-  const found = REF_PATTERNS.flatMap((re) => [...text.matchAll(re)]).toSorted((a, b) => a.index - b.index);
-  for (const m of found) {
-    const ref = { number: Number(m.groups!.number), repo: m.groups!.repo ?? repo };
-    seen.set(`${ref.repo.toLowerCase()}#${ref.number}`, ref);
+  for (const ref of refs) {
+    const key = `${ref.repo.toLowerCase()}#${ref.number}`;
+    if (!seen.has(key)) seen.set(key, ref);
   }
   return [...seen.values()];
+}
+
+// Every PR or issue a text links, by #n, owner/repo#n or URL, in the order first seen.
+export function refsIn(text: string, repo: string): Ref[] {
+  const found = REF_PATTERNS.flatMap((re) => [...text.matchAll(re)]).toSorted((a, b) => a.index - b.index);
+  return uniqueRefs(found.map((m) => ({ number: Number(m.groups!.number), repo: m.groups!.repo ?? repo })));
 }
 
 export interface Review {
@@ -72,12 +75,12 @@ export type Commentable = Record<Side, Map<number, number>>;
 
 const HUNK = /^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@/u;
 
-export function commentableLines(patch: string | undefined): Commentable {
+export function commentableLines(patch = ''): Commentable {
   const out: Commentable = { LEFT: new Map(), RIGHT: new Map() };
   let hunk = -1;
   let left = 0;
   let right = 0;
-  for (const line of (patch ?? '').split('\n')) {
+  for (const line of patch.split('\n')) {
     const header = HUNK.exec(line);
     if (header) {
       hunk += 1;
