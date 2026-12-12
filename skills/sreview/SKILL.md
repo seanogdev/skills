@@ -17,7 +17,7 @@ Each `scripts/` and `references/` path below is relative to the directory that h
 
 ## Phase 1: Gather
 
-For a PR, run `node scripts/fetch.ts <PR> > "$DIR/fetch.json"`. It returns the PR with every review, thread and comment on it and on the PRs and issues it links or is linked from.
+For a PR, run `node scripts/fetch.ts <PR> > "$DIR/fetch.json"`. It returns the PR with its reviews, threads and comments, and those on up to 15 PRs and issues it links or is linked from. It warns on stderr when it left older items or further links out.
 
 Work in a checkout of the PR's repo; when the current directory is not one, clone it into `$DIR` with `gh repo clone <repo> "$DIR/repo" -- --filter=blob:none`. Fetch both ends from the remote that points at the repo (`git remote -v`): `git fetch <remote> <baseOid> <headOid>`. Read the change as `git diff <baseOid>...<headOid>`, whole files as `git show <headOid>:<path>`, and search the head with `git grep <pattern> <headOid>`. Stay on the branch you found the checkout on.
 
