@@ -14,6 +14,7 @@
 ## Checks
 
 - After each scenario: `errors`, then `console`.
+- `storage local clear` then `reload` resets saved UI state between scenarios and keeps the login. Delete server data through the app.
 - `network requests --filter <pattern>` shows the requests a step sent, to check a side effect or the parameters of a filter.
 - `a11y --selector <css>` runs an axe audit on one region.
 - `set media dark` switches the browser's colour scheme. When the app has its own theme setting, set that instead, through the UI: a page can follow its setting and ignore the browser.
