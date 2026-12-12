@@ -58,6 +58,8 @@ interface Pr {
   mergeable: string;
 }
 
+let prError: string | undefined;
+
 async function readPr(target: string | undefined, wait: boolean): Promise<Pr | undefined> {
   async function view() {
     return JSON.parse(
@@ -70,14 +72,26 @@ async function readPr(target: string | undefined, wait: boolean): Promise<Pr | u
       ]),
     ) as Pr;
   }
-  let pr = await attempt(view);
+  async function lookUp(): Promise<Pr | undefined> {
+    try {
+      prError = undefined;
+      return await view();
+    } catch (error) {
+      const e = error as { stderr?: string; message?: string };
+      const [text = ''] = (e.stderr || e.message || String(error)).trim().split('\n');
+      // gh exits non-zero both when the branch has no PR and when gh itself fails.
+      if (!/no pull requests found/iu.test(text)) prError = text;
+      return undefined;
+    }
+  }
+  let pr = await lookUp();
   // GitHub answers UNKNOWN for a few seconds after a push, and always for a merged or closed PR.
   if (wait) {
     for (let i = 0; i < 10 && pr?.state === 'OPEN' && pr.mergeable === 'UNKNOWN'; i += 1) {
       // eslint-disable-next-line no-await-in-loop -- polls GitHub until it has computed mergeability
       await setTimeout(3000);
       // eslint-disable-next-line no-await-in-loop -- each poll depends on the wait before it
-      pr = await attempt(view);
+      pr = await lookUp();
     }
   }
   return pr;
@@ -285,6 +299,7 @@ try {
         mergeBase: state?.mergeBase ?? null,
         operation: op ?? null,
         pr: pr ? { mergeable: pr.mergeable, number: pr.number, state: pr.state, url: pr.url } : null,
+        prError: prError ?? null,
         review: op ? null : (plan ?? null),
         sides: state?.refs ?? null,
       },

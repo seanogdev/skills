@@ -109,7 +109,7 @@ Run the `review.push` command: `git push` after a merge, `git push --force-with-
 
 Read the push result. A rejected push is not a finished pass.
 
-If the branch has an open PR, run `node scripts/state.ts <branch> --wait-mergeable` and read `pr.mergeable`; it waits out a short `UNKNOWN` itself. `MERGEABLE` means you are done. `CONFLICTING` means the base moved during the pass: go back to step 1. A lasting `UNKNOWN`: run it again.
+If the branch has an open PR, run `node scripts/state.ts <branch> --wait-mergeable` and read `pr.mergeable`; it waits out a short `UNKNOWN` itself. A non-null `prError` means `gh` failed, not that there is no PR: fix the cause, such as an expired sign-in, and run it again. `MERGEABLE` means you are done. `CONFLICTING` means the base moved during the pass: go back to step 1. A lasting `UNKNOWN`: run it again.
 
 ## 6. Report
 

@@ -345,3 +345,29 @@ test('state.ts --history counts force-pushes in one GitHub call', () => {
     rmSync(dir, { force: true, recursive: true });
   }
 });
+
+test('state.ts tells a failed gh call from a branch with no PR', () => {
+  const { dir } = repo();
+  function prFields(stderr: string) {
+    const gh = fakeGh([{ code: 1, match: ['pr', 'view'], stderr }]);
+    try {
+      const out = JSON.parse(
+        execFileSync('node', [STATE, 'feature', 'main'], {
+          cwd: dir,
+          encoding: 'utf8',
+          env: gh.env,
+          stdio: ['ignore', 'pipe', 'pipe'],
+        }),
+      ) as { pr: unknown; prError: string | null };
+      return { pr: out.pr, prError: out.prError };
+    } finally {
+      gh.cleanup();
+    }
+  }
+  try {
+    assert.deepEqual(prFields('HTTP 401: Bad credentials'), { pr: null, prError: 'HTTP 401: Bad credentials' });
+    assert.deepEqual(prFields('no pull requests found for branch "feature"'), { pr: null, prError: null });
+  } finally {
+    rmSync(dir, { force: true, recursive: true });
+  }
+});
