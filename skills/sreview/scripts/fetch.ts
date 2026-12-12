@@ -3,8 +3,8 @@
 // issues it links or is linked from, the author's merged-PR count, and my last review of it.
 // Usage: fetch.ts [PR]   (number, url or branch; defaults to the current branch's PR)
 
-import { die as dieBase, DieError, errText, gh, lastReview, refsIn, uniqueRefs } from './lib.ts';
-import type { Ref, Review } from './lib.ts';
+import { die as dieBase, DieError, errText, gh, ghField, lastReview, prTarget, refsIn, uniqueRefs } from './lib.ts';
+import type { PrTarget, Ref, Review } from './lib.ts';
 
 const MAX_RELATED = 15;
 
@@ -107,8 +107,21 @@ query($owner:String!, $repo:String!, $number:Int!) {
 
 async function graphql<T>(query: string, vars: Record<string, string | number>): Promise<T> {
   const args = ['api', 'graphql', '-f', `query=${query}`];
-  for (const [k, v] of Object.entries(vars)) args.push(typeof v === 'number' ? '-F' : '-f', `${k}=${v}`);
+  for (const [k, v] of Object.entries(vars))
+    args.push(...(typeof v === 'number' ? ['-F', `${k}=${v}`] : ghField(k, v)));
   return (JSON.parse(await gh(args)) as { data: T }).data;
+}
+
+async function lookUp(arg: string | undefined): Promise<PrTarget> {
+  let url: string;
+  try {
+    url = await gh(['pr', 'view', ...(arg ? [arg] : []), '--json', 'url', '--jq', '.url']);
+  } catch (error) {
+    die(arg ? `no PR for '${arg}': ${errText(error)}` : `no PR for this branch: ${errText(error)}`);
+  }
+  const [owner, repo, , number] = url.split('/').slice(3);
+  if (!owner || !repo || !number) die(`cannot read owner/repo/number out of ${url}`);
+  return { number: Number(number), owner, repo };
 }
 
 function toComment(comment: Node) {
@@ -182,19 +195,15 @@ try {
     process.exit(0);
   }
 
-  let url: string;
-  try {
-    url = await gh(['pr', 'view', ...(arg ? [arg] : []), '--json', 'url', '--jq', '.url']);
-  } catch (error) {
-    die(arg ? `no PR for '${arg}': ${errText(error)}` : `no PR for this branch: ${errText(error)}`);
-  }
-  const [owner, repo, , number] = url.split('/').slice(3);
-  if (!owner || !repo || !number) die(`cannot read owner/repo/number out of ${url}`);
+  const target = prTarget(arg) ?? (await lookUp(arg));
 
-  const { viewer, repository } = await graphql<{
-    viewer: { login: string };
-    repository: { nameWithOwner: string; pullRequest: Pull };
-  }>(QUERY, { number: Number(number), owner, repo });
+  let data: { viewer: { login: string }; repository: { nameWithOwner: string; pullRequest: Pull } };
+  try {
+    data = await graphql(QUERY, { ...target });
+  } catch (error) {
+    die(`no PR for ${arg ? `'${arg}'` : 'this branch'}: ${errText(error)}`);
+  }
+  const { viewer, repository } = data;
   const pr = repository.pullRequest;
   const self = repository.nameWithOwner;
 

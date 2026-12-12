@@ -26,6 +26,26 @@ export function errText(error: unknown): string {
   return (x.stderr || x.stdout || x.message || String(error)).trim().split('\n')[0];
 }
 
+export interface PrTarget {
+  number: number;
+  owner: string;
+  repo: string;
+}
+
+// A PR number or github.com url names its PR without a `gh pr view` round trip. For a number, gh fills
+// {owner} and {repo} in from the checkout, as `gh pr view` would.
+export function prTarget(arg: string | undefined): PrTarget | undefined {
+  if (arg === undefined) return undefined;
+  if (/^#?\d+$/u.test(arg)) return { number: Number(arg.replace('#', '')), owner: '{owner}', repo: '{repo}' };
+  const groups = /^https:\/\/github\.com\/(?<owner>[^/]+)\/(?<repo>[^/]+)\/pull\/(?<number>\d+)/u.exec(arg)?.groups;
+  return groups && { number: Number(groups.number), owner: groups.owner, repo: groups.repo };
+}
+
+// Only -F fills a placeholder in, and only -f keeps a name like "123" a string.
+export function ghField(key: string, value: string): string[] {
+  return [/^\{(?:owner|repo)\}$/u.test(value) ? '-F' : '-f', `${key}=${value}`];
+}
+
 export interface Feedback {
   author?: string;
   body: string;

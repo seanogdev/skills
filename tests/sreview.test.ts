@@ -1,5 +1,7 @@
 /* eslint-disable import/no-relative-parent-imports -- tests live outside the skill folder */
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import path from 'node:path';
 import { test } from 'node:test';
 
 import {
@@ -8,10 +10,13 @@ import {
   draftErrors,
   lastReview,
   place,
+  prTarget,
   refsIn,
   reviewPayload,
 } from '../skills/sreview/scripts/lib.ts';
 import type { Commentable, DraftComment, Review } from '../skills/sreview/scripts/lib.ts';
+
+import { fakeGh } from './fake-gh.ts';
 
 test('refsIn finds #n, owner/repo#n and URLs once each, in order', () => {
   const text = [
@@ -140,4 +145,52 @@ test('reviewPayload posts a COMMENT review on the given commit', () => {
     commit_id: 'sha',
     event: 'COMMENT',
   });
+});
+
+test('prTarget reads a number or github.com url, and leaves a branch to gh pr view', () => {
+  assert.deepEqual(prTarget('#12'), { number: 12, owner: '{owner}', repo: '{repo}' });
+  assert.deepEqual(prTarget('https://github.com/o/r/pull/12'), { number: 12, owner: 'o', repo: 'r' });
+  assert.equal(prTarget('feature'), undefined);
+});
+
+test('fetch.ts reads a PR named by url without gh pr view', () => {
+  const empty = { nodes: [], pageInfo: { hasPreviousPage: false } };
+  const pr = {
+    author: { login: 'them' },
+    baseRefName: 'main',
+    baseRefOid: 'b',
+    body: '',
+    closingIssuesReferences: { nodes: [] },
+    comments: empty,
+    commits: { nodes: [] },
+    headRefName: 'feature',
+    headRefOid: 'h',
+    isDraft: false,
+    number: 1,
+    reviewThreads: empty,
+    reviews: empty,
+    state: 'OPEN',
+    timelineItems: { nodes: [] },
+    title: 't',
+    url: 'https://github.com/o/r/pull/1',
+  };
+  const gh = fakeGh([
+    { match: ['issueCount'], stdout: JSON.stringify({ data: { search: { issueCount: 3 } } }) },
+    {
+      match: ['graphql'],
+      stdout: JSON.stringify({
+        data: { repository: { nameWithOwner: 'o/r', pullRequest: pr }, viewer: { login: 'me' } },
+      }),
+    },
+  ]);
+  try {
+    const fetch = path.join(import.meta.dirname, '../skills/sreview/scripts/fetch.ts');
+    const out = JSON.parse(execFileSync('node', [fetch, pr.url], { encoding: 'utf8', env: gh.env })) as {
+      authorMergedPRs: number;
+    };
+    assert.equal(out.authorMergedPRs, 3);
+    assert.ok(gh.calls().every((c) => c.args[0] === 'api'));
+  } finally {
+    gh.cleanup();
+  }
 });

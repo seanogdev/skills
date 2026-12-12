@@ -1,5 +1,7 @@
 /* eslint-disable import/no-relative-parent-imports -- tests live outside the skill folder */
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import path from 'node:path';
 import { test } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
 
@@ -7,9 +9,11 @@ import {
   answeredUrls,
   blocked,
   checksState,
+  ghField,
   hidesNewComment,
   jobOf,
   planActions,
+  prTarget,
   unseenReplyId,
   pool,
   rounds,
@@ -18,7 +22,10 @@ import {
 } from '../skills/address-pr/scripts/lib.ts';
 import type { Action, Check, Decision, Feedback, Fetched, Thread } from '../skills/address-pr/scripts/lib.ts';
 
+import { fakeGh } from './fake-gh.ts';
+
 const URL = 'https://github.com/o/r/pull/1';
+const FETCH = path.join(import.meta.dirname, '../skills/address-pr/scripts/fetch.ts');
 
 function thread(id: string, overrides: Partial<Thread> = {}): Thread {
   return {
@@ -276,4 +283,54 @@ test('unseenReplyId keeps a resolved thread only for an unreacted reviewer reply
   assert.equal(unseenReplyId('me', [reply('rev', 'a'), reply('me', 'b'), reply('rev', 'c', true)]), undefined);
   assert.equal(unseenReplyId('me', [reply('rev', 'a'), reply('rev', 'b')]), undefined);
   assert.equal(unseenReplyId('me', [reply('rev', 'a'), reply('me', 'b')]), undefined);
+});
+
+test('prTarget reads a number or github.com url, and leaves a branch to gh pr view', () => {
+  assert.deepEqual(prTarget('#12'), { number: 12, owner: '{owner}', repo: '{repo}' });
+  assert.deepEqual(prTarget('12'), { number: 12, owner: '{owner}', repo: '{repo}' });
+  assert.deepEqual(prTarget('https://github.com/o/r/pull/12/files'), { number: 12, owner: 'o', repo: 'r' });
+  assert.equal(prTarget('feature/12'), undefined);
+  assert.equal(prTarget('https://ghe.example.com/o/r/pull/12'), undefined);
+});
+
+test('ghField fills placeholders in with -F and keeps other values strings with -f', () => {
+  assert.deepEqual(ghField('owner', '{owner}'), ['-F', 'owner={owner}']);
+  assert.deepEqual(ghField('owner', '123'), ['-f', 'owner=123']);
+});
+
+const EMPTY = { nodes: [], pageInfo: { hasPreviousPage: false } };
+const FETCH_REPLY = JSON.stringify({
+  data: {
+    repository: {
+      nameWithOwner: 'o/r',
+      pullRequest: {
+        baseRefName: 'main',
+        comments: EMPTY,
+        commits: { nodes: [] },
+        mergeable: 'MERGEABLE',
+        number: 1,
+        reviewThreads: EMPTY,
+        reviews: EMPTY,
+        state: 'OPEN',
+        url: URL,
+      },
+    },
+    viewer: { login: 'me' },
+  },
+});
+
+test('fetch.ts reads a PR named by url or number in one gh call, with no gh pr view', () => {
+  const gh = fakeGh([{ match: ['graphql'], stdout: FETCH_REPLY }]);
+  try {
+    for (const arg of [URL, '#1']) {
+      const out = JSON.parse(execFileSync('node', [FETCH, arg], { encoding: 'utf8', env: gh.env })) as { pr: string };
+      assert.equal(out.pr, URL);
+    }
+    const calls = gh.calls().map((c) => c.args);
+    assert.equal(calls.length, 2);
+    assert.ok(calls.every((args) => args[1] === 'graphql'));
+    assert.ok(calls[1].includes('owner={owner}'));
+  } finally {
+    gh.cleanup();
+  }
 });

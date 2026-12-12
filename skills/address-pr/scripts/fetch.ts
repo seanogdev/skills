@@ -7,7 +7,8 @@
 
 import { setTimeout } from 'node:timers/promises';
 
-import { die as dieBase, DieError, errText, gh, unseenReplyId } from './lib.ts';
+import { die as dieBase, DieError, errText, gh, ghField, prTarget, unseenReplyId } from './lib.ts';
+import type { PrTarget } from './lib.ts';
 
 const UNKNOWN_RETRIES = 10;
 const UNKNOWN_WAIT_MS = 3000;
@@ -129,16 +130,14 @@ function feedback(comment: Voteable) {
   };
 }
 
-async function read(owner: string, repo: string, number: string): Promise<Response['data']> {
+async function read({ number, owner, repo }: PrTarget): Promise<Response['data']> {
   return (
     JSON.parse(
       await gh([
         'api',
         'graphql',
-        '-f',
-        `owner=${owner}`,
-        '-f',
-        `repo=${repo}`,
+        ...ghField('owner', owner),
+        ...ghField('repo', repo),
         '-F',
         `number=${number}`,
         '-f',
@@ -146,6 +145,24 @@ async function read(owner: string, repo: string, number: string): Promise<Respon
       ]),
     ) as Response
   ).data;
+}
+
+async function lookUp(arg: string | undefined): Promise<PrTarget> {
+  let url: string;
+  try {
+    url = await gh(
+      arg ? ['pr', 'view', arg, '--json', 'url', '--jq', '.url'] : ['pr', 'view', '--json', 'url', '--jq', '.url'],
+    );
+  } catch (error) {
+    die(
+      arg
+        ? `no PR for '${arg}': ${errText(error)}`
+        : `no PR for this branch: ${errText(error)}. Pass a number, url or branch.`,
+    );
+  }
+  const [owner, repo, , number] = url.split('/').slice(3);
+  if (!owner || !repo || !number) die(`cannot read owner/repo/number out of ${url}`);
+  return { number: Number(number), owner, repo };
 }
 
 function waiting(data: Response['data']): boolean {
@@ -165,31 +182,22 @@ try {
     process.exit(0);
   }
 
-  let url: string;
-  try {
-    url = await gh(
-      arg ? ['pr', 'view', arg, '--json', 'url', '--jq', '.url'] : ['pr', 'view', '--json', 'url', '--jq', '.url'],
-    );
-  } catch (error) {
-    die(
-      arg
-        ? `no PR for '${arg}': ${errText(error)}`
-        : `no PR for this branch: ${errText(error)}. Pass a number, url or branch.`,
-    );
-  }
-
-  const [owner, repo, , number] = url.split('/').slice(3);
-  if (!owner || !repo || !number) die(`cannot read owner/repo/number out of ${url}`);
+  const target = prTarget(arg) ?? (await lookUp(arg));
 
   // REST does not expose thread resolution state, so all three sources come over GraphQL in one read.
-  let data = await read(owner, repo, number);
+  let data: Response['data'];
+  try {
+    data = await read(target);
+  } catch (error) {
+    die(`no PR for ${arg ? `'${arg}'` : 'this branch'}: ${errText(error)}`);
+  }
   // GitHub answers UNKNOWN for a few seconds after a push while it computes mergeability, and always
   // for a merged or closed PR, so only an open one is worth waiting for.
   for (let i = 0; i < UNKNOWN_RETRIES && waiting(data); i += 1) {
     // eslint-disable-next-line no-await-in-loop -- polling: each wait gives GitHub time to compute mergeability
     await setTimeout(UNKNOWN_WAIT_MS);
     // eslint-disable-next-line no-await-in-loop -- polling: each read depends on the wait before it
-    data = await read(owner, repo, number);
+    data = await read(target);
   }
   const { viewer, repository } = data;
   const pr = repository.pullRequest;
