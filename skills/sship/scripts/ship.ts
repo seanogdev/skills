@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// One command for each phase of /ship. Reads git and GitHub. The only state is the review record, in the
+// One command for each phase of /sship. Reads git and GitHub. The only state is the review record, in the
 // user's cache folder: each diff that passed a local review, so that each new diff gets one.
 // Usage:
 //   ship.ts next [base] [--skip-local-review] [--review-rounds <n>]  the phase to do now, as JSON; exit 10 act, 20 wait, 0 end

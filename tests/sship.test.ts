@@ -21,8 +21,8 @@ import {
   pickBase,
   reviewRange,
   toPrFacts,
-} from '../skills/ship/scripts/lib.ts';
-import type { Facts, GqlPr, PrFacts } from '../skills/ship/scripts/lib.ts';
+} from '../skills/sship/scripts/lib.ts';
+import type { Facts, GqlPr, PrFacts } from '../skills/sship/scripts/lib.ts';
 
 const me = { login: 'me' };
 const them = { login: 'them' };

@@ -1,5 +1,5 @@
 ---
-name: ship
+name: sship
 description: Commit the work on this branch, review it and fix what the review finds before anything is pushed, then push, open a GitHub pull request if there is none, wait for its checks, and take every failing check, conflict and review comment to a conclusion until the pull request only waits on a person. Never merges.
 license: MIT
 argument-hint: '[base branch | PR number | PR URL] [--skip-local-review] [--review-rounds <n>]'
@@ -92,7 +92,7 @@ Both record `HEAD` as the commit that the next review starts from.
 
 **park**: before the pull request exists, the review has run `reviewRounds` times without a clean result. Show the user the findings that keep coming back and ask how to go on. To accept the change as it is, run `ship.ts review`, then `ship.ts review --clean`.
 
-**ready**, **done** and **stop**: go to the report. `ready` means the review is clean, the checks pass and every comment has a reply, so the pull request waits on a person. `pr.unresolved` lists each open thread whose last comment is yours: a reply that settled it but did not resolve it, or a question that waits on a reviewer. When it is not empty, run `address-pr` once on the pull request before the report: it resolves the settled threads and leaves the questions open. Run `/ship` again when a reviewer answers.
+**ready**, **done** and **stop**: go to the report. `ready` means the review is clean, the checks pass and every comment has a reply, so the pull request waits on a person. `pr.unresolved` lists each open thread whose last comment is yours: a reply that settled it but did not resolve it, or a question that waits on a reviewer. When it is not empty, run `address-pr` once on the pull request before the report: it resolves the settled threads and leaves the questions open. Run `/sship` again when a reviewer answers.
 
 ## Several pull requests
 
