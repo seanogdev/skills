@@ -44,7 +44,7 @@ this comment.
 ## Evidence
 
 <!--
-Agent: show proof that it works, before and after: eval results before and after, a transcript excerpt showing the new behaviour. Include only
+Agent: show proof that it works, before and after: a transcript excerpt showing the new behaviour. Include only
 what you observed. Delete this section when nothing observable changed, and
 say so under Testing.
 -->
@@ -63,7 +63,7 @@ section when there is none.
 
 <!--
 Agent: list each command you ran and each check you made by hand, with its
-result (`pnpm lint`, `pnpm format:check`, `pnpm typecheck`, `pnpm test`, the skill's evals). Report failures and skipped checks plainly. When this PR
+result (`pnpm lint`, `pnpm format:check`, `pnpm typecheck`, `pnpm test`). Report failures and skipped checks plainly. When this PR
 changes what an existing test expects, say why the old expectation was wrong.
 -->
 

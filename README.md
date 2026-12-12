@@ -47,9 +47,3 @@ npx skills add seanogdev/skills -l               # list them without installing
 
 `-g` installs user-level, the default is the current project. `npx skills update` upgrades them
 later.
-
-## Evals
-
-`evals/` holds trigger and output-quality fixtures for these skills. See `evals/README.md`.
-`scripts/optimize-skill-descriptions.sh` runs the description-trigger evals and the
-description-optimization loop.

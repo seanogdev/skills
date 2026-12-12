@@ -9,10 +9,6 @@ skill so it works on any machine:
   elsewhere. You cannot know which skills a user has installed. Put what the skill needs into the
   skill itself.
 - `license: MIT` in every `SKILL.md` frontmatter.
-- Keep `evals/descriptions/<name>.json` in sync with each skill's trigger phrasing.
-- Never run `scripts/optimize-skill-descriptions.sh` yourself, even after adding a skill or changing
-  a `description` field. It makes billed calls and rewrites descriptions, so only the user runs it. Tell them when a
-  description has changed and leave the run to them.
 - `.claude/skills/` holds skills for maintaining this repo, not for publishing. They may name a skill
   under `skills/`, since they exist to change it.
 - The repo root is also a Claude Code plugin root (`.claude-plugin/`). Adding a skill under
