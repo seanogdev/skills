@@ -1,6 +1,6 @@
 ---
 name: ssimplify
-description: Review your complete body of work for reuse, simplification, efficiency, altitude, leftovers and shortcuts, then apply the fixes. Quality only, not a bug hunt.
+description: Review your complete body of work for reuse, simplification, efficiency, altitude, leftovers and shortcuts, then apply the fixes that fit the codebase's architecture. Quality only, not a bug hunt.
 license: MIT
 disable-model-invocation: true
 argument-hint: '[PR, branch, or path to review instead of the current branch]'
@@ -18,12 +18,13 @@ The **body of work** is everything you changed toward this task, whether committ
 2. Run `git diff origin/HEAD...HEAD` by itself. If it fails, use `git diff main...HEAD` with the default branch's name (`git branch -a` lists them), or `git diff HEAD~1` if you cannot tell the base.
 3. Add `git diff HEAD` for uncommitted changes, and `git status --porcelain` for untracked files. Read every untracked file: a scratch script, a stray log or a copy of a file left beside the original is the commonest leftover.
 4. Write the **history**: a short account, from this conversation, of how the work got here. List every approach you tried and abandoned, every workaround you took to get unstuck, every check you loosened, and everything you deferred. This is the only way a reviewer without your context can tell a leftover from a design. If there is no conversation history (the user ran this cold on a branch), say so and let the commit log stand in.
+5. Write the **architecture brief**: how this codebase is built where the body of work touches it. Read the repo's agent and contributor docs (`AGENTS.md`, `CLAUDE.md`, `CONTRIBUTING`), any architecture notes or ADRs, and the neighbouring code of every module the body of work changes. Record the layers and the boundaries between them, where each kind of logic lives (shared helpers, data access, domain rules, UI), and the established patterns for error handling, state, configuration and naming. Cite a file for each point.
 
-Phase 0 is done when you hold the full diff, the contents of every untracked file, and the history.
+Phase 0 is done when you hold the full diff, the contents of every untracked file, the history, and the architecture brief.
 
 ## Phase 1: Review (6 angles in parallel)
 
-Launch **6 independent review agents**, one per angle below, in a single message so they run concurrently. Give each one the full diff, the untracked files, the history, and its angle verbatim. Each agent returns findings with `file`, `line`, a one-line `summary`, and the concrete cost (what is duplicated, wasted, harder to maintain, or left half-done), plus the fix.
+Launch **6 independent review agents**, one per angle below, in a single message so they run concurrently. Give each one the full diff, the untracked files, the history, the architecture brief, its angle verbatim, and the Architectural fit section below verbatim. Each agent returns findings with `file`, `line`, a one-line `summary`, the concrete cost (what is duplicated, wasted, harder to maintain, or left half-done), the fix, and the existing code the fix is modelled on.
 
 If you have no tool for launching subagents, work through all six angles yourself, one after another, in this context. Give every angle its full pass; the lack of fan-out is no reason to skip one.
 
@@ -51,13 +52,22 @@ Hunt the residue of earlier attempts, using the history as the map. Flag code th
 
 Hunt the places where the work took the quick way instead of the right one, using the history as the map. Flag new `TODO`, `FIXME` and `HACK` markers, hardcoded values that belong in config or constants, type escapes (`any`, casts, `@ts-ignore`, `# type: ignore`), lint or check suppressions, skipped, weakened or deleted tests, swallowed errors, sleeps and retries papering over ordering, mocks standing in for the real thing, and a narrow special case where the general one was needed. Name what doing it properly looks like.
 
+## Architectural fit
+
+Every fix, from every angle, must fit the codebase as it is built. A change is simpler only when the codebase would also read it as simpler: fewer lines that break a convention add cost.
+
+- Model each fix on existing code that already does the same kind of thing, and name it. When the codebase has an established pattern, use that pattern, even where a cleverer one exists.
+- Keep logic in the layer and module where the architecture brief says it belongs. A helper goes where its siblings live; inlining or extracting never moves code across a boundary the codebase keeps.
+- Simplify toward the codebase's idioms, its error handling, state, naming and dependencies, rather than toward your general preferences.
+- When the simplest change would need a new pattern or a different structure, it is a decision for the user, not a fix.
+
 ## Phase 2: Apply the fixes
 
-Wait for all six agents. Dedupe findings that point at the same line or mechanism, then fix each remaining one directly.
+Wait for all six agents. Dedupe findings that point at the same line or mechanism. Check each remaining fix against Architectural fit and the architecture brief, then apply the ones that pass directly.
 
 - Remove dead code fully, with no comment saying it was there.
 - A shortcut done properly may reach past the touched lines; follow it as far as the task's own scope goes.
-- When doing a shortcut properly needs a decision only the user can make (a new dependency, a public API change, a product behaviour), leave it and put the decision in the summary.
+- When doing a shortcut properly needs a decision only the user can make (a new dependency, a public API change, a product behaviour, a new pattern or structure), leave it and put the decision in the summary.
 - Skip a finding whose fix would change intended behaviour, reach well outside the task's scope, or that you judge a false positive. Note each skip in a line; do not argue with it.
 
 Then run the project's own checks (tests, type check, lint, build, whichever it has) and fix what your changes broke. Phase 2 is done when every finding is fixed or listed as skipped, and the checks pass or were already failing before you started (say which).
