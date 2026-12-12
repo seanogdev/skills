@@ -10,9 +10,9 @@ export type ConflictKind =
   | 'added-on-other';
 
 // "branch" is the work being brought up to date; "other" is what comes in (the base, or a picked commit).
-export function sideRefs(op: Operation): { branch: string; other: string } {
-  if (op === 'rebase') return { branch: 'REBASE_HEAD', other: 'HEAD' };
-  if (op === 'cherry-pick') return { branch: 'HEAD', other: 'CHERRY_PICK_HEAD' };
+export function sideRefs(operation: Operation): { branch: string; other: string } {
+  if (operation === 'rebase') return { branch: 'REBASE_HEAD', other: 'HEAD' };
+  if (operation === 'cherry-pick') return { branch: 'HEAD', other: 'CHERRY_PICK_HEAD' };
   return { branch: 'HEAD', other: 'MERGE_HEAD' };
 }
 
@@ -27,10 +27,10 @@ const UNMERGED: Record<string, [ConflictKind, ConflictKind]> = {
 };
 
 // Git's "us" is HEAD, which during a rebase is the base, not the branch.
-export function conflictKind(xy: string, op: Operation): ConflictKind | undefined {
-  const kinds = UNMERGED[xy];
+export function conflictKind(code: string, operation: Operation): ConflictKind | undefined {
+  const kinds = UNMERGED[code];
   if (!kinds) return undefined;
-  return op === 'rebase' ? kinds[1] : kinds[0];
+  return operation === 'rebase' ? kinds[1] : kinds[0];
 }
 
 export interface StatusEntry {
@@ -39,7 +39,7 @@ export interface StatusEntry {
 }
 
 export function parseStatus(output: string): StatusEntry[] {
-  const parts = output.split('\0').filter((p) => p !== '');
+  const parts = output.split('\0').filter((part) => part !== '');
   const out: StatusEntry[] = [];
   for (let i = 0; i < parts.length; i += 1) {
     const xy = parts[i].slice(0, 2);
@@ -49,8 +49,8 @@ export function parseStatus(output: string): StatusEntry[] {
   return out;
 }
 
-export function isUnmerged(xy: string): boolean {
-  return xy in UNMERGED;
+export function isUnmerged(code: string): boolean {
+  return code in UNMERGED;
 }
 
 const LOCKFILES = new Set([
@@ -79,8 +79,8 @@ export function isLockfile(path: string): boolean {
 export function parseMarkers(grepOutput: string): string[] {
   return grepOutput
     .split('\n')
-    .filter((l) => l !== '')
-    .map((l) => l.split(':').slice(0, 2).join(':'));
+    .filter((line) => line !== '')
+    .map((line) => line.split(':').slice(0, 2).join(':'));
 }
 
 export function suggestStrategy(mergesFromBase: number, forcePushes?: number): 'merge' | 'rebase' {

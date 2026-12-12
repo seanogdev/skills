@@ -40,9 +40,9 @@ async function gh(args: string[]): Promise<string> {
   return stdout.trim();
 }
 
-async function attempt<T>(f: () => Promise<T>): Promise<T | undefined> {
+async function attempt<T>(task: () => Promise<T>): Promise<T | undefined> {
   try {
-    return await f();
+    return await task();
   } catch {
     return undefined;
   }
@@ -83,7 +83,7 @@ async function readPr(target: string | undefined, wait: boolean): Promise<Pr | u
 }
 
 async function gitPaths(...names: string[]): Promise<string[]> {
-  const args = names.flatMap((n) => ['--git-path', n]);
+  const args = names.flatMap((name) => ['--git-path', name]);
   const paths = await git(['rev-parse', '--path-format=absolute', ...args]);
   return paths.split('\n');
 }
@@ -105,7 +105,7 @@ async function currentBranch(): Promise<string | undefined> {
   const name = await git(['branch', '--show-current']);
   if (name) return name;
   const heads = await gitPaths('rebase-merge/head-name', 'rebase-apply/head-name');
-  const head = heads.find((h) => existsSync(h));
+  const head = heads.find((candidate) => existsSync(candidate));
   return (
     head &&
     readFileSync(head, 'utf8')
@@ -114,13 +114,13 @@ async function currentBranch(): Promise<string | undefined> {
   );
 }
 
-async function conflicts(op: Operation) {
-  const refs = sideRefs(op);
+async function conflicts(inProgress: Operation) {
+  const refs = sideRefs(inProgress);
   const [mergeBase, status] = await Promise.all([
     attempt(async () => git(['merge-base', refs.branch, refs.other])),
     git(['status', '--porcelain=v1', '-z']),
   ]);
-  const entries = parseStatus(status).filter((e) => isUnmerged(e.xy));
+  const entries = parseStatus(status).filter((entry) => isUnmerged(entry.xy));
   if (entries.length === 0) return { files: [], mergeBase, refs };
   async function log(ref: string, path: string) {
     if (!mergeBase) return [];
@@ -128,17 +128,20 @@ async function conflicts(op: Operation) {
     return commits.split('\n').filter(Boolean);
   }
   const [attrs, files] = await Promise.all([
-    git(['check-attr', '-z', 'linguist-generated', '--', ...entries.map((e) => e.path)]),
+    git(['check-attr', '-z', 'linguist-generated', '--', ...entries.map((entry) => entry.path)]),
     Promise.all(
-      entries.map(async (e) => {
-        const [branchCommits, otherCommits] = await Promise.all([log(refs.branch, e.path), log(refs.other, e.path)]);
-        return { branchCommits, kind: conflictKind(e.xy, op), otherCommits, path: e.path };
+      entries.map(async (entry) => {
+        const [branchCommits, otherCommits] = await Promise.all([
+          log(refs.branch, entry.path),
+          log(refs.other, entry.path),
+        ]);
+        return { branchCommits, kind: conflictKind(entry.xy, inProgress), otherCommits, path: entry.path };
       }),
     ),
   ]);
   const generated = generatedPaths(attrs);
   return {
-    files: files.map((f) => Object.assign(f, { generated: isLockfile(f.path) || generated.has(f.path) })),
+    files: files.map((file) => Object.assign(file, { generated: isLockfile(file.path) || generated.has(file.path) })),
     mergeBase,
     refs,
   };
@@ -154,7 +157,7 @@ async function forcePushes(pr: Pr): Promise<number | undefined> {
       '[.[] | select(.event == "head_ref_force_pushed")] | length',
     ]),
   );
-  return counts === undefined ? undefined : counts.split('\n').reduce((n, c) => n + Number(c || 0), 0);
+  return counts === undefined ? undefined : counts.split('\n').reduce((total, count) => total + Number(count || 0), 0);
 }
 
 async function history(wanted: boolean, base: string | undefined, pr: Pr | undefined) {
@@ -181,7 +184,7 @@ async function markers(): Promise<string[]> {
 
 async function dirty(): Promise<string[]> {
   const status = await git(['status', '--porcelain=v1', '-z', '--untracked-files=no']);
-  return parseStatus(status).map((e) => `${e.xy} ${e.path}`);
+  return parseStatus(status).map((entry) => `${entry.xy} ${entry.path}`);
 }
 
 const USAGE = 'Usage: state.ts [PR number, url or branch] [base] [--since <old head>] [--history] [--wait-mergeable]';

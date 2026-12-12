@@ -113,7 +113,7 @@ test('reviewPlan picks remerge-diff after a merge and range-diff after a rebase'
   assert.equal(reviewPlan('old', true).update, 'none');
 });
 
-function repo(): { dir: string; git: (...args: string[]) => string; write: (f: string, s: string) => void } {
+function repo(): { dir: string; git: (...args: string[]) => string; write: (file: string, content: string) => void } {
   const dir = mkdtempSync(path.join(tmpdir(), 'resolve-conflicts-'));
   function git(...args: string[]) {
     return execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', ...args], {
@@ -122,8 +122,8 @@ function repo(): { dir: string; git: (...args: string[]) => string; write: (f: s
       stdio: ['ignore', 'pipe', 'pipe'],
     }).trim();
   }
-  function write(f: string, s: string) {
-    writeFileSync(path.join(dir, f), s);
+  function write(file: string, content: string) {
+    writeFileSync(path.join(dir, file), content);
   }
   git('init', '-q', '-b', 'main');
   write('a.txt', 'one\n');
@@ -166,7 +166,7 @@ test('state.ts reads a merge conflict from the branch side', () => {
     assert.equal(s.branch, 'feature');
     assert.equal(s.done, false);
     assert.deepEqual(
-      s.conflicts.map((c) => `${c.path}:${c.kind}`),
+      s.conflicts.map((conflict) => `${conflict.path}:${conflict.kind}`),
       ['a.txt:both-modified', 'gone.txt:deleted-on-branch'],
     );
     assert.match(s.conflicts[0].branchCommits[0], /branch change/u);
@@ -197,7 +197,7 @@ test('state.ts marks generated files and reads history only when asked', () => {
     assert.throws(() => git('merge', 'main'));
     const s = state(dir, '--history');
     assert.deepEqual(
-      s.conflicts.map((c) => `${c.path}:${c.generated}`),
+      s.conflicts.map((conflict) => `${conflict.path}:${conflict.generated}`),
       ['a.txt:true', 'gone.txt:false'],
     );
     assert.equal(s.history?.suggested, 'merge');
@@ -215,7 +215,7 @@ test('state.ts names the sides the other way round during a rebase', () => {
     assert.equal(s.branch, 'feature');
     assert.deepEqual(s.sides, { branch: 'REBASE_HEAD', other: 'HEAD' });
     assert.deepEqual(
-      s.conflicts.map((c) => `${c.path}:${c.kind}`),
+      s.conflicts.map((conflict) => `${conflict.path}:${conflict.kind}`),
       ['a.txt:both-modified', 'gone.txt:deleted-on-branch'],
     );
     assert.match(s.conflicts[0].branchCommits[0], /branch change/u);
