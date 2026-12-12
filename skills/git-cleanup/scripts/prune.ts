@@ -1,8 +1,10 @@
 #!/usr/bin/env node
 
-import { spawnSync } from 'node:child_process';
+import { execFile, spawn, spawnSync } from 'node:child_process';
+import { once } from 'node:events';
 import { homedir } from 'node:os';
 import path from 'node:path';
+import { promisify } from 'node:util';
 
 const USAGE = `prune.ts — remove LOCAL branches and their worktrees that are
 fully merged into their head (the PR base branch), plus branches merged into
@@ -62,6 +64,40 @@ interface PullRequest {
   baseRefName: string;
   number: number;
   headRefOid: string;
+}
+
+// eslint-disable-next-line typescript/strict-void-return -- promisify resolves execFile's callback overload
+const runAsync = promisify(execFile);
+
+// Each PR lookup is a network round trip, so a few run at once instead of one per branch in turn.
+const PR_LOOKUPS_AT_ONCE = 8;
+const REPOS_AT_ONCE = 4;
+
+async function pool<T>(items: T[], limit: number, fn: (item: T) => Promise<void>): Promise<void> {
+  let next = 0;
+  async function worker(): Promise<void> {
+    while (next < items.length) {
+      const item = items[next];
+      next += 1;
+      // eslint-disable-next-line no-await-in-loop -- each worker takes one item at a time, so at most `limit` run at once
+      await fn(item);
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, async () => worker()));
+}
+
+// A repository's run, stdout and stderr in the order they came, so parallel runs print whole.
+async function captured(cwd: string, args: string[]): Promise<string> {
+  const child = spawn(process.execPath, args, { cwd, stdio: ['ignore', 'pipe', 'pipe'] });
+  const chunks: Buffer[] = [];
+  child.stdout.on('data', (chunk: Buffer) => {
+    chunks.push(chunk);
+  });
+  child.stderr.on('data', (chunk: Buffer) => {
+    chunks.push(chunk);
+  });
+  await once(child, 'close');
+  return Buffer.concat(chunks).toString();
 }
 
 function run(cmd: string, args: string[]): { ok: boolean; out: string } {
@@ -160,10 +196,20 @@ if (scope === 'all') {
     .filter(Boolean)
     .map((gitDir) => path.dirname(gitDir));
   console.log(`Found ${repos.length} repositories.`);
-  for (const repo of repos) {
+  const outputs = repos.map(() => Promise.withResolvers<string>());
+  const runs = pool(
+    repos.map((repo, i) => ({ i, repo })),
+    REPOS_AT_ONCE,
+    async ({ i, repo }) => {
+      outputs[i].resolve(await captured(repo, [process.argv[1], '--repo', ...passed]));
+    },
+  );
+  for (const output of outputs) {
     console.log();
-    spawnSync(process.execPath, [process.argv[1], '--repo', ...passed], { cwd: repo, stdio: 'inherit' });
+    // eslint-disable-next-line no-await-in-loop -- prints each repository in order as soon as its run ends
+    process.stdout.write(await output.promise);
   }
+  await runs;
   process.exit(0);
 }
 
@@ -215,10 +261,18 @@ interface Verdict {
   kind: Kind;
 }
 
-function pullRequest(branch: string): PullRequest | undefined {
-  if (!ghOk) return undefined;
-  const view = run('gh', ['pr', 'view', branch, '--json', 'state,baseRefName,number,headRefOid']);
-  return view.ok && view.out ? (JSON.parse(view.out) as PullRequest) : undefined;
+async function pullRequests(names: string[]): Promise<Map<string, PullRequest>> {
+  const found = new Map<string, PullRequest>();
+  if (!ghOk) return found;
+  await pool(names, PR_LOOKUPS_AT_ONCE, async (name) => {
+    try {
+      const { stdout } = await runAsync('gh', ['pr', 'view', name, '--json', 'state,baseRefName,number,headRefOid']);
+      if (stdout.trim()) found.set(name, JSON.parse(stdout) as PullRequest);
+    } catch {
+      // No PR for this branch, or gh failed: the git checks decide it.
+    }
+  });
+  return found;
 }
 
 function mergedPullRequest(branch: string, pr: PullRequest): Verdict {
@@ -257,8 +311,7 @@ function pushed(branch: string, pr: PullRequest | undefined): Verdict | undefine
   return { detail: `every commit is on ${ref}${pr ? ` (PR #${pr.number} ${pr.state})` : ''}`, kind: 'PUSHED' };
 }
 
-function classify(branch: string): Verdict {
-  const pr = pullRequest(branch);
+function classify(branch: string, pr: PullRequest | undefined): Verdict {
   if (pr?.state === 'MERGED') return mergedPullRequest(branch, pr);
   if (git('merge-base', '--is-ancestor', branch, base).ok) return { detail: `ancestor of ${base}`, kind: 'MERGED' };
   return pushed(branch, pr) ?? aheadOf(branch, pr);
@@ -273,8 +326,8 @@ let switchCurrent = false;
 
 if (ghOk) console.log('Querying GitHub for PR merge status (read-only)...');
 
-function plan(branch: string): void {
-  const { kind, detail } = classify(branch);
+function plan(branch: string, pr: PullRequest | undefined): void {
+  const { kind, detail } = classify(branch, pr);
   if (kind === 'REVIEW') {
     review.push(`${branch} (${detail})`);
     return;
@@ -301,11 +354,11 @@ function plan(branch: string): void {
   deleteBranches.push({ branch, reason: detail });
 }
 
-const branches =
-  scope === 'repo' ? git('for-each-ref', '--format=%(refname:short)', 'refs/heads/').out.split('\n') : [current];
-for (const branch of branches) {
-  if (branch && branch !== baseName) plan(branch);
-}
+const branches = (
+  scope === 'repo' ? git('for-each-ref', '--format=%(refname:short)', 'refs/heads/').out.split('\n') : [current]
+).filter((branch) => branch && branch !== baseName);
+const prs = await pullRequests(branches);
+for (const branch of branches) plan(branch, prs.get(branch));
 
 console.log();
 console.log('=== Plan ===');
