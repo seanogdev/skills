@@ -46,7 +46,7 @@ When a proposal needs a fact from the environment (files, tools, docs), dispatch
   | `accept`                       | Accepts every proposal in the round.                                                       |
   | `accept, but not sure about 4` | Accepts 1 to 3. Takes it you stopped reading at 4, so 4 onward stay open.                  |
   | `3b`                           | Accepts 1 and 2, and takes alternative 3b instead of 3. Takes it you stopped reading at 3. |
-  | `implement`                    | Accepts every open proposal, ends the plan, and starts building it.                        |
+  | `go`                           | Accepts every open proposal, ends the plan, and starts building it.                        |
 
 ## Reading the reply
 
@@ -58,7 +58,7 @@ When the user pushes back on a proposal, take it they stopped reading there. The
 
 ## Done
 
-The plan is done when the frontier is empty: no decision is still open and every fact is looked up. Then ask the user to confirm the plan is shared, and change code only once they confirm or reply `implement`.
+The plan is done when the frontier is empty: no decision is still open and every fact is looked up. Then ask the user to reply `go` if the plan is shared, and change code only once they do.
 
 ## Where the round goes
 
