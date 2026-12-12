@@ -9,6 +9,7 @@ import { setTimeout } from 'node:timers/promises';
 import { promisify } from 'node:util';
 
 import {
+  commitsByPath,
   conflictKind,
   generatedPaths,
   isLockfile,
@@ -122,23 +123,25 @@ async function conflicts(inProgress: Operation) {
   ]);
   const entries = parseStatus(status).filter((entry) => isUnmerged(entry.xy));
   if (entries.length === 0) return { files: [], mergeBase, refs };
-  async function log(ref: string, path: string) {
-    if (!mergeBase) return [];
-    const commits = await git(['log', '--oneline', `${mergeBase}..${ref}`, '--', path]);
-    return commits.split('\n').filter(Boolean);
+  const paths = entries.map((entry) => entry.path);
+  // One log per side for every conflicted file. Combined diffs keep a merge that changed a file on both
+  // sides, which a plain --name-only would list with no files.
+  async function log(ref: string) {
+    if (!mergeBase) return new Map<string, string[]>();
+    const args = ['log', '--no-renames', '--diff-merges=combined', '--format=%x00%h %s', '--name-only'];
+    return commitsByPath(await git(['-c', 'core.quotePath=false', ...args, `${mergeBase}..${ref}`, '--', ...paths]));
   }
-  const [attrs, files] = await Promise.all([
-    git(['check-attr', '-z', 'linguist-generated', '--', ...entries.map((entry) => entry.path)]),
-    Promise.all(
-      entries.map(async (entry) => {
-        const [branchCommits, otherCommits] = await Promise.all([
-          log(refs.branch, entry.path),
-          log(refs.other, entry.path),
-        ]);
-        return { branchCommits, kind: conflictKind(entry.xy, inProgress), otherCommits, path: entry.path };
-      }),
-    ),
+  const [attrs, branchLog, otherLog] = await Promise.all([
+    git(['check-attr', '-z', 'linguist-generated', '--', ...paths]),
+    log(refs.branch),
+    log(refs.other),
   ]);
+  const files = entries.map((entry) => ({
+    branchCommits: branchLog.get(entry.path) ?? [],
+    kind: conflictKind(entry.xy, inProgress),
+    otherCommits: otherLog.get(entry.path) ?? [],
+    path: entry.path,
+  }));
   const generated = generatedPaths(attrs);
   return {
     files: files.map((file) => Object.assign(file, { generated: isLockfile(file.path) || generated.has(file.path) })),

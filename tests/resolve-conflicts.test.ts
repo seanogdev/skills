@@ -1,12 +1,13 @@
 /* eslint-disable import/no-relative-parent-imports -- tests live outside the skill folder */
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 
 import {
+  commitsByPath,
   conflictKind,
   generatedPaths,
   isLockfile,
@@ -234,6 +235,50 @@ test('state.ts reports markers only in files that differ from the base', () => {
     git('switch', '-q', 'feature');
     assert.throws(() => git('merge', 'main'));
     assert.deepEqual(state(dir, 'feature', 'main').markers, ['a.txt:1', 'a.txt:3', 'a.txt:5']);
+  } finally {
+    rmSync(dir, { force: true, recursive: true });
+  }
+});
+
+test('commitsByPath files each commit under every path it touched, newest first', () => {
+  const log = '\0b2 second\n\na.txt\nb.txt\n\0a1 first\n\na.txt\n';
+  assert.deepEqual(
+    commitsByPath(log),
+    new Map([
+      ['a.txt', ['b2 second', 'a1 first']],
+      ['b.txt', ['b2 second']],
+    ]),
+  );
+});
+
+// Each git command state.ts runs, by name, from git's own trace.
+function gitCommands(dir: string, ...args: string[]): string[] {
+  const trace = path.join(dir, '.git', 'trace.json');
+  execFileSync('node', [STATE, ...args], {
+    cwd: dir,
+    env: { ...process.env, GIT_TRACE2_EVENT: trace },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  return readFileSync(trace, 'utf8')
+    .split('\n')
+    .filter(Boolean)
+    .map((line) => JSON.parse(line) as { event: string; name?: string })
+    .flatMap((event) => (event.event === 'cmd_name' && event.name ? [event.name] : []));
+}
+
+test('state.ts reads every conflicted file with one log per side', () => {
+  const { dir, git, write } = repo();
+  try {
+    const files = ['c1', 'c2', 'c3', 'c4'].map((name) => `${name}.txt`);
+    for (const side of ['main', 'feature']) {
+      git('switch', '-q', side);
+      for (const file of files) write(file, `${side}\n`);
+      git('add', '.');
+      git('commit', '-qm', `${side} files`);
+    }
+    assert.throws(() => git('merge', 'main'));
+    const logs = gitCommands(dir, 'feature', 'main').filter((name) => name === 'log');
+    assert.ok(logs.length <= 2, `${logs.length} git log calls`);
   } finally {
     rmSync(dir, { force: true, recursive: true });
   }

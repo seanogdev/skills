@@ -49,6 +49,16 @@ export function parseStatus(output: string): StatusEntry[] {
   return out;
 }
 
+// Reads `git log --format=%x00%h %s --name-only` into each path's one-line commits, newest first.
+export function commitsByPath(log: string): Map<string, string[]> {
+  const out = new Map<string, string[]>();
+  for (const entry of log.split('\0')) {
+    const [summary, ...paths] = entry.split('\n').filter(Boolean);
+    for (const path of paths) out.set(path, [...(out.get(path) ?? []), summary]);
+  }
+  return out;
+}
+
 export function isUnmerged(code: string): boolean {
   return code in UNMERGED;
 }
