@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import path from 'node:path';
 
 import { parseJudgment, tally } from './lib.ts';
 import type { Item, Judgment } from './lib.ts';
@@ -11,11 +11,11 @@ if (!dir || dir === '-h' || dir === '--help') {
   process.exit(dir ? 0 : 2);
 }
 
-const items = JSON.parse(readFileSync(join(dir, 'items.json'), 'utf8')) as Item[];
+const items = JSON.parse(readFileSync(path.join(dir, 'items.json'), 'utf8')) as Item[];
 const judgments: Judgment[] = [];
 const problems: string[] = [];
 for (const file of readdirSync(dir).filter((f) => /^judge-\d+\.jsonl$/u.test(f))) {
-  for (const line of readFileSync(join(dir, file), 'utf8').split('\n')) {
+  for (const line of readFileSync(path.join(dir, file), 'utf8').split('\n')) {
     if (!line.trim()) continue;
     const j = parseJudgment(line);
     if (typeof j === 'string') problems.push(`${file}: ${j}`);

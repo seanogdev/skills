@@ -51,7 +51,8 @@ async function links(f: Fetched, decisions: Decision[]): Promise<{ links: Map<st
   const errors: string[] = [];
   for (const commit of new Set(decisions.flatMap((d) => (d.commit ? [d.commit] : [])))) {
     try {
-      const [short, full] = (await git(['log', '-1', '--format=%h %H', commit])).split(' ');
+      const shas = await git(['log', '-1', '--format=%h %H', commit]);
+      const [short, full] = shas.split(' ');
       if ((await git(['branch', '-r', '--contains', full])) === '') {
         errors.push(`commit ${commit} is not on any remote branch: push it first`);
       }

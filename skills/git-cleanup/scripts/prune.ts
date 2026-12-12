@@ -2,7 +2,7 @@
 
 import { spawnSync } from 'node:child_process';
 import { homedir } from 'node:os';
-import { dirname } from 'node:path';
+import path from 'node:path';
 
 const USAGE = `prune.ts — remove LOCAL branches and their worktrees that are
 fully merged into their head (the PR base branch), plus branches merged into
@@ -158,7 +158,7 @@ if (scope === 'all') {
   const repos = found.out
     .split('\n')
     .filter(Boolean)
-    .map((gitDir) => dirname(gitDir));
+    .map((gitDir) => path.dirname(gitDir));
   console.log(`Found ${repos.length} repositories.`);
   for (const repo of repos) {
     console.log();
@@ -283,13 +283,13 @@ function plan(branch: string): void {
     keep.push(`${branch} (${detail})`);
     return;
   }
-  const path = worktrees.get(branch);
-  if (path && path !== root) {
-    if (git('-C', path, 'status', '--porcelain').out && !forceDirty) {
-      skip.push(`${branch} — worktree has uncommitted changes (${path})`);
+  const worktree = worktrees.get(branch);
+  if (worktree && worktree !== root) {
+    if (git('-C', worktree, 'status', '--porcelain').out && !forceDirty) {
+      skip.push(`${branch} — worktree has uncommitted changes (${worktree})`);
       return;
     }
-    removeWorktrees.push(path);
+    removeWorktrees.push(worktree);
   }
   if (branch === checkedOut) {
     if (git('status', '--porcelain').out && !forceDirty) {

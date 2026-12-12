@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import path from 'node:path';
 import { test } from 'node:test';
 
 import {
@@ -268,14 +268,14 @@ test('decide still acts on a pull request past the deadline', () => {
   assert.equal(decide(facts({ now: 2_000_000_000 })).phase, 'ready');
 });
 
+function threadBy(isResolved: boolean, login: string, url: string) {
+  return { comments: { nodes: [{ author: { __typename: 'User', login }, url }] }, isResolved };
+}
+
 test('toPrFacts lists the open threads whose last comment is mine', () => {
-  const thread = (isResolved: boolean, login: string, url: string) => ({
-    comments: { nodes: [{ author: { __typename: 'User', login }, url }] },
-    isResolved,
-  });
   const pr = gql({
     reviewThreads: {
-      nodes: [thread(false, 'me', 'u1'), thread(true, 'me', 'u2'), thread(false, 'reviewer', 'u3')],
+      nodes: [threadBy(false, 'me', 'u1'), threadBy(true, 'me', 'u2'), threadBy(false, 'reviewer', 'u3')],
     },
   });
   const got = toPrFacts(pr, 'me', noCi);
@@ -397,21 +397,23 @@ test('holdReason flags secrets and files that set rules', () => {
     assert.equal(holdReason(p), undefined, p);
 });
 
+function sh(...args: string[]): string {
+  return execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { encoding: 'utf8' }).trim();
+}
+
 function sandbox() {
-  const dir = mkdtempSync(join(tmpdir(), 'ship-'));
+  const dir = mkdtempSync(path.join(tmpdir(), 'ship-'));
   const home = process.cwd();
-  const sh = (...args: string[]): string =>
-    execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { encoding: 'utf8' }).trim();
   const commit = (file: string, text: string): string => {
-    writeFileSync(join(dir, file), text);
+    writeFileSync(path.join(dir, file), text);
     sh('add', file);
     sh('commit', '-qm', file);
     return sh('rev-parse', 'HEAD');
   };
-  execFileSync('git', ['init', '-q', '--bare', '-b', 'main', join(dir, 'origin.git')]);
+  execFileSync('git', ['init', '-q', '--bare', '-b', 'main', path.join(dir, 'origin.git')]);
   process.chdir(dir);
   sh('init', '-q', '-b', 'main');
-  sh('remote', 'add', 'origin', join(dir, 'origin.git'));
+  sh('remote', 'add', 'origin', path.join(dir, 'origin.git'));
   commit('a.txt', 'a\n');
   sh('push', '-q', 'origin', 'main');
   sh('checkout', '-qb', 'feature');

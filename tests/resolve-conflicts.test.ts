@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import path from 'node:path';
 import { test } from 'node:test';
 
 import {
@@ -114,7 +114,7 @@ test('reviewPlan picks remerge-diff after a merge and range-diff after a rebase'
 });
 
 function repo(): { dir: string; git: (...args: string[]) => string; write: (f: string, s: string) => void } {
-  const dir = mkdtempSync(join(tmpdir(), 'resolve-conflicts-'));
+  const dir = mkdtempSync(path.join(tmpdir(), 'resolve-conflicts-'));
   const git = (...args: string[]) =>
     execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', ...args], {
       cwd: dir,
@@ -122,7 +122,7 @@ function repo(): { dir: string; git: (...args: string[]) => string; write: (f: s
       stdio: ['ignore', 'pipe', 'pipe'],
     }).trim();
   const write = (f: string, s: string) => {
-    writeFileSync(join(dir, f), s);
+    writeFileSync(path.join(dir, f), s);
   };
   git('init', '-q', '-b', 'main');
   write('a.txt', 'one\n');
@@ -174,7 +174,7 @@ test('state.ts reads a merge conflict from the branch side', () => {
     assert.equal(s.history, null);
 
     git('rm', '-q', 'gone.txt');
-    writeFileSync(join(dir, 'a.txt'), 'both\n');
+    writeFileSync(path.join(dir, 'a.txt'), 'both\n');
     git('add', 'a.txt');
     git('commit', '-q', '--no-edit');
     const after = state(dir, 'feature', 'main', '--since', old);

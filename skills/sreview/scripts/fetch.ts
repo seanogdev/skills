@@ -155,7 +155,8 @@ async function related(ref: Ref) {
   }
 }
 
-async function mergedCount(repo: string, login: string): Promise<number | undefined> {
+async function mergedCount(repo: string, login: string | undefined): Promise<number | undefined> {
+  if (!login) return undefined;
   try {
     const data = await graphql<{ search: { issueCount: number } }>(
       'query($q:String!) { search(query:$q, type:ISSUE, first:0) { issueCount } }',
@@ -224,7 +225,7 @@ try {
   const author = pr.author?.login;
   const [relatedItems, authorMergedPRs] = await Promise.all([
     Promise.all(refs.slice(0, MAX_RELATED).map(async (r) => related(r))),
-    author ? mergedCount(self, author) : undefined,
+    mergedCount(self, author),
   ]);
 
   const out = {

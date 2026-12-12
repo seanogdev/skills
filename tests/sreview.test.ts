@@ -26,8 +26,8 @@ test('refsIn finds #n, owner/repo#n and URLs once each, in order', () => {
   ]);
 });
 
-test('lastReview takes my newest submitted review with a commit', () => {
-  const r = (over: Partial<Review>): Review => ({
+function review(over: Partial<Review>): Review {
+  return {
     author: 'me',
     body: '',
     commit: 'c1',
@@ -35,12 +35,15 @@ test('lastReview takes my newest submitted review with a commit', () => {
     submittedAt: '2026-01-01T00:00:00Z',
     url: 'u1',
     ...over,
-  });
+  };
+}
+
+test('lastReview takes my newest submitted review with a commit', () => {
   const reviews = [
-    r({ url: 'old' }),
-    r({ submittedAt: '2026-03-01T00:00:00Z', url: 'newest' }),
-    r({ author: 'them', submittedAt: '2026-04-01T00:00:00Z', url: 'theirs' }),
-    r({ state: 'PENDING', submittedAt: undefined, url: 'pending' }),
+    review({ url: 'old' }),
+    review({ submittedAt: '2026-03-01T00:00:00Z', url: 'newest' }),
+    review({ author: 'them', submittedAt: '2026-04-01T00:00:00Z', url: 'theirs' }),
+    review({ state: 'PENDING', submittedAt: undefined, url: 'pending' }),
   ];
   assert.equal(lastReview(reviews, 'me')?.url, 'newest');
   assert.equal(lastReview(reviews, 'nobody'), undefined);
@@ -83,25 +86,36 @@ test('commentableLines maps each side to its hunk', () => {
   assert.equal(commentableLines().RIGHT.size, 0);
 });
 
+function draftComment(over: Partial<DraftComment>): DraftComment {
+  return { body: 'x', line: 11, path: 'a.ts', ...over };
+}
+
 test('place keeps anchored comments inline and moves the rest', () => {
   const files = new Map<string, Commentable>([['a.ts', commentableLines(PATCH)]]);
-  const c = (over: Partial<DraftComment>): DraftComment => ({ body: 'x', line: 11, path: 'a.ts', ...over });
-  const ok = [c({}), c({ line: 13, startLine: 10 }), c({ line: 11, side: 'LEFT' })];
-  const bad = [c({ line: 30 }), c({ path: 'b.ts' }), c({ line: 41, startLine: 13 }), c({ line: 13, side: 'LEFT' })];
+  const ok = [draftComment({}), draftComment({ line: 13, startLine: 10 }), draftComment({ line: 11, side: 'LEFT' })];
+  const bad = [
+    draftComment({ line: 30 }),
+    draftComment({ path: 'b.ts' }),
+    draftComment({ line: 41, startLine: 13 }),
+    draftComment({ line: 13, side: 'LEFT' }),
+  ];
   const { inline, moved } = place([...ok, ...bad], files);
   assert.deepEqual(inline, ok);
   assert.deepEqual(moved, bad);
 });
 
+function errorsFor(comment: object): string {
+  return draftErrors({ body: '', comments: [comment] }).join('\n');
+}
+
 test('draftErrors checks the shape of every comment', () => {
   assert.match(draftErrors({ comments: [] })[0], /must be/u);
   assert.deepEqual(draftErrors({ body: '', comments: [{ body: 'x', line: 1, path: 'a' }] }), []);
-  const errs = (c: object) => draftErrors({ body: '', comments: [c] }).join('\n');
-  assert.match(errs({ body: 'x', line: 0, path: 'a' }), /positive integer/u);
-  assert.match(errs({ body: 'x', line: 3, path: 'a', startLine: 3 }), /startLine/u);
-  assert.match(errs({ body: ' ', line: 3, path: 'a' }), /needs a body/u);
-  assert.match(errs({ body: 'x', line: 3, path: 'a', side: 'UP' }), /side must be/u);
-  assert.match(errs({ body: '```suggestion\ny\n```', line: 3, path: 'a', side: 'LEFT' }), /RIGHT-side/u);
+  assert.match(errorsFor({ body: 'x', line: 0, path: 'a' }), /positive integer/u);
+  assert.match(errorsFor({ body: 'x', line: 3, path: 'a', startLine: 3 }), /startLine/u);
+  assert.match(errorsFor({ body: ' ', line: 3, path: 'a' }), /needs a body/u);
+  assert.match(errorsFor({ body: 'x', line: 3, path: 'a', side: 'UP' }), /side must be/u);
+  assert.match(errorsFor({ body: '```suggestion\ny\n```', line: 3, path: 'a', side: 'LEFT' }), /RIGHT-side/u);
 });
 
 test('bodyWithMoved names each moved comment and drops its suggestion fence', () => {

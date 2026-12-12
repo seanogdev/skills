@@ -79,7 +79,8 @@ async function readPr(target: string | undefined, wait: boolean): Promise<Pr | u
 
 async function gitPaths(...names: string[]): Promise<string[]> {
   const args = names.flatMap((n) => ['--git-path', n]);
-  return (await git(['rev-parse', '--path-format=absolute', ...args])).split('\n');
+  const paths = await git(['rev-parse', '--path-format=absolute', ...args]);
+  return paths.split('\n');
 }
 
 async function operation(): Promise<Operation | undefined> {
@@ -116,8 +117,11 @@ async function conflicts(op: Operation) {
   ]);
   const entries = parseStatus(status).filter((e) => isUnmerged(e.xy));
   if (entries.length === 0) return { files: [], mergeBase, refs };
-  const log = async (ref: string, path: string) =>
-    mergeBase ? (await git(['log', '--oneline', `${mergeBase}..${ref}`, '--', path])).split('\n').filter(Boolean) : [];
+  const log = async (ref: string, path: string) => {
+    if (!mergeBase) return [];
+    const commits = await git(['log', '--oneline', `${mergeBase}..${ref}`, '--', path]);
+    return commits.split('\n').filter(Boolean);
+  };
   const [attrs, files] = await Promise.all([
     git(['check-attr', '-z', 'linguist-generated', '--', ...entries.map((e) => e.path)]),
     Promise.all(
@@ -148,7 +152,8 @@ async function forcePushes(pr: Pr): Promise<number | undefined> {
   return counts === undefined ? undefined : counts.split('\n').reduce((n, c) => n + Number(c || 0), 0);
 }
 
-async function history(base: string | undefined, pr: Pr | undefined) {
+async function history(wanted: boolean, base: string | undefined, pr: Pr | undefined) {
+  if (!wanted) return null;
   const [merges, pushes] = await Promise.all([
     base ? attempt(async () => git(['rev-list', '--merges', '--count', `origin/${base}..HEAD`])) : undefined,
     pr ? forcePushes(pr) : undefined,
@@ -157,12 +162,11 @@ async function history(base: string | undefined, pr: Pr | undefined) {
   return { forcePushes: pushes ?? null, mergesFromBase, suggested: suggestStrategy(mergesFromBase, pushes) };
 }
 
-async function review(since: string) {
+async function review(since: string | undefined) {
+  if (since === undefined) return null;
   const isAncestor = (await attempt(async () => git(['merge-base', '--is-ancestor', since, 'HEAD']))) !== undefined;
-  const merges = isAncestor
-    ? (await git(['rev-list', '--merges', '--first-parent', `${since}..HEAD`])).split('\n')
-    : [];
-  const oldest = merges.filter(Boolean).at(-1);
+  const merges = isAncestor ? await git(['rev-list', '--merges', '--first-parent', `${since}..HEAD`]) : '';
+  const oldest = merges.split('\n').findLast(Boolean);
   return reviewPlan(since, isAncestor, oldest && (await git(['rev-parse', '--short', oldest])));
 }
 
@@ -205,8 +209,8 @@ try {
         markers(),
         dirty(),
         git(['rev-parse', 'HEAD']),
-        args.history ? history(base, pr) : undefined,
-        args.since ? review(args.since) : undefined,
+        history(Boolean(args.history), base, pr),
+        review(args.since),
       ])
     : [];
   const state = op ? await conflicts(op) : undefined;

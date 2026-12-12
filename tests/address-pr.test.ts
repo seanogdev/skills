@@ -175,12 +175,15 @@ test('jobOf reads run and job ids from a check link', () => {
   assert.deepEqual(jobOf('https://ci.example.com/build/9'), {});
 });
 
+function check(bucket: Check['bucket']): Check {
+  return { bucket, link: '', name: bucket, workflow: '' };
+}
+
 test('checksState puts pending before failed, and failed before passed', () => {
-  const c = (bucket: Check['bucket']): Check => ({ bucket, link: '', name: bucket, workflow: '' });
   assert.equal(checksState([]), 'none');
-  assert.equal(checksState([c('fail'), c('pending')]), 'pending');
-  assert.equal(checksState([c('pass'), c('cancel')]), 'failed');
-  assert.equal(checksState([c('pass'), c('skipping')]), 'passed');
+  assert.equal(checksState([check('fail'), check('pending')]), 'pending');
+  assert.equal(checksState([check('pass'), check('cancel')]), 'failed');
+  assert.equal(checksState([check('pass'), check('skipping')]), 'passed');
 });
 
 test('rounds sends replies first, then votes and closes, then old reply comments', () => {
@@ -194,11 +197,10 @@ test('rounds sends replies first, then votes and closes, then old reply comments
     ],
     new Map(),
   );
-  assert.deepEqual(rounds(actions).map(kinds), [
-    ['thread-reply:T1'],
-    ['vote:T1', 'resolve:T1', 'hide:C1'],
-    ['hide:M1'],
-  ]);
+  assert.deepEqual(
+    rounds(actions).map((r) => kinds(r)),
+    [['thread-reply:T1'], ['vote:T1', 'resolve:T1', 'hide:C1'], ['hide:M1']],
+  );
 });
 
 test('blocked holds back the vote and close of an item whose reply failed', () => {
@@ -256,10 +258,13 @@ test('blocked holds back the vote on a resolved thread whose reply failed', () =
   );
 });
 
+function reply(author: string, id: string, reacted = false) {
+  return { author, id, reacted };
+}
+
 test('unseenReplyId keeps a resolved thread only for an unreacted reviewer reply after mine', () => {
-  const c = (author: string, id: string, reacted = false) => ({ author, id, reacted });
-  assert.equal(unseenReplyId('me', [c('rev', 'a'), c('me', 'b'), c('rev', 'c')]), 'c');
-  assert.equal(unseenReplyId('me', [c('rev', 'a'), c('me', 'b'), c('rev', 'c', true)]), undefined);
-  assert.equal(unseenReplyId('me', [c('rev', 'a'), c('rev', 'b')]), undefined);
-  assert.equal(unseenReplyId('me', [c('rev', 'a'), c('me', 'b')]), undefined);
+  assert.equal(unseenReplyId('me', [reply('rev', 'a'), reply('me', 'b'), reply('rev', 'c')]), 'c');
+  assert.equal(unseenReplyId('me', [reply('rev', 'a'), reply('me', 'b'), reply('rev', 'c', true)]), undefined);
+  assert.equal(unseenReplyId('me', [reply('rev', 'a'), reply('rev', 'b')]), undefined);
+  assert.equal(unseenReplyId('me', [reply('rev', 'a'), reply('me', 'b')]), undefined);
 });

@@ -5,7 +5,7 @@
 
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import path from 'node:path';
 
 import {
   bodyWithMoved,
@@ -27,7 +27,7 @@ function die(msg: string): never {
 try {
   const args = process.argv.slice(2);
   const dryRun = args.includes('--dry-run');
-  const [fetchPath] = args.filter((a) => a !== '--dry-run');
+  const fetchPath = args.find((a) => a !== '--dry-run');
   if (fetchPath === undefined || fetchPath === '-h' || fetchPath === '--help') {
     console.error('usage: post.ts [--dry-run] <fetch.json> < draft.json');
     process.exit(2);
@@ -62,8 +62,8 @@ try {
     console.log(JSON.stringify(payload, undefined, 2));
     process.exit(0);
   }
-  const dir = mkdtempSync(join(tmpdir(), 'sreview-'));
-  const input = join(dir, 'review.json');
+  const dir = mkdtempSync(path.join(tmpdir(), 'sreview-'));
+  const input = path.join(dir, 'review.json');
   writeFileSync(input, JSON.stringify(payload));
   let posted: string;
   try {

@@ -277,7 +277,8 @@ export async function reviewRange(
   const known = since !== null && (await attempt(async () => git(['rev-parse', '--verify', `${since}^{commit}`])));
   if (since === null || !known) return whole;
   const mergeBase = await git(['merge-base', `origin/${base}`, head]);
-  const tree = (await mergeTree(mergeBase, since)).split('\n')[0] ?? '';
+  const merged = await mergeTree(mergeBase, since);
+  const tree = merged.split('\n')[0] ?? '';
   // Nothing changed since a review with findings: review the whole branch again.
   if (tree === (await git(['rev-parse', 'HEAD^{tree}']))) return whole;
   return { range: `${tree} ${head}`, since };

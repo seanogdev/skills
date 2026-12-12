@@ -10,7 +10,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
-import { dirname, join } from 'node:path';
+import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { parseArgs } from 'node:util';
 
@@ -112,8 +112,8 @@ interface RecordRef {
 }
 
 function recordPath(r: RecordRef): string {
-  const cache = process.env.XDG_CACHE_HOME || join(homedir(), '.cache');
-  return join(cache, 'ship', r.owner, r.repo, `${r.name}.json`);
+  const cache = process.env.XDG_CACHE_HOME || path.join(homedir(), '.cache');
+  return path.join(cache, 'ship', r.owner, r.repo, `${r.name}.json`);
 }
 
 async function readRecord(refs: RecordRef[]): Promise<ReviewRecord> {
@@ -139,7 +139,8 @@ async function recordRefs(ref: PrRef | undefined, branch: string, onBase: boolea
 async function diffId(base: string): Promise<string> {
   const diff = await git(['diff', `origin/${base}...HEAD`], { raw: true });
   if (diff === '') return '';
-  return (await gitWithInput(['patch-id', '--stable'], diff)).split(' ')[0] ?? '';
+  const patchId = await gitWithInput(['patch-id', '--stable'], diff);
+  return patchId.split(' ')[0] ?? '';
 }
 
 async function resolveBase(baseArg: string | undefined, viewed: ViewedPr | undefined): Promise<string> {
@@ -221,7 +222,7 @@ function report(g: Gathered, facts = g.facts): number {
     diffId: facts.diffId,
     pr: prSummary(g, facts.pr),
     reviewRounds: facts.review.rounds,
-    template: TEMPLATES.find((t) => existsSync(join(g.root, t))) ?? null,
+    template: TEMPLATES.find((t) => existsSync(path.join(g.root, t))) ?? null,
   };
   console.log(JSON.stringify(output, null, 2));
   return decision.exit;
@@ -269,7 +270,7 @@ interface PrContent {
 
 function prContent(values: { attach?: string[]; 'body-file'?: string; title?: string }): PrContent {
   const attach = values.attach ?? [];
-  const missing = attach.map((attachment) => attachment.split('#')[0] ?? '').filter((path) => !existsSync(path));
+  const missing = attach.map((attachment) => attachment.split('#')[0] ?? '').filter((file) => !existsSync(file));
   if (missing.length > 0) die(`--attach: no file at ${missing.join(', ')}`);
   const bodyFile = values['body-file'];
   if (bodyFile !== undefined && (!existsSync(bodyFile) || readFileSync(bodyFile, 'utf8').trim() === '')) {
@@ -352,8 +353,7 @@ async function publish(args: string[]): Promise<void> {
   }
 
   const created = (await openPr(branch)) === undefined;
-  if (created) await createPr(base, branch, content);
-  else await editPr(branch, content);
+  await (created ? createPr(base, branch, content) : editPr(branch, content));
   const url = await waitForHead(branch);
   const { facts, record } = await gather(base);
   if (record && facts.review.rounds > 0) await writeRecord(record, { ...facts.review, rounds: 0 });
@@ -361,9 +361,9 @@ async function publish(args: string[]): Promise<void> {
 }
 
 async function writeRecord(ref: RecordRef, record: ReviewRecord): Promise<void> {
-  const path = recordPath(ref);
-  await mkdir(dirname(path), { recursive: true });
-  await writeFile(path, `${JSON.stringify(record, null, 2)}\n`);
+  const file = recordPath(ref);
+  await mkdir(path.dirname(file), { recursive: true });
+  await writeFile(file, `${JSON.stringify(record, null, 2)}\n`);
 }
 
 async function recordReview(ref: RecordRef, record: ReviewRecord, diff: string, clean: boolean): Promise<void> {

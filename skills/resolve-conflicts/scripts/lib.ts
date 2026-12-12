@@ -121,7 +121,8 @@ export function parseArgs(argv: string[]): Args {
     }
   }
   if (rest.length > 2) throw new Error(`too many arguments: ${rest.join(' ')}`);
-  [out.target, out.base] = rest;
+  out.target = rest[0];
+  out.base = rest[1];
   return out;
 }
 

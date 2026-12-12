@@ -2,7 +2,7 @@
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import path from 'node:path';
 
 import { buildItems, chunk, hasSignal, renderItem, silentFixes } from './lib.ts';
 import type { GqlPr, Item } from './lib.ts';
@@ -70,16 +70,16 @@ for (;;) {
 }
 
 const items: Item[] = prs.flatMap((pr) => buildItems(pr, me));
-const dir = mkdtempSync(join(tmpdir(), 'address-pr-feedback-'));
-writeFileSync(join(dir, 'items.json'), JSON.stringify(items, undefined, 2));
+const dir = mkdtempSync(path.join(tmpdir(), 'address-pr-feedback-'));
+writeFileSync(path.join(dir, 'items.json'), JSON.stringify(items, undefined, 2));
 const batches = chunk(items.filter((i) => hasSignal(i)), batch);
 for (const [i, group] of batches.entries()) {
-  writeFileSync(join(dir, `judge-${i + 1}.md`), group.map((item) => renderItem(item)).join('\n\n---\n\n'));
+  writeFileSync(path.join(dir, `judge-${i + 1}.md`), group.map((item) => renderItem(item)).join('\n\n---\n\n'));
 }
 const audit = silentFixes(items, Number(arg('audit', '20')));
-writeFileSync(join(dir, 'audit.md'), audit.map((item) => renderItem(item)).join('\n\n---\n\n'));
+writeFileSync(path.join(dir, 'audit.md'), audit.map((item) => renderItem(item)).join('\n\n---\n\n'));
 
-const count = (pred: (i: Item) => boolean) => items.filter(pred).length;
+const count = (pred: (i: Item) => boolean) => items.filter((i) => pred(i)).length;
 console.log(
   [
     `dir: ${dir}`,
