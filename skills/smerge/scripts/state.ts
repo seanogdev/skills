@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Read where a branch update stands: the branch, its checkout, its base, the git operation in progress,
 // each conflicted file with both sides named in branch/other terms, and the markers left in tracked files.
-// Usage: state.ts [PR number, url or branch] [base] [--since <old head>]
+// Usage: state.ts [PR number, url or branch] [base] [--since <old head>] [--history] [--wait-mergeable]
 
 import { execFile } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
