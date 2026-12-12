@@ -79,7 +79,9 @@ for (const [i, group] of batches.entries()) {
 const audit = silentFixes(items, Number(arg('audit', '20')));
 writeFileSync(path.join(dir, 'audit.md'), audit.map((item) => renderItem(item)).join('\n\n---\n\n'));
 
-const count = (pred: (i: Item) => boolean) => items.filter((i) => pred(i)).length;
+function count(pred: (i: Item) => boolean): number {
+  return items.filter((i) => pred(i)).length;
+}
 console.log(
   [
     `dir: ${dir}`,

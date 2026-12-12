@@ -1,6 +1,7 @@
 /* eslint-disable import/no-relative-parent-imports -- tests live outside the skill folder */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { setTimeout as sleep } from 'node:timers/promises';
 
 import {
   answeredUrls,
@@ -52,7 +53,9 @@ function fetched(over: Partial<Fetched> = {}): Fetched {
   };
 }
 
-const kinds = (actions: Action[]) => actions.map((a) => `${a.kind}:${'id' in a ? a.id : ''}`);
+function kinds(actions: Action[]): string[] {
+  return actions.map((a) => `${a.kind}:${'id' in a ? a.id : ''}`);
+}
 
 test('validateDecisions refuses unknown ids, duplicates and bad outcomes', () => {
   const f = fetched({ threads: [thread('T1')] });
@@ -71,7 +74,9 @@ test('validateDecisions refuses unknown ids, duplicates and bad outcomes', () =>
 
 test('validateDecisions checks body, label, outdated and sha rules', () => {
   const f = fetched({ conversation: [comment('C1')], threads: [thread('T1'), thread('T2', { isOutdated: true })] });
-  const err = (d: Decision) => validateDecisions(f, [d]);
+  function err(d: Decision): string[] {
+    return validateDecisions(f, [d]);
+  }
   assert.match(err({ id: 'T1', outcome: 'fixed' })[0], /needs a body/u);
   assert.match(err({ body: 'no', id: 'T1', outcome: 'settled' })[0], /no reply/u);
   assert.match(err({ body: 'x', id: 'T1', outcome: 'outdated' })[0], /outdated thread/u);
@@ -133,21 +138,21 @@ test('planActions groups review and conversation replies into one comment', () =
     ],
     new Map(),
   );
-  const [reply] = actions;
-  assert.equal(reply.kind, 'comment');
+  const [posted] = actions;
+  assert.equal(posted.kind, 'comment');
   assert.equal(
-    reply.kind === 'comment' && reply.body,
+    posted.kind === 'comment' && posted.body,
     `- Re [naming](${URL}#R1): Fixed.\n- Re [perf](${URL}#C1): Which file?`,
   );
   assert.deepEqual(kinds(actions.slice(1)), ['vote:R1', 'hide:R1']);
-  assert.equal(reply.kind === 'comment' && hidesNewComment(reply, actions), false);
+  assert.equal(posted.kind === 'comment' && hidesNewComment(posted, actions), false);
 });
 
 test('hidesNewComment hides the new reply once everything it answers is hidden', () => {
   const f = fetched({ reviews: [comment('R1')] });
   const actions = planActions(f, [{ body: 'Fixed.', id: 'R1', label: 'x', outcome: 'fixed' }], new Map());
-  const reply = actions[0];
-  assert.ok(reply.kind === 'comment' && hidesNewComment(reply, actions));
+  const [posted] = actions;
+  assert.ok(posted.kind === 'comment' && hidesNewComment(posted, actions));
 });
 
 test('planActions settles a bot tally comment without a reply or a vote', () => {
@@ -226,9 +231,7 @@ test('pool keeps at most the limit in flight and keeps the order of results', as
   const out = await pool([5, 1, 4, 2, 3], 2, async (n) => {
     running += 1;
     peak = Math.max(peak, running);
-    await new Promise((r) => {
-      setTimeout(r, n);
-    });
+    await sleep(n);
     running -= 1;
     return n * 10;
   });

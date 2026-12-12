@@ -120,6 +120,29 @@ function feedback(c: Voteable) {
   return { author: c.author?.login, body: c.body, id: c.id, isBot: isBot(c), url: c.url, userVotes: votes(c) };
 }
 
+async function read(owner: string, repo: string, number: string): Promise<Response['data']> {
+  return (
+    JSON.parse(
+      await gh([
+        'api',
+        'graphql',
+        '-f',
+        `owner=${owner}`,
+        '-f',
+        `repo=${repo}`,
+        '-F',
+        `number=${number}`,
+        '-f',
+        `query=${QUERY}`,
+      ]),
+    ) as Response
+  ).data;
+}
+
+function waiting(data: Response['data']): boolean {
+  return data.repository.pullRequest.state === 'OPEN' && data.repository.pullRequest.mergeable === 'UNKNOWN';
+}
+
 // die() throws; this is the one place that turns it into the process exit a
 // CLI entrypoint is allowed to make directly (unicorn/no-process-exit only
 // flags exits buried inside library functions, not top-level script code).
@@ -150,31 +173,14 @@ try {
   if (!owner || !repo || !number) die(`cannot read owner/repo/number out of ${url}`);
 
   // REST does not expose thread resolution state, so all three sources come over GraphQL in one read.
-  const read = async () =>
-    (
-      JSON.parse(
-        await gh([
-          'api',
-          'graphql',
-          '-f',
-          `owner=${owner}`,
-          '-f',
-          `repo=${repo}`,
-          '-F',
-          `number=${number}`,
-          '-f',
-          `query=${QUERY}`,
-        ]),
-      ) as Response
-    ).data;
-  let data = await read();
+  let data = await read(owner, repo, number);
   // GitHub answers UNKNOWN for a few seconds after a push while it computes mergeability, and always
   // for a merged or closed PR, so only an open one is worth waiting for.
-  const waiting = () =>
-    data.repository.pullRequest.state === 'OPEN' && data.repository.pullRequest.mergeable === 'UNKNOWN';
-  for (let i = 0; i < UNKNOWN_RETRIES && waiting(); i++) {
+  for (let i = 0; i < UNKNOWN_RETRIES && waiting(data); i += 1) {
+    // eslint-disable-next-line no-await-in-loop -- polling: each wait gives GitHub time to compute mergeability
     await setTimeout(UNKNOWN_WAIT_MS);
-    data = await read();
+    // eslint-disable-next-line no-await-in-loop -- polling: each read depends on the wait before it
+    data = await read(owner, repo, number);
   }
   const { viewer, repository } = data;
   const pr = repository.pullRequest;

@@ -16,10 +16,11 @@ const judgments: Judgment[] = [];
 const problems: string[] = [];
 for (const file of readdirSync(dir).filter((f) => /^judge-\d+\.jsonl$/u.test(f))) {
   for (const line of readFileSync(path.join(dir, file), 'utf8').split('\n')) {
-    if (!line.trim()) continue;
-    const j = parseJudgment(line);
-    if (typeof j === 'string') problems.push(`${file}: ${j}`);
-    else judgments.push(j);
+    if (line.trim()) {
+      const j = parseJudgment(line);
+      if (typeof j === 'string') problems.push(`${file}: ${j}`);
+      else judgments.push(j);
+    }
   }
 }
 

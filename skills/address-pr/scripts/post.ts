@@ -3,7 +3,9 @@
 // Usage: post.ts <fetch.json> < decisions.json
 
 import { execFile } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { promisify } from 'node:util';
 
 import {
@@ -31,14 +33,15 @@ const MINIMIZE =
 const RESOLVE = 'mutation($id:ID!){resolveReviewThread(input:{threadId:$id}){thread{isResolved}}}';
 const REACT = 'mutation($id:ID!,$c:ReactionContent!){addReaction(input:{subjectId:$id,content:$c}){reaction{content}}}';
 
-async function ghInput(args: string[], input: string): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const child = execFile('gh', args, { maxBuffer: 64 * 1024 * 1024 }, (error, stdout, stderr) => {
-      if (error) reject(Object.assign(error, { stderr }));
-      else resolve(stdout.trim());
-    });
-    child.stdin?.end(input);
-  });
+async function postBody(endpoint: string, body: string): Promise<string> {
+  const dir = mkdtempSync(path.join(tmpdir(), 'address-pr-'));
+  const input = path.join(dir, 'body.md');
+  writeFileSync(input, body);
+  try {
+    return await gh(['api', endpoint, '-F', `body=@${input}`, '--jq', '.node_id']);
+  } finally {
+    rmSync(dir, { force: true, recursive: true });
+  }
 }
 
 async function git(args: string[]): Promise<string> {
@@ -47,43 +50,35 @@ async function git(args: string[]): Promise<string> {
 }
 
 async function links(f: Fetched, decisions: Decision[]): Promise<{ links: Map<string, string>; errors: string[] }> {
-  const out = new Map<string, string>();
-  const errors: string[] = [];
-  for (const commit of new Set(decisions.flatMap((d) => (d.commit ? [d.commit] : [])))) {
-    try {
-      const shas = await git(['log', '-1', '--format=%h %H', commit]);
-      const [short, full] = shas.split(' ');
-      if ((await git(['branch', '-r', '--contains', full])) === '') {
-        errors.push(`commit ${commit} is not on any remote branch: push it first`);
+  const commits = [...new Set(decisions.flatMap((d) => (d.commit ? [d.commit] : [])))];
+  const results = await Promise.all(
+    commits.map(async (commit): Promise<{ commit: string; errors: string[]; link?: string }> => {
+      try {
+        const shas = await git(['log', '-1', '--format=%h %H', commit]);
+        const [short, full] = shas.split(' ');
+        const onRemote = (await git(['branch', '-r', '--contains', full])) !== '';
+        return {
+          commit,
+          errors: onRemote ? [] : [`commit ${commit} is not on any remote branch: push it first`],
+          link: commitLink(f.repo, short, full),
+        };
+      } catch (error) {
+        return { commit, errors: [`commit ${commit}: ${errText(error)}`] };
       }
-      out.set(commit, commitLink(f.repo, short, full));
-    } catch (error) {
-      errors.push(`commit ${commit}: ${errText(error)}`);
-    }
-  }
-  return { errors, links: out };
+    }),
+  );
+  const out = new Map<string, string>();
+  for (const r of results) if (r.link !== undefined) out.set(r.commit, r.link);
+  return { errors: results.flatMap((r) => r.errors), links: out };
 }
 
 async function act(f: Fetched, a: Action): Promise<string> {
   switch (a.kind) {
     case 'thread-reply': {
-      return ghInput(
-        [
-          'api',
-          `repos/${f.repo}/pulls/${f.number}/comments/${a.databaseId}/replies`,
-          '-F',
-          'body=@-',
-          '--jq',
-          '.node_id',
-        ],
-        a.body,
-      );
+      return postBody(`repos/${f.repo}/pulls/${f.number}/comments/${a.databaseId}/replies`, a.body);
     }
     case 'comment': {
-      return ghInput(
-        ['api', `repos/${f.repo}/issues/${f.number}/comments`, '-F', 'body=@-', '--jq', '.node_id'],
-        a.body,
-      );
+      return postBody(`repos/${f.repo}/issues/${f.number}/comments`, a.body);
     }
     case 'vote': {
       return gh(['api', 'graphql', '-f', `query=${REACT}`, '-f', `id=${a.subject}`, '-f', `c=${a.content}`]);
@@ -93,6 +88,10 @@ async function act(f: Fetched, a: Action): Promise<string> {
     }
     case 'hide': {
       return gh(['api', 'graphql', '-f', `query=${MINIMIZE}`, '-f', `id=${a.id}`]);
+    }
+    default: {
+      const unknown: never = a;
+      throw new Error(`unknown action: ${JSON.stringify(unknown)}`);
     }
   }
 }
@@ -124,24 +123,26 @@ const actions = planActions(fetched, decisions, linked.links);
 const done = new Set<Action>();
 const failed: Action[] = [];
 let reply: { id: string; action: Extract<Action, { kind: 'comment' }> } | undefined;
+async function write(a: Action, skip: ReturnType<typeof unanswered>): Promise<void> {
+  if (blocked(a, skip)) {
+    console.log(`skipped ${name(a)}: its reply failed`);
+    failed.push(a);
+    return;
+  }
+  try {
+    const created = await act(fetched, a);
+    if (a.kind === 'comment' && created) reply = { action: a, id: created };
+    done.add(a);
+    console.log(`ok      ${name(a)}`);
+  } catch (error) {
+    failed.push(a);
+    console.log(`failed  ${name(a)}: ${errText(error)}`);
+  }
+}
 for (const round of rounds(actions)) {
   const skip = unanswered(failed);
-  await pool(round, WRITES_AT_ONCE, async (a) => {
-    if (blocked(a, skip)) {
-      console.log(`skipped ${name(a)}: its reply failed`);
-      failed.push(a);
-      return;
-    }
-    try {
-      const created = await act(fetched, a);
-      if (a.kind === 'comment' && created) reply = { action: a, id: created };
-      done.add(a);
-      console.log(`ok      ${name(a)}`);
-    } catch (error) {
-      failed.push(a);
-      console.log(`failed  ${name(a)}: ${errText(error)}`);
-    }
-  });
+  // eslint-disable-next-line no-await-in-loop -- each round needs the one before it done: nothing closes an item whose reply failed
+  await pool(round, WRITES_AT_ONCE, async (a) => write(a, skip));
 }
 if (
   reply &&

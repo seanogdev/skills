@@ -71,17 +71,17 @@ export interface Judgment {
   reason: string;
 }
 
-const SHA = /\/commit\/([0-9a-f]{7,40})/giu;
-const RE_LINK = /^\s*[-*]\s*Re \[[^\]]*\]\((https:\/\/github\.com\/[^)\s]+)\)/gimu;
+const SHA = /\/commit\/(?<sha>[0-9a-f]{7,40})/giu;
+const RE_LINK = /^\s*[-*]\s*Re \[[^\]]*\]\((?<url>https:\/\/github\.com\/[^)\s]+)\)/gimu;
 
 export function linkedShas(body: string): string[] {
-  return [...new Set([...body.matchAll(SHA)].map((m) => m[1].slice(0, 7)))];
+  return [...new Set([...body.matchAll(SHA)].map((m) => m.groups!.sha.slice(0, 7)))];
 }
 
 export function answeredUrls(body: string): { url: string; line: string }[] {
   return body
     .split('\n')
-    .flatMap((line) => [...`${line}\n`.matchAll(RE_LINK)].map((m) => ({ line: line.trim(), url: m[1] })));
+    .flatMap((line) => [...`${line}\n`.matchAll(RE_LINK)].map((m) => ({ line: line.trim(), url: m.groups!.url })));
 }
 
 function isBot(c: GqlComment): boolean {
@@ -261,9 +261,9 @@ export function parseJudgment(line: string): Judgment | string {
   }
   const j = raw as Partial<Judgment>;
   if (typeof j.url !== 'string') return `no url: ${line.slice(0, 80)}`;
-  if (!OUTCOMES.includes(j.outcome as Judgment['outcome'])) return `${j.url}: bad outcome ${String(j.outcome)}`;
-  if (!RESPONSES.includes(j.response as Judgment['response'])) return `${j.url}: bad response ${String(j.response)}`;
-  if (!CAUSES.includes(j.cause as Judgment['cause'])) return `${j.url}: bad cause ${String(j.cause)}`;
+  if (!OUTCOMES.includes(j.outcome!)) return `${j.url}: bad outcome ${String(j.outcome)}`;
+  if (!RESPONSES.includes(j.response!)) return `${j.url}: bad response ${String(j.response)}`;
+  if (!CAUSES.includes(j.cause!)) return `${j.url}: bad cause ${String(j.cause)}`;
   if (typeof j.reason !== 'string') return `${j.url}: no reason`;
   return j as Judgment;
 }
@@ -284,14 +284,16 @@ export function tally(items: Item[], judgments: Judgment[]): Tally {
 
   for (const j of judged.values()) {
     const item = itemByUrl.get(j.url);
-    if (!item) continue;
-    byOutcome[j.outcome] ??= {};
-    byOutcome[j.outcome][j.response] = (byOutcome[j.outcome][j.response] ?? 0) + 1;
-    if (j.response === 'accepted' || j.response === 'silent' || j.cause === 'none') continue;
-    const entry = causeMap.get(j.cause) ?? { items: [], reasons: [] };
-    entry.items.push(item);
-    entry.reasons.push(`${j.response} · ${j.reason} · ${j.url}`);
-    causeMap.set(j.cause, entry);
+    if (item) {
+      byOutcome[j.outcome] ??= {};
+      byOutcome[j.outcome][j.response] = (byOutcome[j.outcome][j.response] ?? 0) + 1;
+      if (j.response !== 'accepted' && j.response !== 'silent' && j.cause !== 'none') {
+        const entry = causeMap.get(j.cause) ?? { items: [], reasons: [] };
+        entry.items.push(item);
+        entry.reasons.push(`${j.response} · ${j.reason} · ${j.url}`);
+        causeMap.set(j.cause, entry);
+      }
+    }
   }
 
   return {

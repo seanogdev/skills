@@ -145,10 +145,10 @@ function vote(d: Decision, item: Thread | Feedback): 'THUMBS_UP' | 'THUMBS_DOWN'
   return undefined;
 }
 
-export const RE_LINE = /^- Re \[[^\]]*\]\((\S+?)\)/gmu;
+export const RE_LINE = /^- Re \[[^\]]*\]\((?<url>\S+?)\)/gmu;
 
 export function answeredUrls(body: string): string[] {
-  return [...body.matchAll(RE_LINE)].map((m) => m[1]);
+  return [...body.matchAll(RE_LINE)].map((m) => m.groups!.url);
 }
 
 function threadClose(d: Decision, t: Thread): Action | undefined {
@@ -165,7 +165,9 @@ function threadClose(d: Decision, t: Thread): Action | undefined {
 
 // links maps each commit a decision names to its markdown link.
 export function planActions(f: Fetched, decisions: Decision[], links: Map<string, string>): Action[] {
-  const fill = (d: Decision) => (d.commit ? d.body!.replaceAll(SHA, links.get(d.commit)!) : d.body!).trim();
+  function fill(d: Decision): string {
+    return (d.commit ? d.body!.replaceAll(SHA, links.get(d.commit)!) : d.body!).trim();
+  }
   const replies: Action[] = [];
   const votes: Action[] = [];
   const closes: Action[] = [];
@@ -217,8 +219,12 @@ export function planActions(f: Fetched, decisions: Decision[], links: Map<string
 // Writes that can run together: the replies, then what closes or votes on each item, then the old
 // reply comments that nothing open is left for.
 export function rounds(actions: Action[]): Action[][] {
-  const isReply = (a: Action) => a.kind === 'thread-reply' || a.kind === 'comment';
-  const isAnswered = (a: Action) => a.kind === 'hide' && a.answered === true;
+  function isReply(a: Action): boolean {
+    return a.kind === 'thread-reply' || a.kind === 'comment';
+  }
+  function isAnswered(a: Action): boolean {
+    return a.kind === 'hide' && a.answered === true;
+  }
   const replies = actions.filter((a) => isReply(a));
   const answered = actions.filter((a) => isAnswered(a));
   const rest = actions.filter((a) => !isReply(a) && !isAnswered(a));
@@ -249,7 +255,9 @@ export async function pool<T, R>(items: T[], limit: number, fn: (item: T) => Pro
   let next = 0;
   async function worker(): Promise<void> {
     while (next < items.length) {
-      const i = next++;
+      const i = next;
+      next += 1;
+      // eslint-disable-next-line no-await-in-loop -- each worker takes one item at a time, so at most `limit` run at once
       out[i] = await fn(items[i]);
     }
   }
@@ -271,8 +279,8 @@ export interface Check {
 }
 
 export function jobOf(link: string): { runId?: number; jobId?: number } {
-  const m = /\/actions\/runs\/(\d+)(?:\/job\/(\d+))?/u.exec(link);
-  return m ? { jobId: m[2] ? Number(m[2]) : undefined, runId: Number(m[1]) } : {};
+  const m = /\/actions\/runs\/(?<run>\d+)(?:\/job\/(?<job>\d+))?/u.exec(link);
+  return m ? { jobId: m.groups!.job ? Number(m.groups!.job) : undefined, runId: Number(m.groups!.run) } : {};
 }
 
 export type ChecksState = 'none' | 'pending' | 'failed' | 'passed';

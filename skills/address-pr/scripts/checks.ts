@@ -45,7 +45,9 @@ try {
 
   let pr: { url: string; baseRefName: string; headRefOid: string };
   try {
-    pr = JSON.parse(await gh(['pr', 'view', ...(arg ? [arg] : []), '--json', 'url,baseRefName,headRefOid']));
+    pr = JSON.parse(
+      await gh(['pr', 'view', ...(arg ? [arg] : []), '--json', 'url,baseRefName,headRefOid']),
+    ) as typeof pr;
   } catch (error) {
     die(`no PR for ${arg ? `'${arg}'` : 'this branch'}: ${errText(error)}`);
   }
@@ -53,6 +55,7 @@ try {
   const start = Date.now();
   let checks: Check[] = [];
   for (;;) {
+    // eslint-disable-next-line no-await-in-loop -- polling: each read waits on the sleep before it
     checks = await read(pr.url);
     const state = checksState(checks);
     const elapsed = Date.now() - start;
@@ -65,6 +68,7 @@ try {
         ? `checks.ts: no checks reported yet, ${minutes(elapsed)} elapsed`
         : `checks.ts: ${pending} of ${checks.length} checks pending, ${minutes(elapsed)} elapsed, at most ${minutes(timeoutMs - elapsed)} left`,
     );
+    // eslint-disable-next-line no-await-in-loop -- polling: sleep between reads of the checks
     await setTimeout(POLL_MS);
   }
 
@@ -88,7 +92,8 @@ try {
               ]).catch(() => '[]'),
             ) as { conclusion: string; url: string }[])
           : [];
-        return { bucket: c.bucket, name: c.name, url: c.link, workflow: c.workflow, ...jobOf(c.link), base };
+        const { jobId, runId } = jobOf(c.link);
+        return { base, bucket: c.bucket, jobId, name: c.name, runId, url: c.link, workflow: c.workflow };
       }),
   );
 

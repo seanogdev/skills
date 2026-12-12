@@ -133,14 +133,15 @@ test('tally groups causes by PR and reviewer and reports unjudged items', () => 
 });
 
 test('silentFixes keeps silent answers that link a fix, spread across the list', () => {
-  const fix = (path: string) =>
-    thread(
+  function fix(path: string) {
+    return thread(
       [
         c({ at: '2026-01-01', login: 'r1' }),
         c({ at: '2026-01-02', body: 'Fixed in https://github.com/o/r/commit/1234567aa', login: ME }),
       ],
       path,
     );
+  }
   const decline = thread(
     [c({ at: '2026-01-01', login: 'r1' }), c({ at: '2026-01-02', body: 'No change', login: ME })],
     'd.ts',
