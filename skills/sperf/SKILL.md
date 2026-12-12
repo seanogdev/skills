@@ -40,7 +40,7 @@ Find the mode. By default, report the findings, then offer to fix them. Use fix 
 
 If the code "got slower", it is a regression. Get a known-good version. The target is the old number. Bisect the commits with a timing harness, then sweep the change that the bisect finds. If nothing runs, read the diff between the two versions. If the bisect finds no commit, compare the workload, the config, and the dependencies then and now.
 
-Ask the user in one message for only what the repo cannot tell you: the area if none is clear, the real N, the mode, a known-good version for a regression, and permission for a load test or a bisect.
+Ask the user in one message for only what the repo cannot tell you: the area if none is clear, the real N, a known-good version for a regression, and permission for a load test or a bisect.
 
 ## 2. Model the workload
 
