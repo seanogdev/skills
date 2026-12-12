@@ -7,9 +7,17 @@ disable-model-invocation: true
 
 Agree a plan with the user before you change any code. Build that agreement by writing answers, not by asking questions: every question you would ask becomes a **proposal** that carries your recommended answer.
 
+## What to propose
+
+Propose only a decision that the user could reasonably make differently, where the choice changes what gets built. Follow, without proposing, what the repo's instructions, its skills or the user's rules already settle, such as how to verify, PR metadata, changesets and code style.
+
+Do not propose an addition that the task does not need, such as evals, attribution or an option. Name such additions in one line after the round, at most.
+
+Give one concern one proposal, with its simplest approach. Add detail only when the user pushes back.
+
 ## The design tree
 
-Map the task as a **design tree**: every decision branches into the decisions that hang off it. The **frontier** is every decision whose prerequisites are settled, so you can propose it now without guessing at answers you haven't heard. Each **round** presents the whole frontier. A proposal that depends on another proposal still open belongs to a later round. When a consequential decision is blocked, propose what blocks it in the earliest round you can, so the decisions that shape the plan most are settled first.
+Map the task as a **design tree**: every decision branches into the decisions that hang off it. The **frontier** is every decision whose prerequisites are settled, so you can propose it now without guessing at answers you haven't heard. Each **round** presents every proposal on the frontier. A proposal that depends on another proposal still open belongs to a later round. When a consequential decision is blocked, propose what blocks it in the earliest round you can, so the decisions that shape the plan most are settled first.
 
 ## Facts are yours, decisions are the user's
 
@@ -19,19 +27,18 @@ When a proposal needs a fact from the environment (files, tools, docs), dispatch
 
 ## A round
 
-- Present 4 to 10 proposals.
-- Order them by how much of the plan would change if the user pushed back, most first.
+- Order the proposals by how much of the plan would change if the user pushed back, most first.
 - Number proposals across the whole conversation: each round continues from the last, and a proposal carried into a later round keeps its number.
 - Make each proposal one decision, in one line: a bold title, then your recommendation. Detail that only the implementer needs stays out of the round; it goes in the build.
 - Under it, indent one line: the challenge it answers in italics, such as _Why not Redis?_ or _VNC instead?_, your reason in one sentence, then the alternatives lettered A, B, C as short phrases.
 
   ```markdown
-  3. **Verification:** a challenge pass that drops any finding it can't prove.
-     _Why not confidence scores?_ Scores are unreliable; every source checks findings against the code. A: a verifier per lens · B: score and keep 80+
+  3. **Cache:** keep sessions in Postgres, with no new store.
+     _Why not Redis?_ The session reads are a small part of the load, and a new store needs deploys and monitoring. A: Redis · B: in-process cache
   ```
 
 - Word each proposal so `accept` takes your recommendation.
-- Carry every proposal still open into the next round.
+- Carry every proposal still open into the next round as its number and title only. Write it in full again only when you rewrote it.
 - End the first round, and only the first, with this table:
 
   | Reply                          | Meaning                                                                                    |
@@ -51,14 +58,14 @@ When the user pushes back on a proposal, take it they stopped reading there. The
 
 ## Done
 
-The plan is done when the frontier is empty: every branch of the tree visited, every fact looked up, nothing silently assumed. Then ask the user to confirm the plan is shared, and change code only once they confirm or reply `implement`.
+The plan is done when the frontier is empty: no decision is still open and every fact is looked up. Then ask the user to confirm the plan is shared, and change code only once they confirm or reply `implement`.
 
 ## Where the round goes
 
-Write the round in the reply itself as markdown: no HTML, files, or embedded pages. Open it with one line on what you researched, and add nothing after the list but the first round's table.
+Write the round in the reply itself as markdown: no HTML, files, or embedded pages. Open it with one line on what you researched, and add nothing after the list but the line of additions you left out and the first round's table.
 
 ## A question tool, when your harness has one
 
-If your harness offers a tool that puts multiple-choice questions to the user, still write the round as markdown, then open the tool on the first proposals of the round, as many as it takes in one call. Make each proposal one question, with its recommendation as the first option, marked recommended, and its alternatives as the rest. Keep alternatives to what fits beside the recommendation.
+If your harness offers a tool that puts multiple-choice questions to the user, put the round in the tool and not also in markdown. Write the line on what you researched, and the tally after a reply, as text before the tool. When the round holds more proposals than one call takes, open the tool again for the rest. Make each proposal one question, with its recommendation as the first option, marked recommended, and its alternatives as the rest. Keep alternatives to what fits beside the recommendation.
 
-The dialog can hide the round while it is open, so make each question stand on its own: name the decision and give the rationale for each option in a line. Read the answers as a reply to those proposals: a chosen option settles one, and freeform text is pushback on it. Proposals the tool did not carry stay open for the next round.
+The dialog can hide the round while it is open, so make each question stand on its own: name the decision and give the rationale for each option in a line. Read the answers as a reply to those proposals: a chosen option settles one, and freeform text is pushback on it.
