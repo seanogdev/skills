@@ -1,0 +1,65 @@
+---
+name: ssimplify
+description: Review your complete body of work for reuse, simplification, efficiency, altitude, leftovers and shortcuts, then apply the fixes. Quality only, not a bug hunt.
+license: MIT
+disable-model-invocation: true
+argument-hint: '[PR, branch, or path to review instead of the current branch]'
+---
+
+Review your complete body of work, find the missed opportunities for simplicity, and apply them. Code that made sense halfway through may not anymore. Judge every piece against the design you ended on, never the path that got you there.
+
+You are improving quality, not hunting for bugs. A correctness bug you happen to see goes in the summary as a note; leave fixing it to a separate review.
+
+## Phase 0: Gather the body of work
+
+The **body of work** is everything you changed toward this task, whether committed, staged, unstaged or untracked.
+
+1. If the user named a PR, branch, or path, review that instead and skip to step 4.
+2. Run `git diff origin/HEAD...HEAD` by itself. If it fails, use `git diff main...HEAD` with the default branch's name (`git branch -a` lists them), or `git diff HEAD~1` if you cannot tell the base.
+3. Add `git diff HEAD` for uncommitted changes, and `git status --porcelain` for untracked files. Read every untracked file: a scratch script, a stray log or a copy of a file left beside the original is the commonest leftover.
+4. Write the **history**: a short account, from this conversation, of how the work got here. List every approach you tried and abandoned, every workaround you took to get unstuck, every check you loosened, and everything you deferred. This is the only way a reviewer without your context can tell a leftover from a design. If there is no conversation history (the user ran this cold on a branch), say so and let the commit log stand in.
+
+Phase 0 is done when you hold the full diff, the contents of every untracked file, and the history.
+
+## Phase 1: Review (6 angles in parallel)
+
+Launch **6 independent review agents**, one per angle below, in a single message so they run concurrently. Give each one the full diff, the untracked files, the history, and its angle verbatim. Each agent returns findings with `file`, `line`, a one-line `summary`, and the concrete cost (what is duplicated, wasted, harder to maintain, or left half-done), plus the fix.
+
+If you have no tool for launching subagents, work through all six angles yourself, one after another, in this context. Give every angle its full pass; the lack of fan-out is no reason to skip one.
+
+### Reuse
+
+Flag code in the body of work that re-implements something the codebase already has. Grep shared and utility modules and the files beside each change, and name the existing helper to call instead. Also flag logic the body of work itself repeats in two or more places, and name the shared helper it should become. Extract only when the copies mean the same thing; two blocks that merely look alike stay apart.
+
+### Simplification
+
+Flag complexity the body of work adds: redundant or derivable state, copy-paste with slight variation, deep nesting, needless indirection, an abstraction with one caller, a parameter or option nothing passes. Look hardest at code written early, before the design settled: a structure that hedged against a direction the work never took. Name the simpler form that does the same job.
+
+### Efficiency
+
+Flag wasted work the body of work introduces: redundant computation or repeated I/O, independent operations run sequentially, blocking work added to startup or hot paths. Also flag long-lived objects built from closures or captured environments: they keep the whole enclosing scope alive for the object's lifetime, a leak when that scope holds large values. Prefer a class or struct that copies only the fields it needs. Name the cheaper alternative.
+
+### Altitude
+
+Check that each change fixes the root cause at the right depth instead of patching a symptom with a fragile bandaid. Special cases layered on shared infrastructure are a sign the fix is not deep enough. Prefer the simpler, more general change to the underlying mechanism over adding special cases, and name that change.
+
+### Leftovers
+
+Hunt the residue of earlier attempts, using the history as the map. Flag code the final design no longer reaches: functions, branches, exports, flags, config keys, types and tests for paths that were removed or never shipped. Flag debug logging, commented-out code, temporary files, renamed copies, compatibility shims for something that never existed, and imports or dependencies nothing uses. For each, prove it is dead (Grep for every reference, including dynamic and string lookups) before you name it for removal.
+
+### Shortcuts
+
+Hunt the places where the work took the quick way instead of the right one, using the history as the map. Flag new `TODO`, `FIXME` and `HACK` markers, hardcoded values that belong in config or constants, type escapes (`any`, casts, `@ts-ignore`, `# type: ignore`), lint or check suppressions, skipped, weakened or deleted tests, swallowed errors, sleeps and retries papering over ordering, mocks standing in for the real thing, and a narrow special case where the general one was needed. Name what doing it properly looks like.
+
+## Phase 2: Apply the fixes
+
+Wait for all six agents. Dedupe findings that point at the same line or mechanism, then fix each remaining one directly.
+
+- Remove dead code fully, with no comment saying it was there.
+- A shortcut done properly may reach past the touched lines; follow it as far as the task's own scope goes.
+- When doing a shortcut properly needs a decision only the user can make (a new dependency, a public API change, a product behaviour), leave it and put the decision in the summary.
+- Skip a finding whose fix would change intended behaviour, reach well outside the task's scope, or that you judge a false positive. Note each skip in a line; do not argue with it.
+
+Then run the project's own checks (tests, type check, lint, build, whichever it has) and fix what your changes broke. Phase 2 is done when every finding is fixed or listed as skipped, and the checks pass or were already failing before you started (say which).
+
+Finish with a short summary in four groups: fixed, skipped with the reason, decisions for the user, and bugs noticed. If the body of work was already clean, say so in one line.
