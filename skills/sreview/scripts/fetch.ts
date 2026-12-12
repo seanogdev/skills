@@ -8,8 +8,8 @@ import type { Ref, Review } from './lib.ts';
 
 const MAX_RELATED = 15;
 
-function die(msg: string): never {
-  return dieBase('fetch.ts', msg);
+function die(message: string): never {
+  return dieBase('fetch.ts', message);
 }
 
 interface Node {
@@ -111,17 +111,17 @@ async function graphql<T>(query: string, vars: Record<string, string | number>):
   return (JSON.parse(await gh(args)) as { data: T }).data;
 }
 
-function comment(c: Node) {
-  return { author: c.author?.login, body: c.body, url: c.url };
+function toComment(comment: Node) {
+  return { author: comment.author?.login, body: comment.body, url: comment.url };
 }
 
-function thread(t: Thread) {
+function toThread(thread: Thread) {
   return {
-    comments: t.comments.nodes.map((c) => comment(c)),
-    isOutdated: t.isOutdated,
-    isResolved: t.isResolved,
-    line: t.line ?? t.originalLine,
-    path: t.path,
+    comments: thread.comments.nodes.map((comment) => toComment(comment)),
+    isOutdated: thread.isOutdated,
+    isResolved: thread.isResolved,
+    line: thread.line ?? thread.originalLine,
+    path: thread.path,
   };
 }
 
@@ -137,7 +137,7 @@ async function related(ref: Ref) {
     return {
       author: item.author?.login,
       body: item.body,
-      comments: item.comments.nodes.map((c) => comment(c)),
+      comments: item.comments.nodes.map((comment) => toComment(comment)),
       // eslint-disable-next-line no-underscore-dangle -- GraphQL's field name
       kind: item.__typename === 'PullRequest' ? 'pr' : 'issue',
       number: item.number,
@@ -148,9 +148,9 @@ async function related(ref: Ref) {
       ...('reviews' in item
         ? {
             reviews: item.reviews.nodes
-              .filter((r) => r.body !== '')
-              .map((r) => ({ author: r.author?.login, body: r.body, state: r.state })),
-            threads: item.reviewThreads.nodes.map((t) => thread(t)),
+              .filter((review) => review.body !== '')
+              .map((review) => ({ author: review.author?.login, body: review.body, state: review.state })),
+            threads: item.reviewThreads.nodes.map((thread) => toThread(thread)),
           }
         : {}),
     };
@@ -198,37 +198,46 @@ try {
   const pr = repository.pullRequest;
   const self = repository.nameWithOwner;
 
-  if ([pr.reviewThreads, pr.reviews, pr.comments].some((c) => c.pageInfo.hasPreviousPage)) {
+  if ([pr.reviewThreads, pr.reviews, pr.comments].some((connection) => connection.pageInfo.hasPreviousPage)) {
     console.error(
       'fetch.ts: warning: more reviews, threads or comments exist than were fetched; the oldest are missing',
     );
   }
 
-  const reviews: Review[] = pr.reviews.nodes.map((r) => ({
-    ...comment(r),
-    commit: r.commit?.oid,
-    state: r.state,
-    submittedAt: r.submittedAt ?? undefined,
+  const reviews: Review[] = pr.reviews.nodes.map((review) => ({
+    ...toComment(review),
+    commit: review.commit?.oid,
+    state: review.state,
+    submittedAt: review.submittedAt ?? undefined,
   }));
 
-  const texts = [pr.body, ...pr.comments.nodes.map((c) => c.body), ...pr.commits.nodes.map((c) => c.commit.message)];
+  const texts = [
+    pr.body,
+    ...pr.comments.nodes.map((comment) => comment.body),
+    ...pr.commits.nodes.map((commit) => commit.commit.message),
+  ];
   const linked = [
-    ...pr.closingIssuesReferences.nodes.map((n) => ({ number: n.number, repo: n.repository.nameWithOwner })),
-    ...pr.timelineItems.nodes.flatMap((n) =>
-      n.source?.number && n.source.repository
-        ? [{ number: n.source.number, repo: n.source.repository.nameWithOwner }]
+    ...pr.closingIssuesReferences.nodes.map((issue) => ({
+      number: issue.number,
+      repo: issue.repository.nameWithOwner,
+    })),
+    ...pr.timelineItems.nodes.flatMap((event) =>
+      event.source?.number && event.source.repository
+        ? [{ number: event.source.number, repo: event.source.repository.nameWithOwner }]
         : [],
     ),
-    ...texts.flatMap((t) => refsIn(t, self)),
+    ...texts.flatMap((text) => refsIn(text, self)),
   ];
-  const refs = uniqueRefs(linked).filter((r) => r.number !== pr.number || r.repo.toLowerCase() !== self.toLowerCase());
+  const refs = uniqueRefs(linked).filter(
+    (ref) => ref.number !== pr.number || ref.repo.toLowerCase() !== self.toLowerCase(),
+  );
   if (refs.length > MAX_RELATED) {
     console.error(`fetch.ts: warning: ${refs.length} linked PRs and issues; read the first ${MAX_RELATED}`);
   }
 
   const author = pr.author?.login;
   const [relatedItems, authorMergedPRs] = await Promise.all([
-    Promise.all(refs.slice(0, MAX_RELATED).map(async (r) => related(r))),
+    Promise.all(refs.slice(0, MAX_RELATED).map(async (ref) => related(ref))),
     mergedCount(self, author),
   ]);
 
@@ -238,7 +247,7 @@ try {
     base: pr.baseRefName,
     baseOid: pr.baseRefOid,
     body: pr.body,
-    conversation: pr.comments.nodes.map((c) => comment(c)),
+    conversation: pr.comments.nodes.map((comment) => toComment(comment)),
     head: pr.headRefName,
     headOid: pr.headRefOid,
     isDraft: pr.isDraft,
@@ -248,9 +257,9 @@ try {
     number: pr.number,
     related: relatedItems,
     repo: self,
-    reviews: reviews.filter((r) => r.state !== 'PENDING'),
+    reviews: reviews.filter((review) => review.state !== 'PENDING'),
     state: pr.state,
-    threads: pr.reviewThreads.nodes.map((t) => thread(t)),
+    threads: pr.reviewThreads.nodes.map((thread) => toThread(thread)),
     title: pr.title,
     url: pr.url,
   };

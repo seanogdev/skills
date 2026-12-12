@@ -26,7 +26,7 @@ test('refsIn finds #n, owner/repo#n and URLs once each, in order', () => {
   ]);
 });
 
-function review(over: Partial<Review>): Review {
+function review(overrides: Partial<Review>): Review {
   return {
     author: 'me',
     body: '',
@@ -34,7 +34,7 @@ function review(over: Partial<Review>): Review {
     state: 'COMMENTED',
     submittedAt: '2026-01-01T00:00:00Z',
     url: 'u1',
-    ...over,
+    ...overrides,
   };
 }
 
@@ -86,8 +86,8 @@ test('commentableLines maps each side to its hunk', () => {
   assert.equal(commentableLines().RIGHT.size, 0);
 });
 
-function draftComment(over: Partial<DraftComment>): DraftComment {
-  return { body: 'x', line: 11, path: 'a.ts', ...over };
+function draftComment(overrides: Partial<DraftComment>): DraftComment {
+  return { body: 'x', line: 11, path: 'a.ts', ...overrides };
 }
 
 test('place keeps anchored comments inline and moves the rest', () => {

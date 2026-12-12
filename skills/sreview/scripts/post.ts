@@ -20,14 +20,14 @@ import {
 } from './lib.ts';
 import type { Commentable, Draft } from './lib.ts';
 
-function die(msg: string): never {
-  return dieBase('post.ts', msg);
+function die(message: string): never {
+  return dieBase('post.ts', message);
 }
 
 try {
   const args = process.argv.slice(2);
   const dryRun = args.includes('--dry-run');
-  const fetchPath = args.find((a) => a !== '--dry-run');
+  const fetchPath = args.find((arg) => arg !== '--dry-run');
   if (fetchPath === undefined || fetchPath === '-h' || fetchPath === '--help') {
     console.error('usage: post.ts [--dry-run] <fetch.json> < draft.json');
     process.exit(2);
@@ -36,7 +36,8 @@ try {
   const fetched = JSON.parse(readFileSync(fetchPath, 'utf8')) as { repo: string; number: number; headOid: string };
   const draft = JSON.parse(readFileSync(0, 'utf8')) as Draft;
   const errors = draftErrors(draft);
-  if (errors.length > 0) die(`nothing posted. Fix these, then rerun:\n${errors.map((e) => `- ${e}`).join('\n')}`);
+  if (errors.length > 0)
+    die(`nothing posted. Fix these, then rerun:\n${errors.map((error) => `- ${error}`).join('\n')}`);
 
   const pull = `repos/${fetched.repo}/pulls/${fetched.number}`;
   const [head, listing] = await Promise.all([

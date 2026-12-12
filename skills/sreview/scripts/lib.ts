@@ -11,8 +11,8 @@ export class DieError extends Error {
   }
 }
 
-export function die(prog: string, msg: string): never {
-  throw new DieError(`${prog}: ${msg}`);
+export function die(program: string, message: string): never {
+  throw new DieError(`${program}: ${message}`);
 }
 
 // No shell, so a body or an id never gets a chance to be parsed as one.
@@ -21,9 +21,9 @@ export async function gh(args: string[]): Promise<string> {
   return stdout.trim();
 }
 
-export function errText(e: unknown): string {
-  const x = e as { stderr?: string; stdout?: string; message?: string };
-  return (x.stderr || x.stdout || x.message || String(e)).trim().split('\n')[0];
+export function errText(error: unknown): string {
+  const x = error as { stderr?: string; stdout?: string; message?: string };
+  return (x.stderr || x.stdout || x.message || String(error)).trim().split('\n')[0];
 }
 
 export interface Ref {
@@ -48,8 +48,10 @@ export function uniqueRefs(refs: Ref[]): Ref[] {
 
 // Every PR or issue a text links, by #n, owner/repo#n or URL, in the order first seen.
 export function refsIn(text: string, repo: string): Ref[] {
-  const found = REF_PATTERNS.flatMap((re) => text.matchAll(re).toArray()).toSorted((a, b) => a.index - b.index);
-  return uniqueRefs(found.map((m) => ({ number: Number(m.groups!.number), repo: m.groups!.repo ?? repo })));
+  const found = REF_PATTERNS.flatMap((pattern) => text.matchAll(pattern).toArray()).toSorted(
+    (first, second) => first.index - second.index,
+  );
+  return uniqueRefs(found.map((match) => ({ number: Number(match.groups!.number), repo: match.groups!.repo ?? repo })));
 }
 
 export interface Review {
@@ -64,8 +66,8 @@ export interface Review {
 // The newest submitted review by me on the PR: where a re-review starts.
 export function lastReview(reviews: Review[], me: string): Review | undefined {
   return reviews
-    .filter((r) => r.author === me && r.state !== 'PENDING' && r.commit && r.submittedAt)
-    .toSorted((a, b) => b.submittedAt!.localeCompare(a.submittedAt!))[0];
+    .filter((review) => review.author === me && review.state !== 'PENDING' && review.commit && review.submittedAt)
+    .toSorted((first, second) => second.submittedAt!.localeCompare(first.submittedAt!))[0];
 }
 
 export type Side = 'LEFT' | 'RIGHT';
@@ -117,26 +119,28 @@ export interface Draft {
 
 const SUGGESTION = /```suggestion/u;
 
-function isPositive(n: unknown): n is number {
-  return Number.isInteger(n) && (n as number) > 0;
+function isPositive(value: unknown): value is number {
+  return Number.isInteger(value) && (value as number) > 0;
 }
 
-function anchorErrors(c: Partial<DraftComment>): string[] {
+function anchorErrors(comment: Partial<DraftComment>): string[] {
   const rules: [boolean, string][] = [
-    [!c.path, 'needs a path'],
-    [!isPositive(c.line), 'needs a positive integer line'],
+    [!comment.path, 'needs a path'],
+    [!isPositive(comment.line), 'needs a positive integer line'],
     [
-      c.startLine !== undefined && !(isPositive(c.startLine) && c.startLine < c.line!),
+      comment.startLine !== undefined && !(isPositive(comment.startLine) && comment.startLine < comment.line!),
       'startLine must be an integer before line',
     ],
-    [!['LEFT', 'RIGHT', undefined].includes(c.side), 'side must be LEFT or RIGHT'],
+    [!['LEFT', 'RIGHT', undefined].includes(comment.side), 'side must be LEFT or RIGHT'],
   ];
   return rules.filter(([broken]) => broken).map(([, msg]) => msg);
 }
 
-function bodyErrors(c: Partial<DraftComment>): string[] {
-  if (typeof c.body !== 'string' || c.body.trim() === '') return ['needs a body'];
-  return c.side === 'LEFT' && SUGGESTION.test(c.body) ? ['a suggestion can only replace RIGHT-side lines'] : [];
+function bodyErrors(comment: Partial<DraftComment>): string[] {
+  if (typeof comment.body !== 'string' || comment.body.trim() === '') return ['needs a body'];
+  return comment.side === 'LEFT' && SUGGESTION.test(comment.body)
+    ? ['a suggestion can only replace RIGHT-side lines']
+    : [];
 }
 
 export function draftErrors(draft: unknown): string[] {
@@ -144,19 +148,19 @@ export function draftErrors(draft: unknown): string[] {
   if (typeof d?.body !== 'string' || !Array.isArray(d.comments)) {
     return ['the draft must be { "body": string, "comments": [...] }'];
   }
-  return d.comments.flatMap((c: Partial<DraftComment> | null, i) => {
-    const comment = c ?? {};
+  return d.comments.flatMap((entry: Partial<DraftComment> | null, index) => {
+    const comment = entry ?? {};
     return [...anchorErrors(comment), ...bodyErrors(comment)].map(
-      (msg) => `comment #${i} (${comment.path}:${comment.line}): ${msg}`,
+      (message) => `comment #${index} (${comment.path}:${comment.line}): ${message}`,
     );
   });
 }
 
-function anchored(c: DraftComment, files: Map<string, Commentable>): boolean {
-  const side = files.get(c.path)?.[c.side ?? 'RIGHT'];
-  const hunk = side?.get(c.line);
+function anchored(comment: DraftComment, files: Map<string, Commentable>): boolean {
+  const side = files.get(comment.path)?.[comment.side ?? 'RIGHT'];
+  const hunk = side?.get(comment.line);
   if (hunk === undefined) return false;
-  for (let n = c.startLine ?? c.line; n < c.line; n += 1) if (side!.get(n) !== hunk) return false;
+  for (let n = comment.startLine ?? comment.line; n < comment.line; n += 1) if (side!.get(n) !== hunk) return false;
   return true;
 }
 
@@ -165,27 +169,27 @@ export function place(
   comments: DraftComment[],
   files: Map<string, Commentable>,
 ): { inline: DraftComment[]; moved: DraftComment[] } {
-  const inline = comments.filter((c) => anchored(c, files));
-  return { inline, moved: comments.filter((c) => !inline.includes(c)) };
+  const inline = comments.filter((comment) => anchored(comment, files));
+  return { inline, moved: comments.filter((comment) => !inline.includes(comment)) };
 }
 
 // A moved comment keeps its place by naming it, and loses any suggestion block GitHub cannot apply there.
 export function bodyWithMoved(body: string, moved: DraftComment[]): string {
   if (moved.length === 0) return body;
-  const items = moved.map((c) => {
-    const where = c.startLine === undefined ? `${c.line}` : `${c.startLine}-${c.line}`;
-    const text = c.body.replaceAll('```suggestion', '```').trim();
-    return `**\`${c.path}:${where}\`**\n\n${text}`;
+  const items = moved.map((comment) => {
+    const where = comment.startLine === undefined ? `${comment.line}` : `${comment.startLine}-${comment.line}`;
+    const text = comment.body.replaceAll('```suggestion', '```').trim();
+    return `**\`${comment.path}:${where}\`**\n\n${text}`;
   });
   return [body.trim(), ...items].filter(Boolean).join('\n\n---\n\n');
 }
 
-function reviewComment(c: DraftComment) {
-  const side = c.side ?? 'RIGHT';
-  const range = c.startLine === undefined ? {} : { start_line: c.startLine, start_side: side };
-  return { body: c.body, line: c.line, path: c.path, side, ...range };
+function reviewComment(comment: DraftComment) {
+  const side = comment.side ?? 'RIGHT';
+  const range = comment.startLine === undefined ? {} : { start_line: comment.startLine, start_side: side };
+  return { body: comment.body, line: comment.line, path: comment.path, side, ...range };
 }
 
 export function reviewPayload(commit: string, body: string, inline: DraftComment[]) {
-  return { body, comments: inline.map((c) => reviewComment(c)), commit_id: commit, event: 'COMMENT' };
+  return { body, comments: inline.map((comment) => reviewComment(comment)), commit_id: commit, event: 'COMMENT' };
 }
