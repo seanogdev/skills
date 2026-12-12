@@ -49,3 +49,9 @@ The plan is done when the frontier is empty: every branch of the tree visited, e
 ## Where the background goes
 
 List every proposal first, then put the background sections together below the list, each headed with its proposal's number and title, so the user can read the proposals without wading through the reasoning. Write the whole round in the reply itself as markdown: no HTML, files, or embedded pages.
+
+## A question tool, when your harness has one
+
+If your harness offers a tool that puts multiple-choice questions to the user, still write the round in full as markdown, then open the tool on the first proposals of the round, as many as it takes in one call. Make each proposal one question, with its recommendation as the first option, marked recommended, and its alternatives as the rest. Keep alternatives to what fits beside the recommendation.
+
+The dialog can hide the round while it is open, so make each question stand on its own: name the decision and give the rationale for each option in a line. Read the answers as a reply to those proposals: a chosen option settles one, and freeform text is pushback on it. Proposals the tool did not carry stay open for the next round.
