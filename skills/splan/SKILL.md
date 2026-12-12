@@ -23,7 +23,7 @@ Map the task as a **design tree**: every decision branches into the decisions th
 
 Before the first round, research the codebase and the task until you hold an opinion on the most idiomatic approach and have met the challenges ahead.
 
-When a proposal needs a fact from the environment (files, tools, docs), dispatch a sub-agent with a fresh context window to find it, or look it up yourself when you can't dispatch one. Present a round once every lookup it needs has reported, so its proposals hold still while the user answers.
+When a proposal needs a fact from the environment (files, tools, docs), look it up. Hand a lookup to a sub-agent only when it is a sizeable, independent investigation, such as a wide multi-file search, and brief it precisely; a few reads or a search you do yourself. Present a round once every lookup it needs has reported, so its proposals hold still while the user answers.
 
 ## A round
 
