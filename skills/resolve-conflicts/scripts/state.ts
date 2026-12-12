@@ -24,7 +24,7 @@ import {
   suggestStrategy,
   worktreeOf,
 } from './lib.ts';
-import type { Operation } from './lib.ts';
+import type { Operation, StatusEntry } from './lib.ts';
 
 // eslint-disable-next-line typescript/strict-void-return -- promisify resolves execFile's callback overload
 const run = promisify(execFile);
@@ -115,13 +115,10 @@ async function currentBranch(): Promise<string | undefined> {
   );
 }
 
-async function conflicts(inProgress: Operation) {
+async function conflicts(inProgress: Operation, tracked: StatusEntry[]) {
   const refs = sideRefs(inProgress);
-  const [mergeBase, status] = await Promise.all([
-    attempt(async () => git(['merge-base', refs.branch, refs.other])),
-    git(['status', '--porcelain=v1', '-z']),
-  ]);
-  const entries = parseStatus(status).filter((entry) => isUnmerged(entry.xy));
+  const mergeBase = await attempt(async () => git(['merge-base', refs.branch, refs.other]));
+  const entries = tracked.filter((entry) => isUnmerged(entry.xy));
   if (entries.length === 0) return { files: [], mergeBase, refs };
   const paths = entries.map((entry) => entry.path);
   // One log per side for every conflicted file. Combined diffs keep a merge that changed a file on both
@@ -202,9 +199,9 @@ async function markers(base: string | undefined): Promise<string[]> {
   );
 }
 
-async function dirty(): Promise<string[]> {
-  const status = await git(['status', '--porcelain=v1', '-z', '--untracked-files=no']);
-  return parseStatus(status).map((entry) => `${entry.xy} ${entry.path}`);
+// Unmerged files are in the index, so skipping the scan for untracked ones loses no conflict.
+async function status(): Promise<StatusEntry[]> {
+  return parseStatus(await git(['status', '--porcelain=v1', '-z', '--untracked-files=no']));
 }
 
 const USAGE = 'Usage: state.ts [PR number, url or branch] [base] [--since <old head>] [--history] [--wait-mergeable]';
@@ -235,13 +232,13 @@ try {
     ? await Promise.all([
         operation(),
         markers(base),
-        dirty(),
+        status(),
         git(['rev-parse', 'HEAD']),
         history(Boolean(args.history), base, pr),
         review(args.since),
       ])
     : [];
-  const state = op ? await conflicts(op) : undefined;
+  const state = op && changes ? await conflicts(op, changes) : undefined;
 
   console.log(
     JSON.stringify(
@@ -251,7 +248,7 @@ try {
         branch,
         checkout: checkout ?? null,
         conflicts: state?.files ?? [],
-        dirty: op ? [] : (changes ?? []),
+        dirty: op ? [] : (changes ?? []).map((entry) => `${entry.xy} ${entry.path}`),
         done: (state?.files.length ?? 0) === 0 && (found ?? []).length === 0,
         head: head ?? null,
         history: hist ?? null,

@@ -283,3 +283,13 @@ test('state.ts reads every conflicted file with one log per side', () => {
     rmSync(dir, { force: true, recursive: true });
   }
 });
+
+test('state.ts reads git status once during a conflict', () => {
+  const { dir, git } = repo();
+  try {
+    assert.throws(() => git('merge', 'main'));
+    assert.equal(gitCommands(dir, 'feature', 'main').filter((name) => name === 'status').length, 1);
+  } finally {
+    rmSync(dir, { force: true, recursive: true });
+  }
+});
