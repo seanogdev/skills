@@ -1,7 +1,7 @@
 # Skills
 
 Sean O'Grady's personal Claude Code (and general agent-skills) skills:
-`address-pr`, `approve-prs`, `git-cleanup`, `improve-performance`, `resolve-conflicts`, `ship`, `to-markdown`, `ui-deslop`, `ultra-implement`.
+`address-pr`, `git-cleanup`, `improve-performance`, `resolve-conflicts`, `ship`, `to-markdown`, `ui-deslop`, `ultra-implement`.
 
 Each one lives at `skills/<name>/SKILL.md`. This is the layout that Claude Code plugins,
 `gh skill`, and the Vercel `skills` CLI all read.
