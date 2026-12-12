@@ -36,9 +36,9 @@ Phase 1 is done when you hold the full diff, the intent, the settled points, the
 
 ## Phase 2: Lenses
 
-There are four lenses, each defined in its own file: `references/design.md`, `references/tests.md`, `references/correctness.md` and `references/intent.md`. Skip the tests lens only when the change touches no tests and adds no behaviour.
+There are five lenses, each defined in its own file: `references/design.md`, `references/tests.md`, `references/correctness.md`, `references/intent.md` and `references/safety.md`. Skip the tests lens only when the change touches no tests and adds no behaviour. Run the safety lens only when the change touches a trust boundary or stored data: input from outside the process, permission checks, secrets, deletes and other irreversible operations, migrations, stored or wire formats, or dependencies.
 
-Launch one subagent per lens in a single message so they run together. Give each the diff commands and refs, the intent, the settled points, the architecture brief, the path of its lens file to read in full, and the **Finding** section below verbatim. When the change is small enough to hold in view at once, or you have no tool for launching subagents, read all four lens files and work through each lens yourself, one after another, giving each its full pass.
+Launch one subagent per lens in a single message so they run together. Give each the diff commands and refs, the intent, the settled points, the architecture brief, the path of its lens file to read in full, and the **Finding** section below verbatim. When the change is small enough to hold in view at once, or you have no tool for launching subagents, read every lens file you run and work through each lens yourself, one after another, giving each its full pass.
 
 ### Finding
 

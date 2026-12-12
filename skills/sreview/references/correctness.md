@@ -8,8 +8,6 @@ Look for:
 - **Logic.** Wrong conditions, off-by-one, inverted checks, wrong operator, wrong order of operations, state updated in one place but not another.
 - **Edges.** Empty, null, missing, zero, duplicate and very large inputs; the error, loading and partial states; first run and repeat run; concurrent or out-of-order events.
 - **Errors.** Failures swallowed, logged and ignored, or turned into a silent default; an error path that leaves state half-written.
-- **Security.** Untrusted input reaching a query, shell, path, template or redirect; a check for who may do something that is missing or done on the wrong side; secrets in code, logs or responses.
-- **Data.** Writes that can lose or corrupt data; migrations that cannot run on existing rows; changes to a stored or wire format that existing readers cannot handle.
 - **Performance with a size.** Work that grows with input in a way users will feel: name the event, the input size and the cost, such as "a 500-row list fires 500 requests".
 
 ## The bar
