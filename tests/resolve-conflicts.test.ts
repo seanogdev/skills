@@ -115,15 +115,16 @@ test('reviewPlan picks remerge-diff after a merge and range-diff after a rebase'
 
 function repo(): { dir: string; git: (...args: string[]) => string; write: (f: string, s: string) => void } {
   const dir = mkdtempSync(path.join(tmpdir(), 'resolve-conflicts-'));
-  const git = (...args: string[]) =>
-    execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', ...args], {
+  function git(...args: string[]) {
+    return execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', ...args], {
       cwd: dir,
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'pipe'],
     }).trim();
-  const write = (f: string, s: string) => {
+  }
+  function write(f: string, s: string) {
     writeFileSync(path.join(dir, f), s);
-  };
+  }
   git('init', '-q', '-b', 'main');
   write('a.txt', 'one\n');
   write('gone.txt', 'x\n');

@@ -340,9 +340,11 @@ if (!apply) {
 
 console.log();
 console.log('=== Applying (local only) ===');
-for (const path of removeWorktrees) {
+for (const worktree of removeWorktrees) {
   console.log(
-    gitLive('worktree', 'remove', '--force', path) ? `removed worktree: ${path}` : `FAILED worktree: ${path}`,
+    gitLive('worktree', 'remove', '--force', worktree)
+      ? `removed worktree: ${worktree}`
+      : `FAILED worktree: ${worktree}`,
   );
 }
 git('worktree', 'prune');

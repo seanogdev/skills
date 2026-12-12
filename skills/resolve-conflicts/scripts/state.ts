@@ -58,8 +58,8 @@ interface Pr {
 }
 
 async function readPr(target: string | undefined, wait: boolean): Promise<Pr | undefined> {
-  const view = async () =>
-    JSON.parse(
+  async function view() {
+    return JSON.parse(
       await gh([
         'pr',
         'view',
@@ -68,11 +68,16 @@ async function readPr(target: string | undefined, wait: boolean): Promise<Pr | u
         'number,url,state,headRefName,baseRefName,mergeable',
       ]),
     ) as Pr;
+  }
   let pr = await attempt(view);
   // GitHub answers UNKNOWN for a few seconds after a push, and always for a merged or closed PR.
-  for (let i = 0; wait && i < 10 && pr?.state === 'OPEN' && pr.mergeable === 'UNKNOWN'; i++) {
-    await setTimeout(3000);
-    pr = await attempt(view);
+  if (wait) {
+    for (let i = 0; i < 10 && pr?.state === 'OPEN' && pr.mergeable === 'UNKNOWN'; i += 1) {
+      // eslint-disable-next-line no-await-in-loop -- polls GitHub until it has computed mergeability
+      await setTimeout(3000);
+      // eslint-disable-next-line no-await-in-loop -- each poll depends on the wait before it
+      pr = await attempt(view);
+    }
   }
   return pr;
 }
@@ -117,11 +122,11 @@ async function conflicts(op: Operation) {
   ]);
   const entries = parseStatus(status).filter((e) => isUnmerged(e.xy));
   if (entries.length === 0) return { files: [], mergeBase, refs };
-  const log = async (ref: string, path: string) => {
+  async function log(ref: string, path: string) {
     if (!mergeBase) return [];
     const commits = await git(['log', '--oneline', `${mergeBase}..${ref}`, '--', path]);
     return commits.split('\n').filter(Boolean);
-  };
+  }
   const [attrs, files] = await Promise.all([
     git(['check-attr', '-z', 'linguist-generated', '--', ...entries.map((e) => e.path)]),
     Promise.all(
@@ -133,7 +138,7 @@ async function conflicts(op: Operation) {
   ]);
   const generated = generatedPaths(attrs);
   return {
-    files: files.map((f) => ({ ...f, generated: isLockfile(f.path) || generated.has(f.path) })),
+    files: files.map((f) => Object.assign(f, { generated: isLockfile(f.path) || generated.has(f.path) })),
     mergeBase,
     refs,
   };

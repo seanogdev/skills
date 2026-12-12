@@ -41,10 +41,10 @@ export interface StatusEntry {
 export function parseStatus(porcelainZ: string): StatusEntry[] {
   const parts = porcelainZ.split('\0').filter((p) => p !== '');
   const out: StatusEntry[] = [];
-  for (let i = 0; i < parts.length; i++) {
+  for (let i = 0; i < parts.length; i += 1) {
     const xy = parts[i].slice(0, 2);
     out.push({ path: parts[i].slice(3), xy });
-    if (/[RC]/u.test(xy)) i++;
+    if (/[RC]/u.test(xy)) i += 1;
   }
   return out;
 }
@@ -106,9 +106,10 @@ export interface Args {
 export function parseArgs(argv: string[]): Args {
   const out: Args = {};
   const rest: string[] = [];
-  for (let i = 0; i < argv.length; i++) {
+  for (let i = 0; i < argv.length; i += 1) {
     if (argv[i] === '--since') {
-      out.since = argv[++i];
+      i += 1;
+      out.since = argv[i];
       if (!out.since) throw new Error('--since takes a commit');
     } else if (argv[i] === '--history') {
       out.history = true;
@@ -121,8 +122,9 @@ export function parseArgs(argv: string[]): Args {
     }
   }
   if (rest.length > 2) throw new Error(`too many arguments: ${rest.join(' ')}`);
-  out.target = rest[0];
-  out.base = rest[1];
+  const [target, base] = rest;
+  out.target = target;
+  out.base = base;
   return out;
 }
 
