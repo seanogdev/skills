@@ -150,9 +150,7 @@ async function read({ number, owner, repo }: PrTarget): Promise<Response['data']
 async function lookUp(arg: string | undefined): Promise<PrTarget> {
   let url: string;
   try {
-    url = await gh(
-      arg ? ['pr', 'view', arg, '--json', 'url', '--jq', '.url'] : ['pr', 'view', '--json', 'url', '--jq', '.url'],
-    );
+    url = await gh(['pr', 'view', ...(arg ? [arg] : []), '--json', 'url', '--jq', '.url']);
   } catch (error) {
     die(
       arg

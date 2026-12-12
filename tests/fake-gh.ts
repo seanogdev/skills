@@ -6,7 +6,6 @@ export interface Reply {
   // Every string here must appear among the call's arguments.
   match: string[];
   stdout?: string;
-  stderr?: string;
   code?: number;
   delayMs?: number;
 }
