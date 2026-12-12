@@ -58,6 +58,8 @@ export default defineConfig({
     'oxc/no-optional-chaining': 'off',
     'oxc/no-rest-spread-properties': 'off',
     'promise/prefer-await-to-then': 'warn',
+    // The scripts' JSON output and GitHub's API both use null for a value that is absent.
+    'unicorn/no-null': 'off',
     'require-await': 'off',
     'sort-imports': 'off',
     'typescript/explicit-function-return-type': 'off',
