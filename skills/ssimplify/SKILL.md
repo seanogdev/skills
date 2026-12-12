@@ -34,6 +34,8 @@ Flag code in the body of work that re-implements something the codebase already 
 
 Flag complexity the body of work adds: redundant or derivable state, deep nesting, needless indirection, an abstraction with one caller, a parameter or option nothing passes. Look hardest at code written early, before the design settled: a structure that hedged against a direction the work never took. Name the simpler form that does the same job.
 
+Apply the same cut to the text the body of work writes: code comments, docs, prompts and skill text, commit and log messages, and user-facing copy. Flag every sentence the reader can infer from the code or its context, and every point said again in another place, and name the whole sentence to delete.
+
 ### Efficiency
 
 Flag wasted work the body of work introduces: redundant computation or repeated I/O, independent operations run sequentially, blocking work added to startup or hot paths, and long-lived closures that keep a large enclosing scope alive. Name the cheaper alternative.
