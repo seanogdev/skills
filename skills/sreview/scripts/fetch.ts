@@ -133,16 +133,16 @@ async function related(ref: Ref) {
     const item = data.repository.issueOrPullRequest;
     if (!item) return { error: 'not found', ...ref };
     return {
-      // eslint-disable-next-line no-underscore-dangle -- GraphQL's field name
-      kind: item.__typename === 'PullRequest' ? 'pr' : 'issue',
-      repo: ref.repo,
-      number: item.number,
-      url: item.url,
-      title: item.title,
-      state: item.state,
       author: item.author?.login,
       body: item.body,
       comments: item.comments.nodes.map((c) => comment(c)),
+      // eslint-disable-next-line no-underscore-dangle -- GraphQL's field name
+      kind: item.__typename === 'PullRequest' ? 'pr' : 'issue',
+      number: item.number,
+      repo: ref.repo,
+      state: item.state,
+      title: item.title,
+      url: item.url,
       ...('reviews' in item
         ? {
             reviews: item.reviews.nodes.filter((r) => r.body !== '').map((r) => ({ ...comment(r), state: r.state })),
