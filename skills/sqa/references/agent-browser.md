@@ -5,6 +5,7 @@
 ## Calls
 
 - Give each run, and each subagent, its own `--session <name>`.
+- To share one login, sign in once with `--restore <name>`, then pass the same `--restore <name>` to every other session: each starts with that login's cookies and local storage. A test of a logged-out user or another role needs its own name.
 - Put a sequence in one `batch "cmd" "cmd" ...` call. `batch` strips single quotes, so quote JavaScript strings inside it with backticks: `"eval document.getElementById(\`x\`).scrollIntoView()"`.
 - `open` returns before a client-rendered app paints. Wait for text that shows the page is ready (`wait --text "<text>"`), not for a time.
 - Read the page with `snapshot -i -c`. Refs go stale when a menu or dialog opens: snapshot again before the next click.
