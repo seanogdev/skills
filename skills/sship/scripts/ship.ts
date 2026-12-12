@@ -36,8 +36,8 @@ import {
 } from './lib.ts';
 import type { Facts, GqlPr, PrFacts, PrRef, ReviewRecord, WorkflowRun } from './lib.ts';
 
-function die(msg: string): never {
-  console.error(`ship.ts: ${msg}`);
+function die(message: string): never {
+  console.error(`ship.ts: ${message}`);
   process.exit(1);
 }
 
@@ -111,14 +111,14 @@ interface RecordRef {
   name: string;
 }
 
-function recordPath(r: RecordRef): string {
+function recordPath(ref: RecordRef): string {
   const cache = process.env.XDG_CACHE_HOME || path.join(homedir(), '.cache');
-  return path.join(cache, 'ship', r.owner, r.repo, `${r.name}.json`);
+  return path.join(cache, 'ship', ref.owner, ref.repo, `${ref.name}.json`);
 }
 
 async function readRecord(refs: RecordRef[]): Promise<ReviewRecord> {
-  const texts = await Promise.all(refs.map(async (r) => attempt(async () => readFile(recordPath(r), 'utf8'))));
-  const text = texts.find((t) => t !== undefined);
+  const texts = await Promise.all(refs.map(async (ref) => attempt(async () => readFile(recordPath(ref), 'utf8'))));
+  const text = texts.find((candidate) => candidate !== undefined);
   return text === undefined ? NO_REVIEWS : parseReviewRecord(JSON.parse(text));
 }
 
@@ -186,41 +186,41 @@ async function gather(baseArg: string | undefined, loop: LoopOptions = {}) {
     pr: ref ? await fetchPr(ref, me) : null,
     review: await readRecord(records),
     ...loop,
-    unheld: changes.filter((c) => c.hold === undefined).length,
+    unheld: changes.filter((change) => change.hold === undefined).length,
   };
   return { base, branch, changes, facts, me, record: records[0], ref, root, viewed };
 }
 
 type Gathered = Awaited<ReturnType<typeof gather>>;
 
-function prSummary(g: Gathered, pr: PrFacts | null) {
-  if (!g.viewed || !pr) return null;
+function prSummary(gathered: Gathered, pr: PrFacts | null) {
+  if (!gathered.viewed || !pr) return null;
   const { deadline, failing, pending, state, unanswered, unresolved } = pr;
   return {
     deadline,
     failing,
-    mine: g.viewed.author.login === g.me,
-    number: g.viewed.number,
+    mine: gathered.viewed.author.login === gathered.me,
+    number: gathered.viewed.number,
     pending,
     state,
     unanswered,
     unresolved,
-    url: g.viewed.url,
+    url: gathered.viewed.url,
   };
 }
 
-function report(g: Gathered, facts = g.facts): number {
+function report(gathered: Gathered, facts = gathered.facts): number {
   const decision = decide(facts);
   const output = {
     ...decision,
     ahead: facts.ahead,
-    base: g.base,
-    branch: g.branch,
-    changes: g.changes,
+    base: gathered.base,
+    branch: gathered.branch,
+    changes: gathered.changes,
     diffId: facts.diffId,
-    pr: prSummary(g, facts.pr),
+    pr: prSummary(gathered, facts.pr),
     reviewRounds: facts.review.rounds,
-    template: TEMPLATES.find((t) => existsSync(path.join(g.root, t))) ?? null,
+    template: TEMPLATES.find((template) => existsSync(path.join(gathered.root, template))) ?? null,
   };
   console.log(JSON.stringify(output, null, 2));
   return decision.exit;

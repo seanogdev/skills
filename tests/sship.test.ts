@@ -28,7 +28,7 @@ const me = { login: 'me' };
 const them = { login: 'them' };
 const bot = { __typename: 'Bot', login: 'ci' };
 
-function gql(over: Partial<GqlPr> = {}): GqlPr {
+function gql(overrides: Partial<GqlPr> = {}): GqlPr {
   return {
     comments: { nodes: [] },
     head: { nodes: [{ commit: { committedDate: '2026-12-01T00:00:00Z', statusCheckRollup: null } }] },
@@ -38,13 +38,13 @@ function gql(over: Partial<GqlPr> = {}): GqlPr {
     reviewThreads: { nodes: [] },
     reviews: { nodes: [] },
     state: 'OPEN',
-    ...over,
+    ...overrides,
   };
 }
 
 const noCi = { runs: [] };
 
-function prFacts(over: Partial<PrFacts> = {}): PrFacts {
+function prFacts(overrides: Partial<PrFacts> = {}): PrFacts {
   return {
     conflicting: false,
     deadline: 2_000_000_000,
@@ -55,11 +55,11 @@ function prFacts(over: Partial<PrFacts> = {}): PrFacts {
     state: 'OPEN',
     unanswered: 0,
     unresolved: [],
-    ...over,
+    ...overrides,
   };
 }
 
-function facts(over: Partial<Facts> = {}): Facts {
+function facts(overrides: Partial<Facts> = {}): Facts {
   return {
     ahead: 2,
     aheadOfRemote: 0,
@@ -71,7 +71,7 @@ function facts(over: Partial<Facts> = {}): Facts {
     pr: prFacts(),
     review: { lastReviewedCommit: 'abc', pending: null, reviewed: ['d1'], rounds: 0 },
     unheld: 0,
-    ...over,
+    ...overrides,
   };
 }
 

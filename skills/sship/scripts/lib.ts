@@ -18,8 +18,8 @@ export async function git(args: string[], { raw = false } = {}): Promise<string>
 export async function gitWithInput(args: string[], input: string): Promise<string> {
   const child = spawn('git', args);
   let out = '';
-  child.stdout.on('data', (d: Buffer) => {
-    out += d.toString();
+  child.stdout.on('data', (chunk: Buffer) => {
+    out += chunk.toString();
   });
   child.stdin.end(input);
   const [code] = (await once(child, 'close')) as [number | null];
@@ -27,17 +27,17 @@ export async function gitWithInput(args: string[], input: string): Promise<strin
   return out.trim();
 }
 
-export async function attempt<T>(f: () => Promise<T>): Promise<T | undefined> {
+export async function attempt<T>(task: () => Promise<T>): Promise<T | undefined> {
   try {
-    return await f();
+    return await task();
   } catch {
     return undefined;
   }
 }
 
-export function errText(e: unknown): string {
-  const x = e as { stderr?: string; stdout?: string; message?: string };
-  return (x.stderr || x.stdout || x.message || String(e)).trim().split('\n')[0];
+export function errText(error: unknown): string {
+  const x = error as { stderr?: string; stdout?: string; message?: string };
+  return (x.stderr || x.stdout || x.message || String(error)).trim().split('\n')[0];
 }
 
 export const WATCH_HOURS = 3;
@@ -84,13 +84,13 @@ const RULES = [
 ];
 
 export function holdReason(path: string): Change['hold'] {
-  if (SECRET.some((r) => r.test(path))) return 'secret';
-  if (RULES.some((r) => r.test(path))) return 'rules';
+  if (SECRET.some((pattern) => pattern.test(path))) return 'secret';
+  if (RULES.some((pattern) => pattern.test(path))) return 'rules';
   return undefined;
 }
 
 export function parseStatus(output: string): Change[] {
-  const parts = output.split('\0').filter((p) => p !== '');
+  const parts = output.split('\0').filter((part) => part !== '');
   const out: Change[] = [];
   for (let i = 0; i < parts.length; i += 1) {
     const status = parts[i].slice(0, 2);
@@ -176,58 +176,69 @@ const FAILED = new Set(['FAILURE', 'ERROR', 'TIMED_OUT', 'CANCELLED', 'ACTION_RE
 
 type CheckState = 'failing' | 'pending' | 'passed' | 'skipped';
 
-function checkState(c: CheckContext): { name: string; state: CheckState } {
-  if ('name' in c) {
-    if (c.status !== 'COMPLETED') return { name: c.name, state: 'pending' };
-    if (c.conclusion === 'SKIPPED') return { name: c.name, state: 'skipped' };
-    return { name: c.name, state: c.conclusion !== null && FAILED.has(c.conclusion) ? 'failing' : 'passed' };
+function checkState(context: CheckContext): { name: string; state: CheckState } {
+  if ('name' in context) {
+    if (context.status !== 'COMPLETED') return { name: context.name, state: 'pending' };
+    if (context.conclusion === 'SKIPPED') return { name: context.name, state: 'skipped' };
+    return {
+      name: context.name,
+      state: context.conclusion !== null && FAILED.has(context.conclusion) ? 'failing' : 'passed',
+    };
   }
-  if (c.state === 'PENDING' || c.state === 'EXPECTED') return { name: c.context, state: 'pending' };
-  return { name: c.context, state: FAILED.has(c.state) ? 'failing' : 'passed' };
+  if (context.state === 'PENDING' || context.state === 'EXPECTED') return { name: context.context, state: 'pending' };
+  return { name: context.context, state: FAILED.has(context.state) ? 'failing' : 'passed' };
 }
 
 function checkNames(head: GqlPr['head']['nodes'][number]['commit'] | undefined, runs: WorkflowRun[]) {
   const checks = [
-    ...(head?.statusCheckRollup?.contexts.nodes ?? []).map((c) => checkState(c)),
-    ...runs.filter((r) => r.status !== 'completed').map((r) => ({ name: r.name, state: 'pending' as const })),
+    ...(head?.statusCheckRollup?.contexts.nodes ?? []).map((context) => checkState(context)),
+    ...runs
+      .filter((workflowRun) => workflowRun.status !== 'completed')
+      .map((workflowRun) => ({ name: workflowRun.name, state: 'pending' as const })),
   ];
   function names(state: CheckState): string[] {
-    return [...new Set(checks.filter((c) => c.state === state).map((c) => c.name))].toSorted();
+    return [...new Set(checks.filter((check) => check.state === state).map((check) => check.name))].toSorted();
   }
   return { failing: names('failing'), passed: names('passed'), pending: names('pending') };
 }
 
 function countUnanswered(pr: GqlPr, me: string): number {
-  function isMe(a: Author): boolean {
-    return a?.login === me;
+  function isMe(author: Author): boolean {
+    return author?.login === me;
   }
-  function fromPerson(a: Author): boolean {
+  function fromPerson(author: Author): boolean {
     // eslint-disable-next-line no-underscore-dangle -- GraphQL's field name
-    return !isMe(a) && a?.__typename !== 'Bot';
+    return !isMe(author) && author?.__typename !== 'Bot';
   }
   const lastReply =
     [
-      ...pr.comments.nodes.filter((c) => isMe(c.author)).map((c) => c.createdAt),
-      ...pr.reviews.nodes.flatMap((r) => (isMe(r.author) && r.submittedAt !== null ? [r.submittedAt] : [])),
+      ...pr.comments.nodes.filter((comment) => isMe(comment.author)).map((comment) => comment.createdAt),
+      ...pr.reviews.nodes.flatMap((review) =>
+        isMe(review.author) && review.submittedAt !== null ? [review.submittedAt] : [],
+      ),
     ]
       .toSorted()
       .at(-1) ?? '';
-  const comments = pr.comments.nodes.filter((c) => fromPerson(c.author) && !c.isMinimized && c.createdAt > lastReply);
-  const reviews = pr.reviews.nodes.filter(
-    (r) =>
-      fromPerson(r.author) &&
-      !r.isMinimized &&
-      (r.submittedAt ?? '') > lastReply &&
-      (r.body.trim() !== '' || r.state === 'CHANGES_REQUESTED'),
+  const comments = pr.comments.nodes.filter(
+    (comment) => fromPerson(comment.author) && !comment.isMinimized && comment.createdAt > lastReply,
   );
-  const threads = pr.reviewThreads.nodes.filter((t) => !t.isResolved && !isMe(t.comments.nodes.at(-1)?.author ?? null));
+  const reviews = pr.reviews.nodes.filter(
+    (review) =>
+      fromPerson(review.author) &&
+      !review.isMinimized &&
+      (review.submittedAt ?? '') > lastReply &&
+      (review.body.trim() !== '' || review.state === 'CHANGES_REQUESTED'),
+  );
+  const threads = pr.reviewThreads.nodes.filter(
+    (thread) => !thread.isResolved && !isMe(thread.comments.nodes.at(-1)?.author ?? null),
+  );
   return comments.length + reviews.length + threads.length;
 }
 
 function unresolvedThreads(pr: GqlPr, me: string): string[] {
-  return pr.reviewThreads.nodes.flatMap((t) => {
-    const last = t.comments.nodes.at(-1);
-    return !t.isResolved && last?.author?.login === me ? [last.url] : [];
+  return pr.reviewThreads.nodes.flatMap((thread) => {
+    const last = thread.comments.nodes.at(-1);
+    return !thread.isResolved && last?.author?.login === me ? [last.url] : [];
   });
 }
 
@@ -247,7 +258,7 @@ export function parseReviewRecord(json: unknown): ReviewRecord {
   return {
     lastReviewedCommit: typeof r.lastReviewedCommit === 'string' ? r.lastReviewedCommit : null,
     pending: typeof r.pending === 'string' ? r.pending : null,
-    reviewed: Array.isArray(r.reviewed) ? r.reviewed.filter((x) => typeof x === 'string') : [],
+    reviewed: Array.isArray(r.reviewed) ? r.reviewed.filter((entry) => typeof entry === 'string') : [],
     rounds: typeof r.rounds === 'number' ? r.rounds : 0,
   };
 }
@@ -355,70 +366,70 @@ function wait(reason: string): Decision {
   return { exit: 20, phase: 'watch', reason };
 }
 
-type Rule<T> = (f: Facts, pr: T) => Decision | undefined;
+type Rule<T> = (facts: Facts, pr: T) => Decision | undefined;
 
 // GitHub reads mergeability from the pushed head, so it reports a conflict until an unpushed merge of the base is pushed.
-function resolvedLocally(f: Facts): boolean {
-  return f.baseMerged && (f.aheadOfRemote ?? 0) > 0;
+function resolvedLocally(facts: Facts): boolean {
+  return facts.baseMerged && (facts.aheadOfRemote ?? 0) > 0;
 }
 
 // A diff already on the pull request is reviewed there, by its checks and reviewers.
-function needsReview(f: Facts, pr: PrFacts | null): boolean {
-  if (pr && f.aheadOfRemote === 0) return false;
-  return !f.skipReview && f.diffId !== '' && !f.review.reviewed.includes(f.diffId);
+function needsReview(facts: Facts, pr: PrFacts | null): boolean {
+  if (pr && facts.aheadOfRemote === 0) return false;
+  return !facts.skipReview && facts.diffId !== '' && !facts.review.reviewed.includes(facts.diffId);
 }
 
-function reviewRule(f: Facts, pr: PrFacts | null): Decision | undefined {
-  if (!needsReview(f, pr)) return undefined;
-  const maxRounds = f.maxRounds ?? MAX_ROUNDS;
+function reviewRule(facts: Facts, pr: PrFacts | null): Decision | undefined {
+  if (!needsReview(facts, pr)) return undefined;
+  const maxRounds = facts.maxRounds ?? MAX_ROUNDS;
   // A local round gives feedback sooner than the pull request does; after a few, push the fixes.
-  if (pr && f.review.rounds >= Math.min(maxRounds, PR_ROUNDS)) {
-    return act('publish', `${f.review.rounds} local review rounds on the fixes: push them`);
+  if (pr && facts.review.rounds >= Math.min(maxRounds, PR_ROUNDS)) {
+    return act('publish', `${facts.review.rounds} local review rounds on the fixes: push them`);
   }
-  return f.review.rounds >= maxRounds
-    ? end('park', `${f.review.rounds} review rounds without a clean review`)
+  return facts.review.rounds >= maxRounds
+    ? end('park', `${facts.review.rounds} review rounds without a clean review`)
     : act('review', 'this diff has no clean local review');
 }
 
 const LOCAL_RULES: Rule<PrFacts | null>[] = [
   (_, pr) => (pr && pr.state !== 'OPEN' ? end('done', `the pull request is ${pr.state.toLowerCase()}`) : undefined),
-  (f, pr) => (!pr && f.unheld === 0 && f.ahead === 0 ? end('stop', 'nothing to ship') : undefined),
-  (f) => (f.onBase ? act('branch', 'the work is on the base branch') : undefined),
-  (f) => (f.unheld > 0 ? act('commit', `${f.unheld} uncommitted file(s)`) : undefined),
-  (f) =>
-    f.behindRemote > 0
-      ? act('pull', `the remote branch has ${f.behindRemote} commit(s) that HEAD does not`)
+  (facts, pr) => (!pr && facts.unheld === 0 && facts.ahead === 0 ? end('stop', 'nothing to ship') : undefined),
+  (facts) => (facts.onBase ? act('branch', 'the work is on the base branch') : undefined),
+  (facts) => (facts.unheld > 0 ? act('commit', `${facts.unheld} uncommitted file(s)`) : undefined),
+  (facts) =>
+    facts.behindRemote > 0
+      ? act('pull', `the remote branch has ${facts.behindRemote} commit(s) that HEAD does not`)
       : undefined,
-  (f, pr) =>
-    pr?.conflicting && !resolvedLocally(f) ? act('address', 'the pull request conflicts with the base') : undefined,
-  (f, pr) => reviewRule(f, pr),
+  (facts, pr) =>
+    pr?.conflicting && !resolvedLocally(facts) ? act('address', 'the pull request conflicts with the base') : undefined,
+  (facts, pr) => reviewRule(facts, pr),
   (_, pr) => (pr ? undefined : act('publish', 'no open pull request')),
-  (f) => (f.aheadOfRemote === 0 ? undefined : act('publish', 'HEAD is not pushed')),
+  (facts) => (facts.aheadOfRemote === 0 ? undefined : act('publish', 'HEAD is not pushed')),
 ];
 
 const PR_RULES: Rule<PrFacts>[] = [
   (_, pr) => (pr.failing.length > 0 ? act('address', `failing checks: ${pr.failing.join(', ')}`) : undefined),
   (_, pr) => (pr.unanswered > 0 ? act('address', `${pr.unanswered} comment(s) or thread(s) with no reply`) : undefined),
-  (f, pr) =>
-    pr.pending.length > 0 && f.now >= pr.deadline
+  (facts, pr) =>
+    pr.pending.length > 0 && facts.now >= pr.deadline
       ? end('done', `checks still running ${WATCH_HOURS} hours after the last push`)
       : undefined,
   (_, pr) => (pr.pending.length > 0 ? wait(`checks running: ${pr.pending.join(', ')}`) : undefined),
-  (f, pr) =>
-    f.now < pr.startBy
+  (facts, pr) =>
+    facts.now < pr.startBy
       ? wait(`no check has run on the head yet: waiting up to ${CI_START_MINUTES} minutes after the push`)
       : undefined,
 ];
 
-export function decide(f: Facts): Decision {
+export function decide(facts: Facts): Decision {
   for (const rule of LOCAL_RULES) {
-    const d = rule(f, f.pr);
+    const d = rule(facts, facts.pr);
     if (d) return d;
   }
-  const { pr } = f;
+  const { pr } = facts;
   if (!pr) return act('publish', 'no open pull request');
   for (const rule of PR_RULES) {
-    const d = rule(f, pr);
+    const d = rule(facts, pr);
     if (d) return d;
   }
   if (pr.unresolved.length > 0) {
