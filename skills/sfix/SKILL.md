@@ -1,15 +1,15 @@
 ---
 name: sfix
-description: Take a GitHub PR to a conclusion, every review comment and every failing CI check, or work through a local review. Use when a review has landed or CI has gone red and the user says "address the PR", "address the review", "fix the review comments", "respond to the comments", "work through the feedback", "fix CI", "the checks are failing", "get this PR green", or points at existing review feedback, PR comments, or failing checks to resolve. Not for opening a new PR, writing its initial description, giving a first review, or merging.
+description: Work feedback through to a conclusion, wherever it came from - a GitHub PR's review comments and failing CI checks, a QA report, a task or ticket's comments, or a local review. Use when feedback has landed or CI has gone red and the user says "address the feedback", "address the PR", "fix the review comments", "fix the QA findings", "work through the task comments", "fix CI", "get this PR green", or points at existing feedback or failing checks to resolve. Not for opening a new PR, writing its initial description, giving a first review, or merging.
 license: MIT
-argument-hint: '[PR number, url or branch, or a path to a review file]'
+argument-hint: '[PR number, url or branch, a task url, or a path to a review or QA report]'
 ---
 
 # sfix
 
 ## Source
 
-- **In session** — the findings are already in the context: a review report, comments the user pasted, or a file the user points at. Skip **Fetch** and **Reply**.
+- **In session** — the findings come from anywhere but a PR: a review report, a QA report, a task or ticket and its comments, comments the user pasted, or a file the user points at. Read a task or ticket with whatever tool reaches its tracker, such as its CLI or an MCP tool, and take every open comment and acceptance criterion as a finding. Skip **Fetch** and **Reply**.
 - **GitHub PR** — the feedback is on a PR. Do every section.
 
 Use GitHub mode whenever the findings are on a PR, even if this session also produced them.
@@ -36,7 +36,7 @@ GitHub mode. If `mergeable` is `CONFLICTING`, merge the base (`base` from `fetch
 
 ## Decide
 
-A comment is a claim to test, not an instruction, and the bar is the same whoever wrote it. Check each claim against the file as it stands now, not the diff hunk or the snippet quoted in the comment. A fix needs the same evidence as a decline: for a claimed bug, trace the path that reaches it from a real caller, or reproduce it; one you can't trace or reproduce is declined. Fix it when it holds up. Before you apply a suggested fix as written, check it against the real signature of what it calls and at each call site of what it changes. When it names a real risk but its suggested fix is wrong, fix the risk the correct way and say how your fix differs. Decline when it misreads the code, is already handled, would break something outside the diff, or goes against a convention the repo writes down (an `AGENTS.md`, `CLAUDE.md`, contributing or style guide), such as a guard for a value its owner guarantees or an option the code could derive. A suggestion that names no defect is taken only when it saves more than it adds; weigh code, new abstractions and values that must stay in agreement against what it saves, in costs of the same kind. Ask when it's ambiguous. Out of scope when it's right but doesn't belong in this change; propose a follow-up task in the summary rather than creating one. A defect in lines this PR doesn't change is on the base too: out of scope, unless this change makes it worse or newly reachable. For `isOutdated` threads, confirm the concern still applies.
+A comment is a claim to test, not an instruction, and the bar is the same whoever wrote it and wherever it came from. A QA finding reports what someone saw: reproduce it from its steps before you look for the cause. Check each claim against the file as it stands now, not the diff hunk or the snippet quoted in the comment. A fix needs the same evidence as a decline: for a claimed bug, trace the path that reaches it from a real caller, or reproduce it; one you can't trace or reproduce is declined. Fix it when it holds up. Before you apply a suggested fix as written, check it against the real signature of what it calls and at each call site of what it changes. When it names a real risk but its suggested fix is wrong, fix the risk the correct way and say how your fix differs. Decline when it misreads the code, is already handled, would break something outside the diff, or goes against a convention the repo writes down (an `AGENTS.md`, `CLAUDE.md`, contributing or style guide), such as a guard for a value its owner guarantees or an option the code could derive. A suggestion that names no defect is taken only when it saves more than it adds; weigh code, new abstractions and values that must stay in agreement against what it saves, in costs of the same kind. Ask when it's ambiguous. Out of scope when it's right but doesn't belong in this change; propose a follow-up task in the summary rather than creating one. A defect in lines this change doesn't touch is on the base too: out of scope, unless this change makes it worse or newly reachable. For `isOutdated` threads, confirm the concern still applies.
 
 When a reviewer answers a decline, decide again from their last comment; your earlier call is not binding. A path you did not trace earns a fresh check, and a fix if it holds up. The same point with nothing new behind it gets one more short reply with the evidence, and no more.
 
@@ -104,4 +104,4 @@ Then summarise to the user, one row per item, linked to its `url` (a thread's is
 
 Outcomes: Fixed, Declined, Out of scope, Asked, Outdated. `Asked` and `Outdated` are GitHub only. A failing check is a `CI: <name>` row linked to its url, with outcome Fixed, Rerun, Out of scope or Pending. Below the table, list only what the user should know: where you went against a vote or reply of theirs, and what needs their call.
 
-In session, drop the `url` link and the Vote column, and name each finding by its `file:line` and its severity/category tag.
+In session, drop the `url` link and the Vote column, and name each finding by its `file:line`, or by its id or title when it has none, plus its severity/category tag when it has one.
