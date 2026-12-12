@@ -167,7 +167,12 @@ async function remoteCounts(branch: string): Promise<[number, number | null]> {
 async function fetchRefs(base: string, branch: string | undefined): Promise<void> {
   const both =
     branch === undefined ? undefined : await attempt(async () => git(['fetch', '--quiet', 'origin', base, branch]));
-  if (both === undefined) await attempt(async () => git(['fetch', '--quiet', 'origin', base]));
+  if (both !== undefined) return;
+  try {
+    await git(['fetch', '--quiet', 'origin', base]);
+  } catch (error) {
+    die(`git fetch origin ${base} failed: ${errText(error)}`);
+  }
 }
 
 async function localFacts(base: string, branch: string) {

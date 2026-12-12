@@ -527,3 +527,24 @@ test('ship.ts next reads the PR in four gh calls, and fetches the base when the 
     s.done();
   }
 });
+
+test('ship.ts next stops with the error when it cannot fetch the base', () => {
+  const s = sandbox();
+  const gh = fakeGh([
+    { code: 1, match: ['pr', 'view'], stderr: 'no pull requests found for branch "feature"' },
+    { match: ['repo', 'view'], stdout: 'o/r' },
+  ]);
+  try {
+    s.commit('b.txt', 'b\n');
+    s.sh('remote', 'set-url', 'origin', path.join(process.cwd(), 'missing.git'));
+    const run = spawnSync('node', [SHIP, 'next', 'main'], {
+      encoding: 'utf8',
+      env: { ...gh.env, XDG_CACHE_HOME: path.join(process.cwd(), 'cache') },
+    });
+    assert.equal(run.status, 1, run.stdout);
+    assert.match(run.stderr, /git fetch origin main failed/u);
+  } finally {
+    gh.cleanup();
+    s.done();
+  }
+});
