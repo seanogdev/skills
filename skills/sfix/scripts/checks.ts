@@ -28,6 +28,26 @@ async function read(url: string): Promise<Check[]> {
   }
 }
 
+async function baseRuns(base: string, workflow: string) {
+  try {
+    const out = await gh([
+      'run',
+      'list',
+      '--branch',
+      base,
+      '--workflow',
+      workflow,
+      '--limit',
+      '5',
+      '--json',
+      'conclusion,url',
+    ]);
+    return JSON.parse(out) as { conclusion: string; url: string }[];
+  } catch (error) {
+    return { error: errText(error) };
+  }
+}
+
 function minutes(ms: number): string {
   return `${Math.round(ms / 60_000)}m`;
 }
@@ -76,22 +96,7 @@ try {
     checks
       .filter((check) => check.bucket === 'fail' || check.bucket === 'cancel')
       .map(async (check) => {
-        const base = check.workflow
-          ? (JSON.parse(
-              await gh([
-                'run',
-                'list',
-                '--branch',
-                pr.baseRefName,
-                '--workflow',
-                check.workflow,
-                '--limit',
-                '5',
-                '--json',
-                'conclusion,url',
-              ]).catch(() => '[]'),
-            ) as { conclusion: string; url: string }[])
-          : [];
+        const base = check.workflow ? await baseRuns(pr.baseRefName, check.workflow) : [];
         const { jobId, runId } = jobOf(check.link);
         return {
           base,

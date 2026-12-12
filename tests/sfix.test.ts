@@ -334,3 +334,26 @@ test('fetch.ts reads a PR named by url or number in one gh call, with no gh pr v
     gh.cleanup();
   }
 });
+
+test('checks.ts says when it cannot read the base runs, instead of listing none', () => {
+  const failing = [
+    { bucket: 'fail', link: 'https://github.com/o/r/actions/runs/7/job/8', name: 'test', workflow: 'CI' },
+  ];
+  const gh = fakeGh([
+    { match: ['pr', 'view'], stdout: JSON.stringify({ baseRefName: 'main', headRefOid: 'abc', url: URL }) },
+    { match: ['pr', 'checks'], stdout: JSON.stringify(failing) },
+    { code: 1, match: ['run', 'list'], stderr: 'HTTP 502: Bad Gateway' },
+  ]);
+  try {
+    const out = JSON.parse(
+      execFileSync('node', [path.join(import.meta.dirname, '../skills/sfix/scripts/checks.ts'), '1'], {
+        encoding: 'utf8',
+        env: gh.env,
+        stdio: ['ignore', 'pipe', 'pipe'],
+      }),
+    ) as { failing: { base: unknown }[] };
+    assert.deepEqual(out.failing[0].base, { error: 'HTTP 502: Bad Gateway' });
+  } finally {
+    gh.cleanup();
+  }
+});
