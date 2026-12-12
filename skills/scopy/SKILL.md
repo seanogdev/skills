@@ -1,5 +1,5 @@
 ---
-name: to-markdown
+name: scopy
 description: Copy Claude's last chat reply to the clipboard as markdown that pastes cleanly into chat apps with limited markdown support, such as Slack, Teams, or Discord. Use when the user says "copy that for Slack", "clip that", "copy your last reply", "put that on my clipboard for chat", or asks for it as a block quote, with a quote marker or ">" before each line.
 license: MIT
 compatibility: Requires macOS (pbcopy)

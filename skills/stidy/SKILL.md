@@ -1,10 +1,10 @@
 ---
-name: git-cleanup
+name: stidy
 description: Delete merged local git branches and remove their worktrees, switching off a merged current branch. The current branch also goes once the remote has all of its commits, merged or not. Scope is the current branch or worktree by default, this repo with --repo, or every repo on the machine with --all. Local only. It never changes the remote.
 license: MIT
 argument-hint: '[--branch <name> | --repo | --all [--root <dir>]] [--apply] [--base <ref>] [--force-dirty] [--no-gh]'
 disable-model-invocation: true
-allowed-tools: Bash(node *git-cleanup/scripts/prune.ts*), Bash(git worktree list*), Bash(git branch*), Bash(git log*), Bash(gh pr view*)
+allowed-tools: Bash(node *stidy/scripts/prune.ts*), Bash(git worktree list*), Bash(git branch*), Bash(git log*), Bash(gh pr view*)
 ---
 
 # Prune merged and pushed branches

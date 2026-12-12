@@ -1,5 +1,5 @@
 ---
-name: address-pr
+name: sfix
 description: Take a GitHub PR to a conclusion, every review comment and every failing CI check, or work through a local review. Use when a review has landed or CI has gone red and the user says "address the PR", "address the review", "fix the review comments", "respond to the comments", "work through the feedback", "fix CI", "the checks are failing", "get this PR green", or points at existing review feedback, PR comments, or failing checks to resolve. Not for opening a new PR, writing its initial description, giving a first review, or merging.
 license: MIT
 argument-hint: '[PR number, url or branch, or a path to a review file]'

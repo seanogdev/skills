@@ -19,13 +19,13 @@ import {
   rounds,
   unanswered,
   validateDecisions,
-} from '../skills/address-pr/scripts/lib.ts';
-import type { Action, Check, Decision, Feedback, Fetched, Thread } from '../skills/address-pr/scripts/lib.ts';
+} from '../skills/sfix/scripts/lib.ts';
+import type { Action, Check, Decision, Feedback, Fetched, Thread } from '../skills/sfix/scripts/lib.ts';
 
 import { fakeGh } from './fake-gh.ts';
 
 const URL = 'https://github.com/o/r/pull/1';
-const FETCH = path.join(import.meta.dirname, '../skills/address-pr/scripts/fetch.ts');
+const FETCH = path.join(import.meta.dirname, '../skills/sfix/scripts/fetch.ts');
 
 function thread(id: string, overrides: Partial<Thread> = {}): Thread {
   return {

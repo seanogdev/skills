@@ -8,7 +8,7 @@ import { test } from 'node:test';
 import { fakeGh } from './fake-gh.ts';
 import type { Call } from './fake-gh.ts';
 
-const PRUNE = path.join(import.meta.dirname, '../skills/git-cleanup/scripts/prune.ts');
+const PRUNE = path.join(import.meta.dirname, '../skills/stidy/scripts/prune.ts');
 
 function git(cwd: string, ...args: string[]): string {
   return execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', ...args], {

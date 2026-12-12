@@ -1,6 +1,6 @@
 ---
-name: update-address-pr
-description: Improve skills/address-pr from what happened after its answers on real PRs, such as reviewer pushback, findings re-raised on the next review, and reverted fixes. Run it against any repo where address-pr has answered review feedback.
+name: update-sfix
+description: Improve skills/sfix from what happened after its answers on real PRs, such as reviewer pushback, findings re-raised on the next review, and reverted fixes. Run it against any repo where sfix has answered review feedback.
 license: MIT
 argument-hint: '[--repo OWNER/NAME] [--days N]'
 disable-model-invocation: true
@@ -55,7 +55,7 @@ Count each `no` as a `decide` cause, with the same evidence bar.
 
 ## 4. Route
 
-Edit `skills/address-pr/SKILL.md`, or its scripts for a `process` cause, in the section that owns the rule:
+Edit `skills/sfix/SKILL.md`, or its scripts for a `process` cause, in the section that owns the rule:
 
 - `decide`: **Decide**.
 - `fix`: **Apply**, or the fix checks in **Decide**.
@@ -68,7 +68,7 @@ Make the smallest edit that explains the pattern. When a rule already states the
 
 - Act only on a pattern that recurs across two PRs and two reviewers. Each bot counts as one reviewer.
 - Never weaken a correctness check to get less pushback.
-- Skip a pattern that only one repo's conventions explain. address-pr stays generic.
+- Skip a pattern that only one repo's conventions explain. sfix stays generic.
 
 ## 6. Deliver
 

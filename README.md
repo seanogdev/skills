@@ -1,7 +1,7 @@
 # Skills
 
 Sean O'Grady's personal Claude Code (and general agent-skills) skills:
-`address-pr`, `git-cleanup`, `improve-performance`, `resolve-conflicts`, `splan`, `sqa`, `sreview`, `sship`, `ssimplify`, `to-markdown`.
+`scopy`, `sfix`, `smerge`, `sperf`, `splan`, `sqa`, `sreview`, `sship`, `ssimplify`, `stidy`.
 
 Each one lives at `skills/<name>/SKILL.md`. This is the layout that Claude Code plugins,
 `gh skill`, and the Vercel `skills` CLI all read.
@@ -15,13 +15,13 @@ Pick whichever installer suits the machine. All three read the same `skills/` di
 `gh skill` (GitHub CLI, preview) takes the repo path, so each skill is `skills/<name>`:
 
 ```sh
-gh skill preview seanogdev/skills skills/to-markdown
-gh skill install seanogdev/skills skills/to-markdown
+gh skill preview seanogdev/skills skills/scopy
+gh skill install seanogdev/skills skills/scopy
 gh skill install seanogdev/skills                            # all three
-gh skill install seanogdev/skills to-markdown --pin v1.0.0   # pinned to a release
+gh skill install seanogdev/skills scopy --pin v1.0.0   # pinned to a release
 ```
 
-The repo is published to the registry under the `agent-skills` topic, so `gh skill search to-markdown`
+The repo is published to the registry under the `agent-skills` topic, so `gh skill search scopy`
 finds it too.
 
 ### Claude Code plugin
@@ -40,7 +40,7 @@ Code:
 
 ```sh
 npx skills add seanogdev/skills                  # pick from the three interactively
-npx skills add seanogdev/skills -s to-markdown   # just one
+npx skills add seanogdev/skills -s scopy   # just one
 npx skills add seanogdev/skills --all -g         # all three, user-level
 npx skills add seanogdev/skills -l               # list them without installing
 ```

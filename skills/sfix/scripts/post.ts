@@ -34,7 +34,7 @@ const RESOLVE = 'mutation($id:ID!){resolveReviewThread(input:{threadId:$id}){thr
 const REACT = 'mutation($id:ID!,$c:ReactionContent!){addReaction(input:{subjectId:$id,content:$c}){reaction{content}}}';
 
 async function postBody(endpoint: string, body: string): Promise<string> {
-  const dir = mkdtempSync(path.join(tmpdir(), 'address-pr-'));
+  const dir = mkdtempSync(path.join(tmpdir(), 'sfix-'));
   const input = path.join(dir, 'body.md');
   writeFileSync(input, body);
   try {

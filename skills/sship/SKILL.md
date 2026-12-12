@@ -10,7 +10,7 @@ Take the work on this branch from the working tree to a pull request that a pers
 
 `scripts/ship.ts`, in the folder that holds this file, runs each phase. Run it with `node` and its full path. It reads git and GitHub. It writes nothing to the repository or to GitHub except the push and the pull request. On failure it prints an error on stderr and exits 1. When the error is from `gh` (no network, a VPN, an expired sign-in), tell the user and stop: only they can fix it.
 
-The sibling skill `address-pr` takes review findings, comments, conflicts and failing checks to a conclusion. The `review` and `address` phases hand their work to it. Load it with your harness's skill tool. If it is not installed, stop and tell the user.
+The sibling skill `sfix` takes review findings, comments, conflicts and failing checks to a conclusion. The `review` and `address` phases hand their work to it. Load it with your harness's skill tool. If it is not installed, stop and tell the user.
 
 ## A pull request in the arguments
 
@@ -80,19 +80,19 @@ Run a skill or the brief in a subagent with a fresh context when your harness ha
 Record the result before you commit or change anything. `ship.ts` refuses a result for a diff other than the one that `ship.ts review` printed.
 
 - No defects: `ship.ts review --clean`. A round that finds only nits (wording, naming, or a style point that no written rule asks for) is clean. Fix the nits that make the change better, and decline the rest with a reason in the report. The next round reviews only those fixes.
-- Defects to fix before the push: `ship.ts review --found <n>`, with `n` the number of defects, then take them through `address-pr` as findings already in the session. Fix the nits that came with them in the same pass.
+- Defects to fix before the push: `ship.ts review --found <n>`, with `n` the number of defects, then take them through `sfix` as findings already in the session. Fix the nits that came with them in the same pass.
 
 Both record `HEAD` as the commit that the next review starts from.
 
 `ship.ts` keeps the `diffId` of each clean review in the user's cache folder (`$XDG_CACHE_HOME/ship`, or `~/.cache/ship`), under the branch until the pull request exists, so a clean merge of the base does not need a new review. When the file is gone, the next run reviews again.
 
-**address**: run `address-pr` on the pull request. `reason` says what it is for: a conflict, failing checks, or comments and threads with no reply from you. Commit the fixes and stop before you push them: `next` reviews them locally, pushes them, then comes back here to post the replies. When the fixes are already pushed, post the replies. When a failing check also failed on the base's last run (`gh run list --branch <base> --workflow <name> --limit 1`), it is not this change's failure: report it, and change CI only when the user asks.
+**address**: run `sfix` on the pull request. `reason` says what it is for: a conflict, failing checks, or comments and threads with no reply from you. Commit the fixes and stop before you push them: `next` reviews them locally, pushes them, then comes back here to post the replies. When the fixes are already pushed, post the replies. When a failing check also failed on the base's last run (`gh run list --branch <base> --workflow <name> --limit 1`), it is not this change's failure: report it, and change CI only when the user asks.
 
 **watch**: checks are still running. Run `ship.ts watch` in the background, so that the session stays free and you get notified when it exits. Run one for each pull request: stop an earlier one before you start another. It exits 0 for every phase, so read the phase from its JSON. It polls GitHub each minute and prints the same JSON as `next` once the phase changes. A workflow run that GitHub has queued but not started counts as a running check. Just after a push, before any check has run, it waits up to 10 minutes for checks to start, so a push that CI has not picked up yet does not read as passing; a repository with no CI reaches `ready` after that. It gives up 3 hours after the last push. It waits only on checks: once they finish and only a reviewer's answer is left, it exits with `ready` at once, because a review can take days. It reads only GitHub, so the worktree can go while it runs. When a later phase needs a change, check out the branch again first. If it fails, fix a local cause such as an expired `gh` sign-in and start it again.
 
 **park**: before the pull request exists, the review has run `reviewRounds` times without a clean result. Show the user the findings that keep coming back and ask how to go on. To accept the change as it is, run `ship.ts review`, then `ship.ts review --clean`.
 
-**ready**, **done** and **stop**: go to the report. `ready` means the review is clean, the checks pass and every comment has a reply, so the pull request waits on a person. `pr.unresolved` lists each open thread whose last comment is yours: a reply that settled it but did not resolve it, or a question that waits on a reviewer. When it is not empty, run `address-pr` once on the pull request before the report: it resolves the settled threads and leaves the questions open. Run `/sship` again when a reviewer answers.
+**ready**, **done** and **stop**: go to the report. `ready` means the review is clean, the checks pass and every comment has a reply, so the pull request waits on a person. `pr.unresolved` lists each open thread whose last comment is yours: a reply that settled it but did not resolve it, or a question that waits on a reviewer. When it is not empty, run `sfix` once on the pull request before the report: it resolves the settled threads and leaves the questions open. Run `/sship` again when a reviewer answers.
 
 ## Several pull requests
 
@@ -108,6 +108,6 @@ When the user names more than one pull request or branch, run one loop for each,
 Tell the user:
 
 - The pull request link, and its state: ready, merged, closed, checks still running at the deadline, or parked.
-- What each review found and what happened to each finding, in the table that `address-pr` gives.
+- What each review found and what happened to each finding, in the table that `sfix` gives.
 - Each phase after the first push: what changed and what you did, in one line each.
 - What still needs their call: a question to a reviewer that no one answered, with the link from `pr.unresolved`, a check that also fails on the base, or files that you left out of a commit.
