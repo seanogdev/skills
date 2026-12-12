@@ -5,7 +5,7 @@ license: MIT
 argument-hint: '[PR number, url or branch, or a path to a review file]'
 ---
 
-# Address PR
+# sfix
 
 ## Source
 
@@ -94,7 +94,7 @@ In GitHub mode, run `fetch.ts` again and loop on anything new.
 
 If there is a PR, compare its description with `git diff <base>...HEAD` and update it where the branch no longer matches; no revision history, no "no longer applies" notes. Add each decision a decline rested on that the next review would raise again, since a reviewer that runs again reads the description, not the resolved threads.
 
-Then summarise to the user, one row per item, linked to its `url`:
+Then summarise to the user, one row per item, linked to its `url` (a thread's is on its first comment):
 
 | Comment                            | Outcome      | Vote | Change                                               |
 | ---------------------------------- | ------------ | ---- | ---------------------------------------------------- |
