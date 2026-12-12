@@ -1,6 +1,6 @@
 ---
 name: stidy
-description: Delete merged local git branches and remove their worktrees, switching off a merged current branch. The current branch also goes once the remote has all of its commits, merged or not. Scope is the current branch or worktree by default, this repo with --repo, or every repo on the machine with --all. Local only. It never changes the remote.
+description: Delete merged local git branches and remove their worktrees, switching off a merged current branch. The current branch also goes once the remote has all of its commits, merged or not. Scope is the current branch or worktree by default, this repo with --repo, or every repo under the home folder (or each --root) with --all. Local only. It never changes the remote.
 license: MIT
 argument-hint: '[--branch <name> | --repo | --all [--root <dir>]] [--apply] [--base <ref>] [--force-dirty] [--no-gh]'
 disable-model-invocation: true
@@ -31,8 +31,8 @@ Arguments from the user: `$ARGUMENTS`
    later command. When your harness has an `ExitWorktree` tool and this session entered the
    worktree with its `EnterWorktree` tool, call `ExitWorktree` with the action that keeps the
    worktree, since the script removes it. Otherwise `cd` to the main checkout: the first
-   `worktree` line of `git worktree list --porcelain`. Add `--branch <branch>` with the worktree's
-   branch to the arguments, since the main checkout has a branch of its own.
+   `worktree` line of `git worktree list --porcelain`. Either way, add `--branch <branch>` with the
+   worktree's branch to the arguments, since the main checkout has a branch of its own.
 
 2. **Run it.**
 
