@@ -8,6 +8,8 @@ skill so it works on any machine:
 - Make each skill standalone where possible. Do not refer to another skill, in this repo or
   elsewhere. You cannot know which skills a user has installed. Put what the skill needs into the
   skill itself.
+  The one exception: `sship` hands its review and address phases to `sfix`, since the two are
+  installed together. It stops and tells the user when `sfix` is missing.
 - `license: MIT` in every `SKILL.md` frontmatter.
 - `.claude/skills/` holds skills for maintaining this repo, not for publishing. They may name a skill
   under `skills/`, since they exist to change it.
