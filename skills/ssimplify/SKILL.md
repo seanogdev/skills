@@ -24,7 +24,7 @@ Phase 0 is done when you hold the full diff, the contents of every untracked fil
 
 ## Phase 1: Review (6 angles)
 
-Launch **6 independent review agents**, one per angle below, in a single message so they run concurrently. Each agent pays to load the whole package, so when the body of work is small (a handful of files you can hold in view at once), or you have no tool for launching subagents, work through the six angles yourself instead, one after another, giving every angle its full pass. Give each one the full diff, the untracked files, the history, the architecture brief, its angle verbatim, and the Architectural fit section below verbatim. Every angle returns findings with `file`, `line`, a one-line `summary`, the concrete cost (what is duplicated, wasted, harder to maintain, or left half-done), the fix, and the existing code the fix is modelled on.
+Work through the six angles below yourself, one after another, giving every angle its full pass. Each review agent re-reads the whole package and you then re-read its report, so launch agents only when the body of work is large enough that each angle's search is a sizeable job of its own (many files across several modules) and you have a tool for launching subagents: then launch one per angle, all in a single message so they run concurrently, and give each one the full diff, the untracked files, the history, the architecture brief, its angle verbatim, and the Architectural fit section below verbatim. Every angle returns findings with `file`, `line`, a one-line `summary`, the concrete cost (what is duplicated, wasted, harder to maintain, or left half-done), the fix, and the existing code the fix is modelled on.
 
 ### Reuse
 
