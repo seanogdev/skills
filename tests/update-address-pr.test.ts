@@ -15,8 +15,8 @@ import type { GqlComment, GqlPr } from '../.claude/skills/update-address-pr/scri
 
 const ME = 'author';
 
-function c(over: Partial<GqlComment> & { login: string; at: string }): GqlComment {
-  const { login, at, ...rest } = over;
+function c(overrides: Partial<GqlComment> & { login: string; at: string }): GqlComment {
+  const { login, at, ...rest } = overrides;
   return {
     // eslint-disable-next-line no-underscore-dangle -- GraphQL's field name
     author: { __typename: login.endsWith('[bot]') ? 'Bot' : 'User', login },
@@ -28,7 +28,7 @@ function c(over: Partial<GqlComment> & { login: string; at: string }): GqlCommen
   };
 }
 
-function pr(over: Partial<GqlPr> = {}): GqlPr {
+function pr(overrides: Partial<GqlPr> = {}): GqlPr {
   return {
     comments: { nodes: [] },
     commits: { nodes: [] },
@@ -36,7 +36,7 @@ function pr(over: Partial<GqlPr> = {}): GqlPr {
     reviewThreads: { nodes: [] },
     reviews: { nodes: [] },
     url: 'https://github.com/o/r/pull/1',
-    ...over,
+    ...overrides,
   };
 }
 
@@ -61,7 +61,7 @@ test('answeredUrls reads each Re line of a grouped comment', () => {
   const body =
     '- Re [one](https://github.com/o/r/pull/1#issuecomment-1): fixed\n- Re [two](https://github.com/o/r/pull/1#pullrequestreview-2): declined\nnot a list line';
   assert.deepEqual(
-    answeredUrls(body).map((a) => a.url),
+    answeredUrls(body).map((answer) => answer.url),
     ['https://github.com/o/r/pull/1#issuecomment-1', 'https://github.com/o/r/pull/1#pullrequestreview-2'],
   );
 });
@@ -159,11 +159,11 @@ test('silentFixes keeps silent answers that link a fix, spread across the list',
     ME,
   );
   assert.deepEqual(
-    silentFixes(items, 10).map((i) => i.path),
+    silentFixes(items, 10).map((item) => item.path),
     ['a.ts', 'b.ts', 'c.ts', 'f.ts'],
   );
   assert.deepEqual(
-    silentFixes(items, 2).map((i) => i.path),
+    silentFixes(items, 2).map((item) => item.path),
     ['a.ts', 'c.ts'],
   );
 });

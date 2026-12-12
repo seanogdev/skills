@@ -75,33 +75,33 @@ const SHA = /\/commit\/(?<sha>[0-9a-f]{7,40})/giu;
 const RE_LINK = /^\s*[-*]\s*Re \[[^\]]*\]\((?<url>https:\/\/github\.com\/[^)\s]+)\)/gimu;
 
 export function linkedShas(body: string): string[] {
-  return [...new Set([...body.matchAll(SHA)].map((m) => m.groups!.sha.slice(0, 7)))];
+  return [...new Set([...body.matchAll(SHA)].map((match) => match.groups!.sha.slice(0, 7)))];
 }
 
 export function answeredUrls(body: string): { url: string; line: string }[] {
   return body
     .split('\n')
-    .flatMap((line) => [...`${line}\n`.matchAll(RE_LINK)].map((m) => ({ line: line.trim(), url: m.groups!.url })));
+    .flatMap((line) => [...`${line}\n`.matchAll(RE_LINK)].map((match) => ({ line: line.trim(), url: match.groups!.url })));
 }
 
-function isBot(c: GqlComment): boolean {
+function isBot(comment: GqlComment): boolean {
   // eslint-disable-next-line no-underscore-dangle -- GraphQL's field name
-  return c.author?.__typename === 'Bot';
+  return comment.author?.__typename === 'Bot';
 }
 
-function note(c: GqlComment, me: string): Note {
-  const author = c.author?.login ?? '';
-  return { author, body: c.body, createdAt: c.createdAt, isBot: isBot(c), isMe: author === me && !isBot(c) };
+function toNote(comment: GqlComment, me: string): Note {
+  const author = comment.author?.login ?? '';
+  return { author, body: comment.body, createdAt: comment.createdAt, isBot: isBot(comment), isMe: author === me && !isBot(comment) };
 }
 
-function vote(c: GqlComment): string | undefined {
-  return c.reactionGroups?.find((g) => g.viewerHasReacted && g.content.startsWith('THUMBS_'))?.content;
+function vote(comment: GqlComment): string | undefined {
+  return comment.reactionGroups?.find((group) => group.viewerHasReacted && group.content.startsWith('THUMBS_'))?.content;
 }
 
 function laterCommits(pr: GqlPr, since: string): string[] {
   return pr.commits.nodes
-    .filter((n) => n.commit.committedDate > since)
-    .map((n) => `${n.commit.oid.slice(0, 7)} ${n.commit.messageHeadline}`);
+    .filter((node) => node.commit.committedDate > since)
+    .map((node) => `${node.commit.oid.slice(0, 7)} ${node.commit.messageHeadline}`);
 }
 
 function firstLine(body: string): string {
@@ -110,34 +110,34 @@ function firstLine(body: string): string {
 
 type Thread = GqlPr['reviewThreads']['nodes'][number];
 
-function threadItem(pr: GqlPr, t: Thread, me: string): Item[] {
-  const [first, ...rest] = t.comments.nodes;
+function threadItem(pr: GqlPr, thread: Thread, me: string): Item[] {
+  const [first, ...rest] = thread.comments.nodes;
   if (!first || first.author?.login === me) return [];
-  const notes = rest.map((c) => note(c, me));
-  const firstAnswer = notes.findIndex((n) => n.isMe);
+  const notes = rest.map((comment) => toNote(comment, me));
+  const firstAnswer = notes.findIndex((note) => note.isMe);
   if (firstAnswer === -1) return [];
   const since = notes[firstAnswer].createdAt;
-  const answers = notes.filter((n) => n.isMe);
+  const answers = notes.filter((note) => note.isMe);
   return [
     {
-      after: notes.slice(firstAnswer).filter((n) => !n.isMe),
+      after: notes.slice(firstAnswer).filter((note) => !note.isMe),
       answers,
-      closed: t.isResolved,
+      closed: thread.isResolved,
       feedback: first.body,
       kind: 'thread',
       laterCommits: laterCommits(pr, since),
       laterFeedback: pr.reviewThreads.nodes
-        .filter((o) => o !== t && o.path === t.path)
-        .map((o) => o.comments.nodes[0])
-        .filter((c): c is GqlComment => Boolean(c) && c.createdAt > since && c.author?.login !== me)
-        .map((c) => `${c.url} ${firstLine(c.body)}`),
-      line: t.line ?? t.originalLine ?? undefined,
-      outdated: t.isOutdated,
-      path: t.path,
+        .filter((other) => other !== thread && other.path === thread.path)
+        .map((other) => other.comments.nodes[0])
+        .filter((comment): comment is GqlComment => Boolean(comment) && comment.createdAt > since && comment.author?.login !== me)
+        .map((comment) => `${comment.url} ${firstLine(comment.body)}`),
+      line: thread.line ?? thread.originalLine ?? undefined,
+      outdated: thread.isOutdated,
+      path: thread.path,
       pr: pr.number,
       reviewer: first.author?.login ?? '',
       reviewerIsBot: isBot(first),
-      shas: linkedShas(answers.map((a) => a.body).join('\n')),
+      shas: linkedShas(answers.map((note) => note.body).join('\n')),
       url: first.url,
       vote: vote(first),
     },
@@ -146,12 +146,12 @@ function threadItem(pr: GqlPr, t: Thread, me: string): Item[] {
 
 function groupedItems(pr: GqlPr, me: string): Item[] {
   const sources = [
-    ...pr.reviews.nodes.map((c) => ({ c, kind: 'review' as const })),
-    ...pr.comments.nodes.map((c) => ({ c, kind: 'conversation' as const })),
+    ...pr.reviews.nodes.map((comment) => ({ c: comment, kind: 'review' as const })),
+    ...pr.comments.nodes.map((comment) => ({ c: comment, kind: 'conversation' as const })),
   ];
-  const byUrl = new Map(sources.map((s) => [s.c.url, s]));
+  const byUrl = new Map(sources.map((source) => [source.c.url, source]));
   const seen = new Set<string>();
-  const mine = pr.comments.nodes.filter((c) => c.author?.login === me && !isBot(c));
+  const mine = pr.comments.nodes.filter((comment) => comment.author?.login === me && !isBot(comment));
 
   return mine.flatMap((reply) =>
     answeredUrls(reply.body).flatMap(({ url, line }) => {
@@ -161,19 +161,19 @@ function groupedItems(pr: GqlPr, me: string): Item[] {
       const { c, kind } = source;
       const reviewer = c.author?.login ?? '';
       const later = sources
-        .map((s) => s.c)
-        .filter((o) => o.createdAt > reply.createdAt && o.author?.login !== me && o.body.trim() !== '');
+        .map((entry) => entry.c)
+        .filter((comment) => comment.createdAt > reply.createdAt && comment.author?.login !== me && comment.body.trim() !== '');
       return [
         {
-          after: later.filter((o) => o.author?.login === reviewer).map((o) => note(o, me)),
-          answers: [{ ...note(reply, me), body: line }],
+          after: later.filter((comment) => comment.author?.login === reviewer).map((comment) => toNote(comment, me)),
+          answers: [{ ...toNote(reply, me), body: line }],
           closed: c.isMinimized ?? false,
           feedback: c.body,
           kind,
           laterCommits: laterCommits(pr, reply.createdAt),
           laterFeedback: later
-            .filter((o) => o.author?.login !== reviewer)
-            .map((o) => `${o.url} ${firstLine(o.body)}`),
+            .filter((comment) => comment.author?.login !== reviewer)
+            .map((comment) => `${comment.url} ${firstLine(comment.body)}`),
           outdated: false,
           pr: pr.number,
           reviewer,
@@ -188,7 +188,7 @@ function groupedItems(pr: GqlPr, me: string): Item[] {
 }
 
 export function buildItems(pr: GqlPr, me: string): Item[] {
-  return [...pr.reviewThreads.nodes.flatMap((t) => threadItem(pr, t, me)), ...groupedItems(pr, me)];
+  return [...pr.reviewThreads.nodes.flatMap((thread) => threadItem(pr, thread, me)), ...groupedItems(pr, me)];
 }
 
 function clip(body: string, max: number): string {
@@ -196,9 +196,9 @@ function clip(body: string, max: number): string {
   return text.length > max ? `${text.slice(0, max)}\n[…clipped]` : text;
 }
 
-function renderNotes(ns: Note[]): string {
-  return ns
-    .map((n) => `- **${n.isMe ? 'author' : n.author}${n.isBot ? ' (bot)' : ''}**: ${clip(n.body, 800)}`)
+function renderNotes(notes: Note[]): string {
+  return notes
+    .map((note) => `- **${note.isMe ? 'author' : note.author}${note.isBot ? ' (bot)' : ''}**: ${clip(note.body, 800)}`)
     .join('\n');
 }
 
@@ -228,22 +228,22 @@ export function renderItem(item: Item): string {
     '### Author answer',
     renderNotes(item.answers),
     item.after.length > 0 ? `\n### Reviewer after the answer\n${renderNotes(item.after)}` : '',
-    section('Commits after the answer', item.laterCommits.map((c) => `- ${c}`)),
-    section(`Later feedback on the same ${item.path ? 'file' : 'PR'}`, item.laterFeedback.map((f) => `- ${f}`)),
+    section('Commits after the answer', item.laterCommits.map((commit) => `- ${commit}`)),
+    section(`Later feedback on the same ${item.path ? 'file' : 'PR'}`, item.laterFeedback.map((feedback) => `- ${feedback}`)),
     item.shas.length > 0 ? `\nLinked commits: ${item.shas.join(', ')}` : '',
   ]
-    .filter((s) => s !== '')
+    .filter((block) => block !== '')
     .join('\n');
 }
 
 export function hasSignal(item: Item): boolean {
-  return item.after.length > 0 || item.laterFeedback.length > 0 || item.laterCommits.some((c) => /\brevert/iu.test(c));
+  return item.after.length > 0 || item.laterFeedback.length > 0 || item.laterCommits.some((commit) => /\brevert/iu.test(commit));
 }
 
 export function silentFixes(items: Item[], limit: number): Item[] {
-  const fixes = items.filter((i) => !hasSignal(i) && i.shas.length > 0);
+  const fixes = items.filter((item) => !hasSignal(item) && item.shas.length > 0);
   if (fixes.length <= limit) return fixes;
-  return Array.from({ length: limit }, (_, k) => fixes[Math.floor((k * fixes.length) / limit)]);
+  return Array.from({ length: limit }, (_, index) => fixes[Math.floor((index * fixes.length) / limit)]);
 }
 
 export function chunk<T>(list: T[], size: number): T[][] {
@@ -277,8 +277,8 @@ export interface Tally {
 }
 
 export function tally(items: Item[], judgments: Judgment[]): Tally {
-  const itemByUrl = new Map(items.map((i) => [i.url, i]));
-  const judged = new Map(judgments.map((j) => [j.url, j]));
+  const itemByUrl = new Map(items.map((item) => [item.url, item]));
+  const judged = new Map(judgments.map((judgment) => [judgment.url, judgment]));
   const byOutcome: Tally['byOutcome'] = {};
   const causeMap = new Map<string, { items: Item[]; reasons: string[] }>();
 
@@ -302,13 +302,13 @@ export function tally(items: Item[], judgments: Judgment[]): Tally {
       .map(([cause, e]) => ({
         cause,
         count: e.items.length,
-        prs: new Set(e.items.map((i) => i.pr)).size,
+        prs: new Set(e.items.map((item) => item.pr)).size,
         reasons: e.reasons,
-        reviewers: new Set(e.items.map((i) => i.reviewer)).size,
+        reviewers: new Set(e.items.map((item) => item.reviewer)).size,
       }))
-      .toSorted((a, b) => b.count - a.count),
-    extra: [...judged.keys()].filter((u) => !itemByUrl.has(u)),
-    missing: items.filter((i) => hasSignal(i) && !judged.has(i.url)).map((i) => i.url),
-    silent: items.filter((i) => !hasSignal(i)).length,
+      .toSorted((first, second) => second.count - first.count),
+    extra: [...judged.keys()].filter((url) => !itemByUrl.has(url)),
+    missing: items.filter((item) => hasSignal(item) && !judged.has(item.url)).map((item) => item.url),
+    silent: items.filter((item) => !hasSignal(item)).length,
   };
 }

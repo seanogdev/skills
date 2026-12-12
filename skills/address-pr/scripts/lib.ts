@@ -11,8 +11,8 @@ export class DieError extends Error {
   }
 }
 
-export function die(prog: string, msg: string): never {
-  throw new DieError(`${prog}: ${msg}`);
+export function die(program: string, message: string): never {
+  throw new DieError(`${program}: ${message}`);
 }
 
 // No shell, so a body or an id never gets a chance to be parsed as one.
@@ -21,9 +21,9 @@ export async function gh(args: string[]): Promise<string> {
   return stdout.trim();
 }
 
-export function errText(e: unknown): string {
-  const x = e as { stderr?: string; stdout?: string; message?: string };
-  return (x.stderr || x.stdout || x.message || String(e)).trim().split('\n')[0];
+export function errText(error: unknown): string {
+  const x = error as { stderr?: string; stdout?: string; message?: string };
+  return (x.stderr || x.stdout || x.message || String(error)).trim().split('\n')[0];
 }
 
 export interface Feedback {
@@ -54,8 +54,8 @@ export function unseenReplyId(
   me: string,
   comments: { author?: string; id: string; reacted: boolean }[],
 ): string | undefined {
-  const firstMine = comments.findIndex((c) => c.author === me);
-  const latest = comments.findLast((c) => c.author !== me);
+  const firstMine = comments.findIndex((comment) => comment.author === me);
+  const latest = comments.findLast((comment) => comment.author !== me);
   if (firstMine === -1 || !latest || latest.reacted) return undefined;
   return comments.indexOf(latest) > firstMine ? latest.id : undefined;
 }
@@ -91,46 +91,46 @@ export type Action =
 
 type Target = { type: 'thread'; item: Thread } | { type: 'comment'; item: Feedback };
 
-function find(f: Fetched, id: string): Target | undefined {
-  const thread = f.threads.find((t) => t.id === id);
+function find(fetched: Fetched, id: string): Target | undefined {
+  const thread = fetched.threads.find((candidate) => candidate.id === id);
   if (thread) return { item: thread, type: 'thread' };
-  const item = [...f.reviews, ...f.conversation].find((c) => c.id === id);
+  const item = [...fetched.reviews, ...fetched.conversation].find((feedback) => feedback.id === id);
   return item && { item, type: 'comment' };
 }
 
 export const SHA = '{sha}';
 
-function decisionErrors(d: Decision, target: Target): string[] {
-  const body = d.body?.trim() ?? '';
+function decisionErrors(decision: Decision, target: Target): string[] {
+  const body = decision.body?.trim() ?? '';
   const replied = body !== '';
-  const settled = d.outcome === 'settled';
+  const settled = decision.outcome === 'settled';
   const isOutdatedThread = target.type === 'thread' && target.item.isOutdated;
   const needsLabel = target.type === 'comment' && replied;
   const linksSha = body.includes(SHA);
   const rules: [boolean, string][] = [
-    [!OUTCOMES.includes(d.outcome), `outcome must be one of ${OUTCOMES.join(', ')}`],
+    [!OUTCOMES.includes(decision.outcome), `outcome must be one of ${OUTCOMES.join(', ')}`],
     [settled === replied, settled ? 'a settled item gets no reply' : 'needs a body'],
-    [d.outcome === 'outdated' && !isOutdatedThread, 'only an outdated thread can be outdated'],
-    [needsLabel && !d.label?.trim(), 'a reply to a review body or conversation comment needs a label'],
+    [decision.outcome === 'outdated' && !isOutdatedThread, 'only an outdated thread can be outdated'],
+    [needsLabel && !decision.label?.trim(), 'a reply to a review body or conversation comment needs a label'],
     [
-      linksSha !== Boolean(d.commit),
+      linksSha !== Boolean(decision.commit),
       linksSha ? `the body links ${SHA} but gives no commit` : `gives a commit but the body has no ${SHA} to link it`,
     ],
   ];
   return rules.filter(([broken]) => broken).map(([, message]) => message);
 }
 
-export function validateDecisions(f: Fetched, decisions: unknown): string[] {
+export function validateDecisions(fetched: Fetched, decisions: unknown): string[] {
   if (!Array.isArray(decisions)) return ['decisions must be a JSON array'];
   const seen = new Set<string>();
-  return (decisions as Decision[]).flatMap((d, i) => {
-    const at = `#${i} (${d?.id})`;
-    const target = find(f, d?.id);
+  return (decisions as Decision[]).flatMap((decision, index) => {
+    const at = `#${index} (${decision?.id})`;
+    const target = find(fetched, decision?.id);
     if (!target) return [`${at}: no unresolved thread, review body or conversation comment has this id`];
-    const errors = decisionErrors(d, target);
-    if (seen.has(d.id)) errors.unshift('a second decision for the same id');
-    seen.add(d.id);
-    return errors.map((e) => `${at}: ${e}`);
+    const errors = decisionErrors(decision, target);
+    if (seen.has(decision.id)) errors.unshift('a second decision for the same id');
+    seen.add(decision.id);
+    return errors.map((error) => `${at}: ${error}`);
   });
 }
 
@@ -138,35 +138,35 @@ export function commitLink(repo: string, short: string, full: string): string {
   return `[${short}](https://github.com/${repo}/commit/${full})`;
 }
 
-function vote(d: Decision, item: Thread | Feedback): 'THUMBS_UP' | 'THUMBS_DOWN' | undefined {
+function vote(decision: Decision, item: Thread | Feedback): 'THUMBS_UP' | 'THUMBS_DOWN' | undefined {
   if (item.userVotes.length > 0) return undefined;
-  if (d.outcome === 'fixed' || d.outcome === 'out-of-scope') return 'THUMBS_UP';
-  if (d.outcome === 'declined' && item.isBot) return 'THUMBS_DOWN';
+  if (decision.outcome === 'fixed' || decision.outcome === 'out-of-scope') return 'THUMBS_UP';
+  if (decision.outcome === 'declined' && item.isBot) return 'THUMBS_DOWN';
   return undefined;
 }
 
 export const RE_LINE = /^- Re \[[^\]]*\]\((?<url>\S+?)\)/gmu;
 
 export function answeredUrls(body: string): string[] {
-  return [...body.matchAll(RE_LINE)].map((m) => m.groups!.url);
+  return [...body.matchAll(RE_LINE)].map((match) => match.groups!.url);
 }
 
-function threadClose(d: Decision, t: Thread): Action | undefined {
-  if (t.isResolved) {
+function threadClose(decision: Decision, thread: Thread): Action | undefined {
+  if (thread.isResolved) {
     return {
-      content: d.outcome === 'declined' ? 'THUMBS_DOWN' : 'THUMBS_UP',
-      id: d.id,
+      content: decision.outcome === 'declined' ? 'THUMBS_DOWN' : 'THUMBS_UP',
+      id: decision.id,
       kind: 'vote',
-      subject: t.seenId!,
+      subject: thread.seenId!,
     };
   }
-  return d.outcome === 'asked' ? undefined : { id: d.id, kind: 'resolve' };
+  return decision.outcome === 'asked' ? undefined : { id: decision.id, kind: 'resolve' };
 }
 
 // links maps each commit a decision names to its markdown link.
-export function planActions(f: Fetched, decisions: Decision[], links: Map<string, string>): Action[] {
-  function fill(d: Decision): string {
-    return (d.commit ? d.body!.replaceAll(SHA, links.get(d.commit)!) : d.body!).trim();
+export function planActions(fetched: Fetched, decisions: Decision[], links: Map<string, string>): Action[] {
+  function fill(decision: Decision): string {
+    return (decision.commit ? decision.body!.replaceAll(SHA, links.get(decision.commit)!) : decision.body!).trim();
   }
   const replies: Action[] = [];
   const votes: Action[] = [];
@@ -177,7 +177,7 @@ export function planActions(f: Fetched, decisions: Decision[], links: Map<string
   const hidden = new Set<string>();
 
   for (const d of decisions) {
-    const target = find(f, d.id)!;
+    const target = find(fetched, d.id)!;
     const { item } = target;
     const replied = d.outcome !== 'settled';
     if (target.type === 'thread') {
@@ -204,14 +204,16 @@ export function planActions(f: Fetched, decisions: Decision[], links: Map<string
 
   if (grouped.length > 0) replies.push({ answers, body: grouped.join('\n'), ids: answerIds, kind: 'comment' });
 
-  const stillOpen = new Set([...f.reviews, ...f.conversation].map((c) => c.url).filter((u) => !hidden.has(u)));
-  const settledReplies: Action[] = f.conversation
-    .filter((c) => c.author === f.me && !c.isBot && !hidden.has(c.url))
-    .filter((c) => {
-      const urls = answeredUrls(c.body);
-      return urls.length > 0 && urls.every((u) => !stillOpen.has(u));
+  const stillOpen = new Set(
+    [...fetched.reviews, ...fetched.conversation].map((feedback) => feedback.url).filter((url) => !hidden.has(url)),
+  );
+  const settledReplies: Action[] = fetched.conversation
+    .filter((feedback) => feedback.author === fetched.me && !feedback.isBot && !hidden.has(feedback.url))
+    .filter((feedback) => {
+      const urls = answeredUrls(feedback.body);
+      return urls.length > 0 && urls.every((url) => !stillOpen.has(url));
     })
-    .map((c) => ({ answered: true, id: c.id, kind: 'hide', url: c.url }));
+    .map((feedback) => ({ answered: true, id: feedback.id, kind: 'hide', url: feedback.url }));
 
   return [...replies, ...votes, ...closes, ...settledReplies];
 }
@@ -219,16 +221,16 @@ export function planActions(f: Fetched, decisions: Decision[], links: Map<string
 // Writes that can run together: the replies, then what closes or votes on each item, then the old
 // reply comments that nothing open is left for.
 export function rounds(actions: Action[]): Action[][] {
-  function isReply(a: Action): boolean {
-    return a.kind === 'thread-reply' || a.kind === 'comment';
+  function isReply(action: Action): boolean {
+    return action.kind === 'thread-reply' || action.kind === 'comment';
   }
-  function isAnswered(a: Action): boolean {
-    return a.kind === 'hide' && a.answered === true;
+  function isAnswered(action: Action): boolean {
+    return action.kind === 'hide' && action.answered === true;
   }
-  const replies = actions.filter((a) => isReply(a));
-  const answered = actions.filter((a) => isAnswered(a));
-  const rest = actions.filter((a) => !isReply(a) && !isAnswered(a));
-  return [replies, rest, answered].filter((r) => r.length > 0);
+  const replies = actions.filter((action) => isReply(action));
+  const answered = actions.filter((action) => isAnswered(action));
+  const rest = actions.filter((action) => !isReply(action) && !isAnswered(action));
+  return [replies, rest, answered].filter((round) => round.length > 0);
 }
 
 // The id or url of each item whose reply failed, so nothing closes it without an answer.
@@ -245,12 +247,12 @@ export function unanswered(failed: Action[]): { ids: Set<string>; urls: Set<stri
   return { ids, urls };
 }
 
-export function blocked(a: Action, skip: { ids: Set<string>; urls: Set<string> }): boolean {
-  if (a.kind === 'hide') return skip.urls.has(a.url) || skip.ids.has(a.id);
-  return a.kind !== 'comment' && skip.ids.has(a.id);
+export function blocked(action: Action, skip: { ids: Set<string>; urls: Set<string> }): boolean {
+  if (action.kind === 'hide') return skip.urls.has(action.url) || skip.ids.has(action.id);
+  return action.kind !== 'comment' && skip.ids.has(action.id);
 }
 
-export async function pool<T, R>(items: T[], limit: number, fn: (item: T) => Promise<R>): Promise<R[]> {
+export async function pool<T, R>(items: T[], limit: number, work: (item: T) => Promise<R>): Promise<R[]> {
   const out: R[] = Array.from({ length: items.length });
   let next = 0;
   async function worker(): Promise<void> {
@@ -258,7 +260,7 @@ export async function pool<T, R>(items: T[], limit: number, fn: (item: T) => Pro
       const i = next;
       next += 1;
       // eslint-disable-next-line no-await-in-loop -- each worker takes one item at a time, so at most `limit` run at once
-      out[i] = await fn(items[i]);
+      out[i] = await work(items[i]);
     }
   }
   await Promise.all(Array.from({ length: Math.min(limit, items.length) }, async () => worker()));
@@ -267,8 +269,8 @@ export async function pool<T, R>(items: T[], limit: number, fn: (item: T) => Pro
 
 // A reply comment posted this pass is hidden once nothing it answers stays open.
 export function hidesNewComment(action: Extract<Action, { kind: 'comment' }>, actions: Action[]): boolean {
-  const hidden = new Set(actions.flatMap((a) => (a.kind === 'hide' ? [a.url] : [])));
-  return action.answers.every((u) => hidden.has(u));
+  const hidden = new Set(actions.flatMap((other) => (other.kind === 'hide' ? [other.url] : [])));
+  return action.answers.every((url) => hidden.has(url));
 }
 
 export interface Check {
@@ -287,7 +289,7 @@ export type ChecksState = 'none' | 'pending' | 'failed' | 'passed';
 
 export function checksState(checks: Check[]): ChecksState {
   if (checks.length === 0) return 'none';
-  if (checks.some((c) => c.bucket === 'pending')) return 'pending';
-  if (checks.some((c) => c.bucket === 'fail' || c.bucket === 'cancel')) return 'failed';
+  if (checks.some((check) => check.bucket === 'pending')) return 'pending';
+  if (checks.some((check) => check.bucket === 'fail' || check.bucket === 'cancel')) return 'failed';
   return 'passed';
 }

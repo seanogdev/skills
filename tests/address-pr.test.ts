@@ -20,7 +20,7 @@ import type { Action, Check, Decision, Feedback, Fetched, Thread } from '../skil
 
 const URL = 'https://github.com/o/r/pull/1';
 
-function thread(id: string, over: Partial<Thread> = {}): Thread {
+function thread(id: string, overrides: Partial<Thread> = {}): Thread {
   return {
     commentCount: 1,
     comments: [{ author: 'rev', body: 'x', databaseId: 100, id: `${id}-c0`, url: `${URL}#${id}` }],
@@ -31,15 +31,15 @@ function thread(id: string, over: Partial<Thread> = {}): Thread {
     line: 3,
     path: 'a.ts',
     userVotes: [],
-    ...over,
+    ...overrides,
   };
 }
 
-function comment(id: string, over: Partial<Feedback> = {}): Feedback {
-  return { author: 'rev', body: 'x', id, isBot: false, url: `${URL}#${id}`, userVotes: [], ...over };
+function comment(id: string, overrides: Partial<Feedback> = {}): Feedback {
+  return { author: 'rev', body: 'x', id, isBot: false, url: `${URL}#${id}`, userVotes: [], ...overrides };
 }
 
-function fetched(over: Partial<Fetched> = {}): Fetched {
+function fetched(overrides: Partial<Fetched> = {}): Fetched {
   return {
     base: 'main',
     conversation: [],
@@ -49,12 +49,12 @@ function fetched(over: Partial<Fetched> = {}): Fetched {
     repo: 'o/r',
     reviews: [],
     threads: [],
-    ...over,
+    ...overrides,
   };
 }
 
 function kinds(actions: Action[]): string[] {
-  return actions.map((a) => `${a.kind}:${'id' in a ? a.id : ''}`);
+  return actions.map((action) => `${action.kind}:${'id' in action ? action.id : ''}`);
 }
 
 test('validateDecisions refuses unknown ids, duplicates and bad outcomes', () => {
@@ -74,8 +74,8 @@ test('validateDecisions refuses unknown ids, duplicates and bad outcomes', () =>
 
 test('validateDecisions checks body, label, outdated and sha rules', () => {
   const f = fetched({ conversation: [comment('C1')], threads: [thread('T1'), thread('T2', { isOutdated: true })] });
-  function err(d: Decision): string[] {
-    return validateDecisions(f, [d]);
+  function err(decision: Decision): string[] {
+    return validateDecisions(f, [decision]);
   }
   assert.match(err({ id: 'T1', outcome: 'fixed' })[0], /needs a body/u);
   assert.match(err({ body: 'no', id: 'T1', outcome: 'settled' })[0], /no reply/u);
@@ -114,9 +114,9 @@ test('planActions votes down only a declined bot comment, and never over an exis
     ],
     new Map(),
   );
-  const votes = actions.filter((a) => a.kind === 'vote');
+  const votes = actions.filter((action) => action.kind === 'vote');
   assert.deepEqual(
-    votes.map((v) => v.kind === 'vote' && `${v.id}:${v.content}`),
+    votes.map((vote) => vote.kind === 'vote' && `${vote.id}:${vote.content}`),
     ['B:THUMBS_DOWN'],
   );
 });
@@ -203,7 +203,7 @@ test('rounds sends replies first, then votes and closes, then old reply comments
     new Map(),
   );
   assert.deepEqual(
-    rounds(actions).map((r) => kinds(r)),
+    rounds(actions).map((round) => kinds(round)),
     [['thread-reply:T1'], ['vote:T1', 'resolve:T1', 'hide:C1'], ['hide:M1']],
   );
 });
@@ -219,21 +219,23 @@ test('blocked holds back the vote and close of an item whose reply failed', () =
     ],
     new Map(),
   );
-  const failed = actions.filter((a) => (a.kind === 'thread-reply' && a.id === 'T1') || a.kind === 'comment');
+  const failed = actions.filter(
+    (action) => (action.kind === 'thread-reply' && action.id === 'T1') || action.kind === 'comment',
+  );
   const skip = unanswered(failed);
   const [, second] = rounds(actions);
-  assert.deepEqual(kinds(second.filter((a) => !blocked(a, skip))), ['vote:T2', 'resolve:T2']);
+  assert.deepEqual(kinds(second.filter((action) => !blocked(action, skip))), ['vote:T2', 'resolve:T2']);
 });
 
 test('pool keeps at most the limit in flight and keeps the order of results', async () => {
   let running = 0;
   let peak = 0;
-  const out = await pool([5, 1, 4, 2, 3], 2, async (n) => {
+  const out = await pool([5, 1, 4, 2, 3], 2, async (value) => {
     running += 1;
     peak = Math.max(peak, running);
-    await sleep(n);
+    await sleep(value);
     running -= 1;
-    return n * 10;
+    return value * 10;
   });
   assert.equal(peak, 2);
   assert.deepEqual(out, [50, 10, 40, 20, 30]);
@@ -243,20 +245,24 @@ test('planActions votes on the reply in a resolved thread instead of resolving i
   const f = fetched({ threads: [thread('T1', { isResolved: true, seenId: 'T1-c9' })] });
   for (const outcome of ['fixed', 'asked'] as const) {
     const actions = planActions(f, [{ body: 'Ok.', id: 'T1', outcome }], new Map());
-    assert.ok(actions.some((a) => a.kind === 'vote' && a.content === 'THUMBS_UP' && a.subject === 'T1-c9'));
-    assert.ok(!actions.some((a) => a.kind === 'resolve'));
+    assert.ok(
+      actions.some((action) => action.kind === 'vote' && action.content === 'THUMBS_UP' && action.subject === 'T1-c9'),
+    );
+    assert.ok(!actions.some((action) => action.kind === 'resolve'));
   }
   assert.deepEqual(kinds(planActions(f, [{ id: 'T1', outcome: 'settled' }], new Map())), ['vote:T1']);
   const declined = planActions(f, [{ body: 'No.', id: 'T1', outcome: 'declined' }], new Map());
-  assert.ok(declined.some((a) => a.kind === 'vote' && a.content === 'THUMBS_DOWN' && a.subject === 'T1-c9'));
+  assert.ok(
+    declined.some((action) => action.kind === 'vote' && action.content === 'THUMBS_DOWN' && action.subject === 'T1-c9'),
+  );
 });
 
 test('blocked holds back the vote on a resolved thread whose reply failed', () => {
   const f = fetched({ threads: [thread('T1', { isResolved: true, seenId: 'T1-c9' })] });
   const actions = planActions(f, [{ body: 'Ok.', id: 'T1', outcome: 'fixed' }], new Map());
-  const skip = unanswered(actions.filter((a) => a.kind === 'thread-reply'));
+  const skip = unanswered(actions.filter((action) => action.kind === 'thread-reply'));
   assert.deepEqual(
-    actions.filter((a) => !blocked(a, skip)),
+    actions.filter((action) => !blocked(action, skip)),
     [],
   );
 });

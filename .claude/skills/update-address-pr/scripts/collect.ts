@@ -64,7 +64,7 @@ for (;;) {
   const args = ['api', 'graphql', '-f', `query=${QUERY}`, '-f', `q=repo:${repo} is:pr author:${me} updated:>=${since}`];
   if (cursor) args.push('-f', `cursor=${cursor}`);
   const { search } = (JSON.parse(gh(args)) as Page).data;
-  prs.push(...search.nodes.filter((n) => n.number));
+  prs.push(...search.nodes.filter((pr) => pr.number));
   if (!search.pageInfo.hasNextPage) break;
   cursor = search.pageInfo.endCursor;
 }
@@ -72,25 +72,25 @@ for (;;) {
 const items: Item[] = prs.flatMap((pr) => buildItems(pr, me));
 const dir = mkdtempSync(path.join(tmpdir(), 'address-pr-feedback-'));
 writeFileSync(path.join(dir, 'items.json'), JSON.stringify(items, undefined, 2));
-const batches = chunk(items.filter((i) => hasSignal(i)), batch);
+const batches = chunk(items.filter((item) => hasSignal(item)), batch);
 for (const [i, group] of batches.entries()) {
   writeFileSync(path.join(dir, `judge-${i + 1}.md`), group.map((item) => renderItem(item)).join('\n\n---\n\n'));
 }
 const audit = silentFixes(items, Number(arg('audit', '20')));
 writeFileSync(path.join(dir, 'audit.md'), audit.map((item) => renderItem(item)).join('\n\n---\n\n'));
 
-function count(pred: (i: Item) => boolean): number {
-  return items.filter((i) => pred(i)).length;
+function count(predicate: (item: Item) => boolean): number {
+  return items.filter((item) => predicate(item)).length;
 }
 console.log(
   [
     `dir: ${dir}`,
-    `PRs: ${prs.length}, with answered feedback: ${new Set(items.map((i) => i.pr)).size}`,
-    `items: ${items.length} (threads ${count((i) => i.kind === 'thread')}, reviews ${count((i) => i.kind === 'review')}, conversation ${count((i) => i.kind === 'conversation')})`,
-    `from bots: ${count((i) => i.reviewerIsBot)}, reviewers: ${new Set(items.map((i) => i.reviewer)).size}`,
-    `reviewer spoke after the answer: ${count((i) => i.after.length > 0)}, later feedback on the same spot: ${count((i) => i.laterFeedback.length > 0)}`,
-    `to judge: ${count((i) => hasSignal(i))}, silent: ${count((i) => !hasSignal(i))}`,
-    `judge files: ${batches.map((_, i) => `judge-${i + 1}.md`).join(', ')}`,
+    `PRs: ${prs.length}, with answered feedback: ${new Set(items.map((item) => item.pr)).size}`,
+    `items: ${items.length} (threads ${count((item) => item.kind === 'thread')}, reviews ${count((item) => item.kind === 'review')}, conversation ${count((item) => item.kind === 'conversation')})`,
+    `from bots: ${count((item) => item.reviewerIsBot)}, reviewers: ${new Set(items.map((item) => item.reviewer)).size}`,
+    `reviewer spoke after the answer: ${count((item) => item.after.length > 0)}, later feedback on the same spot: ${count((item) => item.laterFeedback.length > 0)}`,
+    `to judge: ${count((item) => hasSignal(item))}, silent: ${count((item) => !hasSignal(item))}`,
+    `judge files: ${batches.map((_, index) => `judge-${index + 1}.md`).join(', ')}`,
     `audit.md: ${audit.length} silent fixes`,
   ].join('\n'),
 );

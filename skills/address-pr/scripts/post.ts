@@ -49,8 +49,11 @@ async function git(args: string[]): Promise<string> {
   return stdout.trim();
 }
 
-async function links(f: Fetched, decisions: Decision[]): Promise<{ links: Map<string, string>; errors: string[] }> {
-  const commits = [...new Set(decisions.flatMap((d) => (d.commit ? [d.commit] : [])))];
+async function links(
+  fetched: Fetched,
+  decisions: Decision[],
+): Promise<{ links: Map<string, string>; errors: string[] }> {
+  const commits = [...new Set(decisions.flatMap((decision) => (decision.commit ? [decision.commit] : [])))];
   const results = await Promise.all(
     commits.map(async (commit): Promise<{ commit: string; errors: string[]; link?: string }> => {
       try {
@@ -60,7 +63,7 @@ async function links(f: Fetched, decisions: Decision[]): Promise<{ links: Map<st
         return {
           commit,
           errors: onRemote ? [] : [`commit ${commit} is not on any remote branch: push it first`],
-          link: commitLink(f.repo, short, full),
+          link: commitLink(fetched.repo, short, full),
         };
       } catch (error) {
         return { commit, errors: [`commit ${commit}: ${errText(error)}`] };
@@ -69,37 +72,40 @@ async function links(f: Fetched, decisions: Decision[]): Promise<{ links: Map<st
   );
   const out = new Map<string, string>();
   for (const r of results) if (r.link !== undefined) out.set(r.commit, r.link);
-  return { errors: results.flatMap((r) => r.errors), links: out };
+  return { errors: results.flatMap((result) => result.errors), links: out };
 }
 
-async function act(f: Fetched, a: Action): Promise<string> {
-  switch (a.kind) {
+async function act(fetched: Fetched, action: Action): Promise<string> {
+  switch (action.kind) {
     case 'thread-reply': {
-      return postBody(`repos/${f.repo}/pulls/${f.number}/comments/${a.databaseId}/replies`, a.body);
+      return postBody(
+        `repos/${fetched.repo}/pulls/${fetched.number}/comments/${action.databaseId}/replies`,
+        action.body,
+      );
     }
     case 'comment': {
-      return postBody(`repos/${f.repo}/issues/${f.number}/comments`, a.body);
+      return postBody(`repos/${fetched.repo}/issues/${fetched.number}/comments`, action.body);
     }
     case 'vote': {
-      return gh(['api', 'graphql', '-f', `query=${REACT}`, '-f', `id=${a.subject}`, '-f', `c=${a.content}`]);
+      return gh(['api', 'graphql', '-f', `query=${REACT}`, '-f', `id=${action.subject}`, '-f', `c=${action.content}`]);
     }
     case 'resolve': {
-      return gh(['api', 'graphql', '-f', `query=${RESOLVE}`, '-f', `id=${a.id}`]);
+      return gh(['api', 'graphql', '-f', `query=${RESOLVE}`, '-f', `id=${action.id}`]);
     }
     case 'hide': {
-      return gh(['api', 'graphql', '-f', `query=${MINIMIZE}`, '-f', `id=${a.id}`]);
+      return gh(['api', 'graphql', '-f', `query=${MINIMIZE}`, '-f', `id=${action.id}`]);
     }
     default: {
-      const unknown: never = a;
+      const unknown: never = action;
       throw new Error(`unknown action: ${JSON.stringify(unknown)}`);
     }
   }
 }
 
-function name(a: Action): string {
-  if (a.kind === 'comment') return `comment  ${a.answers.length} answered`;
-  if (a.kind === 'vote') return `vote     ${a.id} ${a.content}`;
-  return `${a.kind.padEnd(8)} ${a.id}`;
+function name(action: Action): string {
+  if (action.kind === 'comment') return `comment  ${action.answers.length} answered`;
+  if (action.kind === 'vote') return `vote     ${action.id} ${action.content}`;
+  return `${action.kind.padEnd(8)} ${action.id}`;
 }
 
 const [fetchPath] = process.argv.slice(2);
@@ -115,7 +121,7 @@ const errors = validateDecisions(fetched, decisions);
 const linked = errors.length === 0 ? await links(fetched, decisions) : { errors: [], links: new Map() };
 errors.push(...linked.errors);
 if (errors.length > 0) {
-  console.error(`post.ts: nothing posted. Fix these, then rerun:\n${errors.map((e) => `- ${e}`).join('\n')}`);
+  console.error(`post.ts: nothing posted. Fix these, then rerun:\n${errors.map((error) => `- ${error}`).join('\n')}`);
   process.exit(1);
 }
 
@@ -123,32 +129,32 @@ const actions = planActions(fetched, decisions, linked.links);
 const done = new Set<Action>();
 const failed: Action[] = [];
 let reply: { id: string; action: Extract<Action, { kind: 'comment' }> } | undefined;
-async function write(a: Action, skip: ReturnType<typeof unanswered>): Promise<void> {
-  if (blocked(a, skip)) {
-    console.log(`skipped ${name(a)}: its reply failed`);
-    failed.push(a);
+async function write(action: Action, skip: ReturnType<typeof unanswered>): Promise<void> {
+  if (blocked(action, skip)) {
+    console.log(`skipped ${name(action)}: its reply failed`);
+    failed.push(action);
     return;
   }
   try {
-    const created = await act(fetched, a);
-    if (a.kind === 'comment' && created) reply = { action: a, id: created };
-    done.add(a);
-    console.log(`ok      ${name(a)}`);
+    const created = await act(fetched, action);
+    if (action.kind === 'comment' && created) reply = { action, id: created };
+    done.add(action);
+    console.log(`ok      ${name(action)}`);
   } catch (error) {
-    failed.push(a);
-    console.log(`failed  ${name(a)}: ${errText(error)}`);
+    failed.push(action);
+    console.log(`failed  ${name(action)}: ${errText(error)}`);
   }
 }
 for (const round of rounds(actions)) {
   const skip = unanswered(failed);
   // eslint-disable-next-line no-await-in-loop -- each round needs the one before it done: nothing closes an item whose reply failed
-  await pool(round, WRITES_AT_ONCE, async (a) => write(a, skip));
+  await pool(round, WRITES_AT_ONCE, async (action) => write(action, skip));
 }
 if (
   reply &&
   hidesNewComment(
     reply.action,
-    actions.filter((a) => done.has(a)),
+    actions.filter((action) => done.has(action)),
   )
 ) {
   try {

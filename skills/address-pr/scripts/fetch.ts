@@ -12,8 +12,8 @@ import { die as dieBase, DieError, errText, gh, unseenReplyId } from './lib.ts';
 const UNKNOWN_RETRIES = 10;
 const UNKNOWN_WAIT_MS = 3000;
 
-function die(msg: string): never {
-  return dieBase('fetch.ts', msg);
+function die(message: string): never {
+  return dieBase('fetch.ts', message);
 }
 
 interface Author {
@@ -107,17 +107,26 @@ query($owner:String!, $repo:String!, $number:Int!) {
   }
 }`;
 
-function votes(c: Voteable): string[] {
-  return [c.up.viewerHasReacted && 'THUMBS_UP', c.down.viewerHasReacted && 'THUMBS_DOWN'].filter(Boolean) as string[];
+function votes(comment: Voteable): string[] {
+  return [comment.up.viewerHasReacted && 'THUMBS_UP', comment.down.viewerHasReacted && 'THUMBS_DOWN'].filter(
+    Boolean,
+  ) as string[];
 }
 
-function isBot(c: Voteable): boolean {
+function isBot(comment: Voteable): boolean {
   // eslint-disable-next-line no-underscore-dangle -- GraphQL's field name
-  return c.author?.__typename === 'Bot';
+  return comment.author?.__typename === 'Bot';
 }
 
-function feedback(c: Voteable) {
-  return { author: c.author?.login, body: c.body, id: c.id, isBot: isBot(c), url: c.url, userVotes: votes(c) };
+function feedback(comment: Voteable) {
+  return {
+    author: comment.author?.login,
+    body: comment.body,
+    id: comment.id,
+    isBot: isBot(comment),
+    url: comment.url,
+    userVotes: votes(comment),
+  };
 }
 
 async function read(owner: string, repo: string, number: string): Promise<Response['data']> {
@@ -186,42 +195,44 @@ try {
   const pr = repository.pullRequest;
 
   // Not paged: last:N keeps the newest, so a dropped item is older. Warn, don't fail.
-  if ([pr.reviewThreads, pr.reviews, pr.comments].some((c) => c.pageInfo.hasPreviousPage)) {
+  if ([pr.reviewThreads, pr.reviews, pr.comments].some((connection) => connection.pageInfo.hasPreviousPage)) {
     console.error('fetch.ts: warning: more reviews, threads or comments exist than were fetched; some may be missing');
   }
 
-  const threads = pr.reviewThreads.nodes.flatMap((t) => {
-    if (!t) return [];
+  const threads = pr.reviewThreads.nodes.flatMap((thread) => {
+    if (!thread) return [];
     const ids = new Set<string>();
-    const comments = [...t.comments.nodes, ...t.tail.nodes].filter((c) => !ids.has(c.id) && ids.add(c.id));
-    const seenId = t.isResolved
+    const comments = [...thread.comments.nodes, ...thread.tail.nodes].filter(
+      (comment) => !ids.has(comment.id) && ids.add(comment.id),
+    );
+    const seenId = thread.isResolved
       ? unseenReplyId(
           viewer.login,
-          comments.map((c) => ({
-            author: c.author?.login,
-            id: c.id,
-            reacted: c.up.viewerHasReacted || c.down.viewerHasReacted,
+          comments.map((comment) => ({
+            author: comment.author?.login,
+            id: comment.id,
+            reacted: comment.up.viewerHasReacted || comment.down.viewerHasReacted,
           })),
         )
       : undefined;
-    if (t.isResolved && !seenId) return [];
+    if (thread.isResolved && !seenId) return [];
     const [first] = comments;
     return [
       {
-        commentCount: t.comments.totalCount,
-        comments: comments.map((c) => ({
-          author: c.author?.login,
-          body: c.body,
-          databaseId: c.databaseId,
-          id: c.id,
-          url: c.url,
+        commentCount: thread.comments.totalCount,
+        comments: comments.map((comment) => ({
+          author: comment.author?.login,
+          body: comment.body,
+          databaseId: comment.databaseId,
+          id: comment.id,
+          url: comment.url,
         })),
-        id: t.id,
+        id: thread.id,
         isBot: isBot(first),
-        isOutdated: t.isOutdated,
-        isResolved: t.isResolved,
-        line: t.line ?? t.originalLine,
-        path: t.path,
+        isOutdated: thread.isOutdated,
+        isResolved: thread.isResolved,
+        line: thread.line ?? thread.originalLine,
+        path: thread.path,
         seenId,
         userVotes: votes(first),
       },
@@ -230,14 +241,16 @@ try {
 
   const out = {
     base: pr.baseRefName,
-    checks: pr.commits.nodes.some((n) => n.commit.statusCheckRollup !== null),
-    conversation: pr.comments.nodes.filter((c) => !c.isMinimized).map((c) => feedback(c)),
+    checks: pr.commits.nodes.some((node) => node.commit.statusCheckRollup !== null),
+    conversation: pr.comments.nodes.filter((comment) => !comment.isMinimized).map((comment) => feedback(comment)),
     me: viewer.login,
     mergeable: pr.mergeable,
     number: pr.number,
     pr: pr.url,
     repo: repository.nameWithOwner,
-    reviews: pr.reviews.nodes.filter((r) => r.body !== '' && !r.isMinimized).map((r) => feedback(r)),
+    reviews: pr.reviews.nodes
+      .filter((comment) => comment.body !== '' && !comment.isMinimized)
+      .map((comment) => feedback(comment)),
     threads,
   };
 

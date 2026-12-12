@@ -12,8 +12,8 @@ const POLL_MS = 30_000;
 // Right after a push GitHub reports no checks for a while, before the runs register.
 const NO_CHECKS_GRACE_MS = 120_000;
 
-function die(msg: string): never {
-  return dieBase('checks.ts', msg);
+function die(message: string): never {
+  return dieBase('checks.ts', message);
 }
 
 async function read(url: string): Promise<Check[]> {
@@ -41,7 +41,7 @@ try {
   const t = argv.indexOf('--timeout');
   const timeoutMs = (t === -1 ? 60 : Number(argv[t + 1])) * 60_000;
   if (!(timeoutMs > 0)) die('--timeout takes a number of minutes');
-  const arg = argv.find((a, i) => !a.startsWith('--') && i !== t + 1);
+  const arg = argv.find((candidate, index) => !candidate.startsWith('--') && index !== t + 1);
 
   let pr: { url: string; baseRefName: string; headRefOid: string };
   try {
@@ -62,7 +62,7 @@ try {
     if (state === 'failed' || state === 'passed') break;
     if (state === 'none' && elapsed >= NO_CHECKS_GRACE_MS) break;
     if (elapsed >= timeoutMs) break;
-    const pending = checks.filter((c) => c.bucket === 'pending').length;
+    const pending = checks.filter((check) => check.bucket === 'pending').length;
     console.error(
       state === 'none'
         ? `checks.ts: no checks reported yet, ${minutes(elapsed)} elapsed`
@@ -74,9 +74,9 @@ try {
 
   const failing = await Promise.all(
     checks
-      .filter((c) => c.bucket === 'fail' || c.bucket === 'cancel')
-      .map(async (c) => {
-        const base = c.workflow
+      .filter((check) => check.bucket === 'fail' || check.bucket === 'cancel')
+      .map(async (check) => {
+        const base = check.workflow
           ? (JSON.parse(
               await gh([
                 'run',
@@ -84,7 +84,7 @@ try {
                 '--branch',
                 pr.baseRefName,
                 '--workflow',
-                c.workflow,
+                check.workflow,
                 '--limit',
                 '5',
                 '--json',
@@ -92,8 +92,16 @@ try {
               ]).catch(() => '[]'),
             ) as { conclusion: string; url: string }[])
           : [];
-        const { jobId, runId } = jobOf(c.link);
-        return { base, bucket: c.bucket, jobId, name: c.name, runId, url: c.link, workflow: c.workflow };
+        const { jobId, runId } = jobOf(check.link);
+        return {
+          base,
+          bucket: check.bucket,
+          jobId,
+          name: check.name,
+          runId,
+          url: check.link,
+          workflow: check.workflow,
+        };
       }),
   );
 
@@ -103,7 +111,7 @@ try {
         base: pr.baseRefName,
         failing,
         head: pr.headRefOid,
-        pending: checks.filter((c) => c.bucket === 'pending').map((c) => c.name),
+        pending: checks.filter((check) => check.bucket === 'pending').map((check) => check.name),
         pr: pr.url,
         state: checksState(checks),
       },
