@@ -14,19 +14,17 @@ You are improving quality, not hunting for bugs. A correctness bug you happen to
 
 The **body of work** is everything you changed toward this task, whether committed, staged, unstaged or untracked.
 
-1. If the user named a PR, branch, or path, review that instead and skip to step 4.
-2. Run `git diff origin/HEAD...HEAD` by itself. If it fails, use `git diff main...HEAD` with the default branch's name (`git branch -a` lists them), or `git diff HEAD~1` if you cannot tell the base.
+1. If the user named a target, take it as the body of work and skip to step 4. For a PR, take its diff against its base (`gh pr diff <number>`, or the forge's equivalent). For a branch, take `git diff <default-branch>...<branch>`. For a path, take that path's diff against the default branch (`git diff <default-branch>...HEAD -- <path>`) and any untracked files under it.
+2. Run `git diff origin/HEAD...HEAD`. If it fails, use `git diff main...HEAD` with the default branch's name (`git branch -a` lists them), or `git diff HEAD~1` if you cannot tell the base.
 3. Add `git diff HEAD` for uncommitted changes, and `git status --porcelain` for untracked files. Read every untracked file: a scratch script, a stray log or a copy of a file left beside the original is the commonest leftover.
 4. Write the **history**: a short account, from this conversation, of how the work got here. List every approach you tried and abandoned, every workaround you took to get unstuck, every check you loosened, and everything you deferred. This is the only way a reviewer without your context can tell a leftover from a design. If there is no conversation history (the user ran this cold on a branch), say so and let the commit log stand in.
 5. Write the **architecture brief**: how this codebase is built where the body of work touches it. Read the repo's agent and contributor docs (`AGENTS.md`, `CLAUDE.md`, `CONTRIBUTING`), any architecture notes or ADRs, and the neighbouring code of every module the body of work changes. Record the layers and the boundaries between them, where each kind of logic lives (shared helpers, data access, domain rules, UI), and the established patterns for error handling, state, configuration and naming. Cite a file for each point.
 
 Phase 0 is done when you hold the full diff, the contents of every untracked file, the history, and the architecture brief.
 
-## Phase 1: Review (6 angles in parallel)
+## Phase 1: Review (6 angles)
 
-Launch **6 independent review agents**, one per angle below, in a single message so they run concurrently. Give each one the full diff, the untracked files, the history, the architecture brief, its angle verbatim, and the Architectural fit section below verbatim. Each agent returns findings with `file`, `line`, a one-line `summary`, the concrete cost (what is duplicated, wasted, harder to maintain, or left half-done), the fix, and the existing code the fix is modelled on.
-
-If you have no tool for launching subagents, work through all six angles yourself, one after another, in this context. Give every angle its full pass; the lack of fan-out is no reason to skip one.
+Launch **6 independent review agents**, one per angle below, in a single message so they run concurrently. Each agent pays to load the whole package, so when the body of work is small (a handful of files you can hold in view at once), or you have no tool for launching subagents, work through the six angles yourself instead, one after another, giving every angle its full pass. Give each one the full diff, the untracked files, the history, the architecture brief, its angle verbatim, and the Architectural fit section below verbatim. Every angle returns findings with `file`, `line`, a one-line `summary`, the concrete cost (what is duplicated, wasted, harder to maintain, or left half-done), the fix, and the existing code the fix is modelled on.
 
 ### Reuse
 
@@ -34,11 +32,11 @@ Flag code in the body of work that re-implements something the codebase already 
 
 ### Simplification
 
-Flag complexity the body of work adds: redundant or derivable state, copy-paste with slight variation, deep nesting, needless indirection, an abstraction with one caller, a parameter or option nothing passes. Look hardest at code written early, before the design settled: a structure that hedged against a direction the work never took. Name the simpler form that does the same job.
+Flag complexity the body of work adds: redundant or derivable state, deep nesting, needless indirection, an abstraction with one caller, a parameter or option nothing passes. Look hardest at code written early, before the design settled: a structure that hedged against a direction the work never took. Name the simpler form that does the same job.
 
 ### Efficiency
 
-Flag wasted work the body of work introduces: redundant computation or repeated I/O, independent operations run sequentially, blocking work added to startup or hot paths. Also flag long-lived objects built from closures or captured environments: they keep the whole enclosing scope alive for the object's lifetime, a leak when that scope holds large values. Prefer a class or struct that copies only the fields it needs. Name the cheaper alternative.
+Flag wasted work the body of work introduces: redundant computation or repeated I/O, independent operations run sequentially, blocking work added to startup or hot paths, and long-lived closures that keep a large enclosing scope alive. Name the cheaper alternative.
 
 ### Altitude
 
@@ -63,13 +61,13 @@ Every fix, from every angle, must fit the codebase as it is built. A change is s
 
 ## Phase 2: Apply the fixes
 
-Wait for all six agents. Dedupe findings that point at the same line or mechanism. Check each remaining fix against Architectural fit and the architecture brief, then apply the ones that pass directly.
+Before you apply anything, run the project's own checks (tests, type check, lint, build, whichever it has) once and note what already fails. Wait for every agent you launched. Dedupe findings that point at the same line or mechanism. Check each remaining fix against Architectural fit and the architecture brief, then apply the ones that pass directly.
 
 - Remove dead code fully, with no comment saying it was there.
 - A shortcut done properly may reach past the touched lines; follow it as far as the task's own scope goes.
 - When doing a shortcut properly needs a decision only the user can make (a new dependency, a public API change, a product behaviour, a new pattern or structure), leave it and put the decision in the summary.
-- Skip a finding whose fix would change intended behaviour, reach well outside the task's scope, or that you judge a false positive. Note each skip in a line; do not argue with it.
+- Skip a finding whose fix would change intended behaviour, reach well outside the task's scope, or that you judge a false positive. Keep each skip to one line.
 
-Then run the project's own checks (tests, type check, lint, build, whichever it has) and fix what your changes broke. Phase 2 is done when every finding is fixed or listed as skipped, and the checks pass or were already failing before you started (say which).
+Then run the checks again and fix what your changes broke. Phase 2 is done when every finding is fixed or listed as skipped, and every check passes or failed in the first run too (say which).
 
 Finish with a short summary in four groups: fixed, skipped with the reason, decisions for the user, and bugs noticed. If the body of work was already clean, say so in one line.
