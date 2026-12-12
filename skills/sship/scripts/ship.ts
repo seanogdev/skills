@@ -53,7 +53,7 @@ async function ghOrDie(args: string[]): Promise<string> {
   try {
     return await gh(args);
   } catch (error) {
-    die(`gh ${args.slice(0, 2).join(' ')} failed: ${errText(error)}`);
+    return die(`gh ${args.slice(0, 2).join(' ')} failed: ${errText(error)}`);
   }
 }
 
@@ -62,7 +62,7 @@ async function viewPr(branch: string): Promise<ViewedPr | undefined> {
     return JSON.parse(await gh(['pr', 'view', branch, '--json', 'url,number,baseRefName,author'])) as ViewedPr;
   } catch (error) {
     if (/no pull requests found/iu.test(errText(error))) return undefined;
-    die(`gh pr view failed: ${errText(error)}`);
+    return die(`gh pr view failed: ${errText(error)}`);
   }
 }
 
@@ -117,11 +117,9 @@ function recordPath(r: RecordRef): string {
 }
 
 async function readRecord(refs: RecordRef[]): Promise<ReviewRecord> {
-  for (const r of refs) {
-    const text = await attempt(async () => readFile(recordPath(r), 'utf8'));
-    if (text !== undefined) return parseReviewRecord(JSON.parse(text));
-  }
-  return NO_REVIEWS;
+  const texts = await Promise.all(refs.map(async (r) => attempt(async () => readFile(recordPath(r), 'utf8'))));
+  const text = texts.find((t) => t !== undefined);
+  return text === undefined ? NO_REVIEWS : parseReviewRecord(JSON.parse(text));
 }
 
 async function recordRefs(ref: PrRef | undefined, branch: string, onBase: boolean): Promise<RecordRef[]> {
@@ -277,7 +275,7 @@ function prContent(values: { attach?: string[]; 'body-file'?: string; title?: st
     die(`--body-file: ${bodyFile} is missing or empty`);
   }
   // gh prints hints on stderr; a body read back with stderr merged carries them into the PR.
-  if (bodyFile !== undefined && /^hint: |gh event listen/m.test(readFileSync(bodyFile, 'utf8'))) {
+  if (bodyFile !== undefined && /^hint: |gh event listen/mu.test(readFileSync(bodyFile, 'utf8'))) {
     die(`--body-file: ${bodyFile} holds gh CLI hint text; read the body with stderr discarded and write it again`);
   }
   return { attach, bodyFile, title: values.title };
@@ -322,11 +320,19 @@ async function editPr(branch: string, { attach, bodyFile, title }: PrContent): P
 async function waitForHead(branch: string): Promise<string> {
   const head = await git(['rev-parse', 'HEAD']);
   for (let i = 0; i < 15; i += 1) {
+    // eslint-disable-next-line no-await-in-loop -- polls until GitHub shows the pushed head
     const pr = await openPr(branch);
     if (pr?.headRefOid === head) return pr.url;
+    // eslint-disable-next-line no-await-in-loop -- polls until GitHub shows the pushed head
     await sleep(2000);
   }
-  die(`GitHub does not show the PR at ${head} after 30 seconds`);
+  return die(`GitHub does not show the PR at ${head} after 30 seconds`);
+}
+
+async function writeRecord(ref: RecordRef, record: ReviewRecord): Promise<void> {
+  const file = recordPath(ref);
+  await mkdir(path.dirname(file), { recursive: true });
+  await writeFile(file, `${JSON.stringify(record, null, 2)}\n`);
 }
 
 async function publish(args: string[]): Promise<void> {
@@ -360,17 +366,15 @@ async function publish(args: string[]): Promise<void> {
   console.log(JSON.stringify({ created, url }));
 }
 
-async function writeRecord(ref: RecordRef, record: ReviewRecord): Promise<void> {
-  const file = recordPath(ref);
-  await mkdir(path.dirname(file), { recursive: true });
-  await writeFile(file, `${JSON.stringify(record, null, 2)}\n`);
-}
-
-async function recordReview(ref: RecordRef, record: ReviewRecord, diff: string, clean: boolean): Promise<void> {
+async function recordReview(
+  ref: RecordRef,
+  record: ReviewRecord,
+  { clean, diffId: diff }: { clean: boolean; diffId: string },
+): Promise<void> {
   const head = await git(['rev-parse', 'HEAD']);
-  const next = addReview(record, diff, head, clean);
-  await writeRecord(ref, next);
-  console.log(JSON.stringify({ clean, diffId: diff, head, rounds: next.rounds }));
+  const updated = addReview(record, { clean, diffId: diff, head });
+  await writeRecord(ref, updated);
+  console.log(JSON.stringify({ clean, diffId: diff, head, rounds: updated.rounds }));
 }
 
 function reviewResult(clean: boolean | undefined, found: string | undefined): boolean | undefined {
@@ -395,7 +399,7 @@ async function review(args: string[]): Promise<void> {
     if (facts.review.pending !== facts.diffId) {
       die('this diff was not sent to a reviewer: run ship.ts review, review its range, then record the result');
     }
-    await recordReview(record, facts.review, facts.diffId, result);
+    await recordReview(record, facts.review, { clean: result, diffId: facts.diffId });
     return;
   }
   if (facts.unheld > 0) die('commit before you review');
@@ -406,8 +410,10 @@ async function review(args: string[]): Promise<void> {
 
 async function pollPr(ref: PrRef, me: string, interval: number): Promise<PrFacts> {
   for (let failures = 1; ; failures += 1) {
+    // eslint-disable-next-line no-await-in-loop -- polls GitHub at the interval, and retries a failed call after it
     await sleep(interval);
     try {
+      // eslint-disable-next-line no-await-in-loop -- polls GitHub at the interval, and retries a failed call after it
       return await fetchPr(ref, me);
     } catch (error) {
       if (failures >= 10) die(`gh failed 10 times in a row: ${errText(error)}`);
@@ -429,6 +435,7 @@ async function watch(args: string[]): Promise<void> {
 
   const startHead = g.facts.pr.head;
   for (;;) {
+    // eslint-disable-next-line no-await-in-loop -- polls GitHub until the phase is no longer watch
     const pr = await pollPr(ref, g.me, interval);
     const facts: Facts = {
       ...g.facts,

@@ -1,4 +1,5 @@
 import { execFile, spawn } from 'node:child_process';
+import { once } from 'node:events';
 import { promisify } from 'node:util';
 
 // eslint-disable-next-line typescript/strict-void-return -- promisify resolves execFile's callback overload correctly; the sync-return overload it's flagging against is unreachable here
@@ -15,19 +16,15 @@ export async function git(args: string[], { raw = false } = {}): Promise<string>
 }
 
 export async function gitWithInput(args: string[], input: string): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const child = spawn('git', args);
-    let out = '';
-    child.stdout.on('data', (d: Buffer) => {
-      out += d.toString();
-    });
-    child.on('error', reject);
-    child.on('close', (code) => {
-      if (code === 0) resolve(out.trim());
-      else reject(new Error(`git ${args.join(' ')} exited with ${code}`));
-    });
-    child.stdin.end(input);
+  const child = spawn('git', args);
+  let out = '';
+  child.stdout.on('data', (d: Buffer) => {
+    out += d.toString();
   });
+  child.stdin.end(input);
+  const [code] = (await once(child, 'close')) as [number | null];
+  if (code !== 0) throw new Error(`git ${args.join(' ')} exited with ${code}`);
+  return out.trim();
 }
 
 export async function attempt<T>(f: () => Promise<T>): Promise<T | undefined> {
@@ -58,8 +55,8 @@ export const TEMPLATES = [
 ];
 
 export function pickBase(arg?: string, prBase?: string, originHead?: string): string | undefined {
-  const fromArg = arg?.replace(/^origin\//, '');
-  return fromArg || prBase || originHead?.replace(/^(refs\/remotes\/)?origin\//, '') || undefined;
+  const fromArg = arg?.replace(/^origin\//u, '');
+  return fromArg || prBase || originHead?.replace(/^(?:refs\/remotes\/)?origin\//u, '') || undefined;
 }
 
 export interface Change {
@@ -68,41 +65,41 @@ export interface Change {
   hold?: 'secret' | 'rules';
 }
 
-export function parseStatus(porcelainZ: string): Change[] {
-  const parts = porcelainZ.split('\0').filter((p) => p !== '');
-  const out: Change[] = [];
-  for (let i = 0; i < parts.length; i++) {
-    const status = parts[i].slice(0, 2);
-    const path = parts[i].slice(3);
-    if (/[RC]/.test(status)) i++;
-    const hold = holdReason(path);
-    out.push(hold ? { hold, path, status } : { path, status });
-  }
-  return out;
-}
-
 const SECRET = [
-  /(^|\/)\.env(\.(?!example$|sample$|template$)[^/]*)?$/,
-  /\.(pem|key|p12|pfx|keystore|jks)$/,
-  /(^|\/)id_(rsa|dsa|ecdsa|ed25519)$/,
-  /(^|\/)(credentials|secrets?)\.[^/]+$/,
-  /(^|\/)\.(npmrc|pypirc|netrc)$/,
+  /(?:^|\/)\.env(?:\.(?!example$|sample$|template$)[^/]*)?$/u,
+  /\.(?:pem|key|p12|pfx|keystore|jks)$/u,
+  /(?:^|\/)id_(?:rsa|dsa|ecdsa|ed25519)$/u,
+  /(?:^|\/)(?:credentials|secrets?)\.[^/]+$/u,
+  /(?:^|\/)\.(?:npmrc|pypirc|netrc)$/u,
 ];
 
 const RULES = [
-  /^\.github\//,
-  /(^|\/)CODEOWNERS$/,
-  /(^|\/)(AGENTS|CLAUDE)(\.local)?\.md$/,
-  /(^|\/)\.claude\//,
-  /(^|\/)\.mcp\.json$/,
-  /^\.(husky|githooks)\//,
-  /^(lefthook(-local)?\.ya?ml|\.gitlab-ci\.yml|\.pre-commit-config\.yaml)$/,
+  /^\.github\//u,
+  /(?:^|\/)CODEOWNERS$/u,
+  /(?:^|\/)(?:AGENTS|CLAUDE)(?:\.local)?\.md$/u,
+  /(?:^|\/)\.claude\//u,
+  /(?:^|\/)\.mcp\.json$/u,
+  /^\.(?:husky|githooks)\//u,
+  /^(?:lefthook(?:-local)?\.ya?ml|\.gitlab-ci\.yml|\.pre-commit-config\.yaml)$/u,
 ];
 
 export function holdReason(path: string): Change['hold'] {
   if (SECRET.some((r) => r.test(path))) return 'secret';
   if (RULES.some((r) => r.test(path))) return 'rules';
   return undefined;
+}
+
+export function parseStatus(porcelainZ: string): Change[] {
+  const parts = porcelainZ.split('\0').filter((p) => p !== '');
+  const out: Change[] = [];
+  for (let i = 0; i < parts.length; i += 1) {
+    const status = parts[i].slice(0, 2);
+    const path = parts[i].slice(3);
+    if (/[RC]/u.test(status)) i += 1;
+    const hold = holdReason(path);
+    out.push(hold ? { hold, path, status } : { path, status });
+  }
+  return out;
 }
 
 export interface PrRef {
@@ -112,7 +109,7 @@ export interface PrRef {
 }
 
 export function parsePrUrl(url: string): PrRef | undefined {
-  const m = /^https:\/\/[^/]+\/(?<owner>[^/]+)\/(?<repo>[^/]+)\/pull\/(?<number>\d+)/.exec(url);
+  const m = /^https:\/\/[^/]+\/(?<owner>[^/]+)\/(?<repo>[^/]+)\/pull\/(?<number>\d+)/u.exec(url);
   const g = m?.groups;
   return g ? { number: Number(g.number), owner: g.owner, repo: g.repo } : undefined;
 }
@@ -194,14 +191,20 @@ function checkNames(head: GqlPr['head']['nodes'][number]['commit'] | undefined, 
     ...(head?.statusCheckRollup?.contexts.nodes ?? []).map((c) => checkState(c)),
     ...runs.filter((r) => r.status !== 'completed').map((r) => ({ name: r.name, state: 'pending' as const })),
   ];
-  const names = (state: CheckState): string[] =>
-    [...new Set(checks.filter((c) => c.state === state).map((c) => c.name))].toSorted();
+  function names(state: CheckState): string[] {
+    return [...new Set(checks.filter((c) => c.state === state).map((c) => c.name))].toSorted();
+  }
   return { failing: names('failing'), passed: names('passed'), pending: names('pending') };
 }
 
 function countUnanswered(pr: GqlPr, me: string): number {
-  const isMe = (a: Author): boolean => a?.login === me;
-  const fromPerson = (a: Author): boolean => !isMe(a) && a?.__typename !== 'Bot';
+  function isMe(a: Author): boolean {
+    return a?.login === me;
+  }
+  function fromPerson(a: Author): boolean {
+    // eslint-disable-next-line no-underscore-dangle -- GraphQL's field name
+    return !isMe(a) && a?.__typename !== 'Bot';
+  }
   const lastReply =
     [
       ...pr.comments.nodes.filter((c) => isMe(c.author)).map((c) => c.createdAt),
@@ -249,7 +252,10 @@ export function parseReviewRecord(json: unknown): ReviewRecord {
   };
 }
 
-export function addReview(record: ReviewRecord, diffId: string, head: string, clean: boolean): ReviewRecord {
+export function addReview(
+  record: ReviewRecord,
+  { clean, diffId, head }: { clean: boolean; diffId: string; head: string },
+): ReviewRecord {
   if (clean)
     return { ...record, lastReviewedCommit: head, reviewed: [...new Set([...record.reviewed, diffId])], rounds: 0 };
   return { ...record, lastReviewedCommit: head, rounds: record.rounds + 1 };
@@ -337,9 +343,17 @@ export interface Decision {
   exit: 0 | 10 | 20;
 }
 
-const act = (phase: Phase, reason: string): Decision => ({ exit: 10, phase, reason });
-const end = (phase: Phase, reason: string): Decision => ({ exit: 0, phase, reason });
-const wait = (reason: string): Decision => ({ exit: 20, phase: 'watch', reason });
+function act(phase: Phase, reason: string): Decision {
+  return { exit: 10, phase, reason };
+}
+
+function end(phase: Phase, reason: string): Decision {
+  return { exit: 0, phase, reason };
+}
+
+function wait(reason: string): Decision {
+  return { exit: 20, phase: 'watch', reason };
+}
 
 type Rule<T> = (f: Facts, pr: T) => Decision | undefined;
 

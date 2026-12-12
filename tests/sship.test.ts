@@ -187,9 +187,9 @@ test('toPrFacts counts feedback from people newer than my last reply, and thread
 });
 
 test('addReview records a clean diff and resets the rounds, and counts a round with findings, each from its commit', () => {
-  const once = addReview(NO_REVIEWS, 'd1', 'h1', false);
+  const once = addReview(NO_REVIEWS, { clean: false, diffId: 'd1', head: 'h1' });
   assert.deepEqual(once, { lastReviewedCommit: 'h1', pending: null, reviewed: [], rounds: 1 });
-  assert.deepEqual(addReview(once, 'd2', 'h2', true), {
+  assert.deepEqual(addReview(once, { clean: true, diffId: 'd2', head: 'h2' }), {
     lastReviewedCommit: 'h2',
     pending: null,
     reviewed: ['d2'],
@@ -404,12 +404,12 @@ function sh(...args: string[]): string {
 function sandbox() {
   const dir = mkdtempSync(path.join(tmpdir(), 'ship-'));
   const home = process.cwd();
-  const commit = (file: string, text: string): string => {
+  function commit(file: string, text: string): string {
     writeFileSync(path.join(dir, file), text);
     sh('add', file);
     sh('commit', '-qm', file);
     return sh('rev-parse', 'HEAD');
-  };
+  }
   execFileSync('git', ['init', '-q', '--bare', '-b', 'main', path.join(dir, 'origin.git')]);
   process.chdir(dir);
   sh('init', '-q', '-b', 'main');
