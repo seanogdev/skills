@@ -21,6 +21,8 @@ import {
   worktreeOf,
 } from '../skills/resolve-conflicts/scripts/lib.ts';
 
+import { fakeGh } from './fake-gh.ts';
+
 const STATE = new URL('../skills/resolve-conflicts/scripts/state.ts', import.meta.url).pathname;
 
 test('sideRefs names the branch side and the incoming side of each operation', () => {
@@ -290,6 +292,30 @@ test('state.ts reads git status once during a conflict', () => {
     assert.throws(() => git('merge', 'main'));
     assert.equal(gitCommands(dir, 'feature', 'main').filter((name) => name === 'status').length, 1);
   } finally {
+    rmSync(dir, { force: true, recursive: true });
+  }
+});
+
+test('state.ts reads the checkout while gh looks the PR up', () => {
+  const { dir, git } = repo();
+  const gh = fakeGh([{ code: 1, delayMs: 1500, match: ['pr', 'view'] }]);
+  try {
+    assert.throws(() => git('merge', 'main'));
+    const trace = path.join(dir, '.git', 'trace.json');
+    execFileSync('node', [STATE, 'feature', 'main'], {
+      cwd: dir,
+      env: { ...gh.env, GIT_TRACE2_EVENT: trace },
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+    const status = readFileSync(trace, 'utf8')
+      .split('\n')
+      .filter(Boolean)
+      .map((line) => JSON.parse(line) as { event: string; name?: string; time: string })
+      .find((event) => event.event === 'cmd_name' && event.name === 'status');
+    const [view] = gh.calls();
+    assert.ok(status && Date.parse(status.time) < view.end, 'git status waited for gh pr view');
+  } finally {
+    gh.cleanup();
     rmSync(dir, { force: true, recursive: true });
   }
 });

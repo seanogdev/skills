@@ -160,8 +160,11 @@ async function forcePushes(pr: Pr): Promise<number | undefined> {
   return counts === undefined ? undefined : counts.split('\n').reduce((total, count) => total + Number(count || 0), 0);
 }
 
-async function history(wanted: boolean, base: string | undefined, pr: Pr | undefined) {
+type Base = ReturnType<typeof pickBase>;
+
+async function history(wanted: boolean, baseTask: Promise<Base>, prTask: Promise<Pr | undefined>) {
   if (!wanted) return null;
+  const [{ base }, pr] = await Promise.all([baseTask, prTask]);
   const [merges, pushes] = await Promise.all([
     base ? attempt(async () => git(['rev-list', '--merges', '--count', `origin/${base}..HEAD`])) : undefined,
     pr ? forcePushes(pr) : undefined,
@@ -190,7 +193,8 @@ async function changedFiles(base: string | undefined): Promise<string[] | undefi
   return out?.split('\n').filter(Boolean);
 }
 
-async function markers(base: string | undefined): Promise<string[]> {
+async function markers(baseTask: Promise<Base>): Promise<string[]> {
+  const { base } = await baseTask;
   const files = await changedFiles(base);
   if (files?.length === 0) return [];
   const paths = files && files.length <= MAX_MARKER_PATHS ? ['--', ...files] : [];
@@ -204,6 +208,17 @@ async function status(): Promise<StatusEntry[]> {
   return parseStatus(await git(['status', '--porcelain=v1', '-z', '--untracked-files=no']));
 }
 
+async function headOf(prTask: Promise<Pr | undefined>): Promise<string | undefined> {
+  const pr = await prTask;
+  return pr?.headRefName;
+}
+
+// A base given as an argument needs no PR, so nothing waits on gh for it.
+async function baseOf(arg: string | undefined, prTask: Promise<Pr | undefined>, originHead?: string): Promise<Base> {
+  const pr = arg ? undefined : await prTask;
+  return pickBase(arg, pr?.baseRefName, originHead);
+}
+
 const USAGE = 'Usage: state.ts [PR number, url or branch] [base] [--since <old head>] [--history] [--wait-mergeable]';
 
 try {
@@ -213,31 +228,33 @@ try {
   }
   const args = parseArgs(process.argv.slice(2));
 
-  const [here, prOfTarget, worktrees, top, originHead] = await Promise.all([
+  const [here, worktrees, top, originHead] = await Promise.all([
     currentBranch(),
-    args.target ? readPr(args.target, Boolean(args.waitMergeable)) : undefined,
     git(['worktree', 'list', '--porcelain']),
     git(['rev-parse', '--show-toplevel']),
     attempt(async () => git(['symbolic-ref', 'refs/remotes/origin/HEAD'])),
   ]);
-  const pr = args.target ? prOfTarget : await readPr(here, Boolean(args.waitMergeable));
-  const branch = args.target && !isPrRef(args.target) ? args.target : (pr?.headRefName ?? here);
+  // eslint-disable-next-line unicorn/prefer-top-level-await -- held, not awaited, so the local reads run while gh answers
+  const prTask = readPr(args.target ?? here, Boolean(args.waitMergeable));
+  const branch = args.target && isPrRef(args.target) ? ((await headOf(prTask)) ?? here) : (args.target ?? here);
   if (!branch) throw new Error('no branch: pass a PR or a branch, or check one out');
 
   const checkout = worktreeOf(worktrees, branch) ?? (here === branch ? top : undefined);
   if (checkout) cwd = checkout;
-  const { base, from } = pickBase(args.base, pr?.baseRefName, originHead);
+  // eslint-disable-next-line unicorn/prefer-top-level-await -- held so only the reads that need the base wait on gh
+  const baseTask = baseOf(args.base, prTask, originHead);
 
   const [op, found, changes, head, hist, plan] = checkout
     ? await Promise.all([
         operation(),
-        markers(base),
+        markers(baseTask),
         status(),
         git(['rev-parse', 'HEAD']),
-        history(Boolean(args.history), base, pr),
+        history(Boolean(args.history), baseTask, prTask),
         review(args.since),
       ])
     : [];
+  const [pr, { base, from }] = await Promise.all([prTask, baseTask]);
   const state = op && changes ? await conflicts(op, changes) : undefined;
 
   console.log(
