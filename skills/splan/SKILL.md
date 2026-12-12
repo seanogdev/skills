@@ -22,7 +22,14 @@ When a proposal needs a fact from the environment (files, tools, docs), dispatch
 - Present 4 to 10 proposals.
 - Order them by how much of the plan would change if the user pushed back, most first.
 - Number proposals across the whole conversation: each round continues from the last, and a proposal carried into a later round keeps its number.
-- Give each proposal a background section titled as the challenge it answers, such as "Why not Redis?" or "VNC instead?". It holds your rationale, then `Alternatives:` lettered A, B, C.
+- Make each proposal one decision, in one line: a bold title, then your recommendation. Detail that only the implementer needs stays out of the round; it goes in the build.
+- Under it, indent one line: the challenge it answers in italics, such as _Why not Redis?_ or _VNC instead?_, your reason in one sentence, then the alternatives lettered A, B, C as short phrases.
+
+  ```markdown
+  3. **Verification:** a challenge pass that drops any finding it can't prove.
+     _Why not confidence scores?_ Scores are unreliable; every source checks findings against the code. A: a verifier per lens · B: score and keep 80+
+  ```
+
 - Word each proposal so `accept` takes your recommendation.
 - Carry every proposal still open into the next round.
 - End the first round, and only the first, with this table:
@@ -46,12 +53,12 @@ When the user pushes back on a proposal, take it they stopped reading there. The
 
 The plan is done when the frontier is empty: every branch of the tree visited, every fact looked up, nothing silently assumed. Then ask the user to confirm the plan is shared, and change code only once they confirm or reply `implement`.
 
-## Where the background goes
+## Where the round goes
 
-List every proposal first, then put the background sections together below the list, each headed with its proposal's number and title, so the user can read the proposals without wading through the reasoning. Write the whole round in the reply itself as markdown: no HTML, files, or embedded pages.
+Write the round in the reply itself as markdown: no HTML, files, or embedded pages. Open it with one line on what you researched, and add nothing after the list but the first round's table.
 
 ## A question tool, when your harness has one
 
-If your harness offers a tool that puts multiple-choice questions to the user, still write the round in full as markdown, then open the tool on the first proposals of the round, as many as it takes in one call. Make each proposal one question, with its recommendation as the first option, marked recommended, and its alternatives as the rest. Keep alternatives to what fits beside the recommendation.
+If your harness offers a tool that puts multiple-choice questions to the user, still write the round as markdown, then open the tool on the first proposals of the round, as many as it takes in one call. Make each proposal one question, with its recommendation as the first option, marked recommended, and its alternatives as the rest. Keep alternatives to what fits beside the recommendation.
 
 The dialog can hide the round while it is open, so make each question stand on its own: name the decision and give the rationale for each option in a line. Read the answers as a reply to those proposals: a chosen option settles one, and freeform text is pushback on it. Proposals the tool did not carry stay open for the next round.
