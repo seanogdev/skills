@@ -33,12 +33,14 @@ Write the test plan before driving anything. Each scenario has:
 
 Cover the success, cancel, error, empty and persistence paths the surface can reach, and every flag-gated variant, with the flag turned on through the app's own override mechanism. Where a state cannot be reached with existing data, plan to create the data. Low-risk areas get the happy path and one edge; high-risk areas get every path. Name any path you cannot reach and why, and plan the closest real path in its place.
 
+Create, change and delete data freely only on a local or test install whose data is disposable. On any other install, list the scenarios that write data and ask the user before you run them.
+
 Phase 2 is done when every part of the surface maps to a scenario or a named reason it cannot be tested.
 
 ## Phase 3: Environment
 
-1. Test a change on a dev server that runs from the change's own checkout. Run the before from a detached worktree at the base. Use a deployed or staging build only when the user names it.
-2. Find a running server by its checkout, not by its port: list the listening processes (`lsof -nP -iTCP -sTCP:LISTEN`), and read each one's working directory (`lsof -a -p <pid> -d cwd -Fn`). When none serves the checkout, start the project's dev command there and read the URL it prints.
+1. Test a change on a dev server that runs from the change's own checkout, and run the before from a detached worktree at the base. Test an area or a bug report on a dev server that runs from the current checkout. Use a deployed or staging build, or any other URL, only when the user names it.
+2. Find a running server by its checkout, not by its port: list the listening processes (`lsof -nP -iTCP -sTCP:LISTEN`), and read each one's working directory (`lsof -a -p <pid> -d cwd -Fn`). When none serves the checkout, start the project's dev command there and read the URL it prints. A worktree you made has no installed dependencies: install them first.
 3. Confirm the served build is the code under test: a build or commit id the app exposes, or a visible difference you expect. A stale bundle or the wrong server gives a pass that proves nothing.
 
 ## Phase 4: Drive
