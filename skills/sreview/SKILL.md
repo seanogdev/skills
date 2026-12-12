@@ -1,11 +1,11 @@
 ---
 name: sreview
-description: Review a pull request or diff for whether it is the simplest, most idiomatic solution for its codebase, then for its tests, correctness and intent. Drafts the review and posts it to GitHub only once the user approves. Use when the user pastes a PR to look at, asks "is this the simplest solution", "is this overengineered", "is this idiomatic", "review this PR", "review my branch", or "review it again". Not for working through review comments already left on a PR, or for changing code.
+description: Review a pull request or diff for whether it is the simplest, most idiomatic solution for its codebase, then for its tests, correctness and intent. Use when the user pastes a PR to look at, asks "is this the simplest solution", "is this overengineered", "is this idiomatic", "review this PR", "review my branch", or "review it again". Not for working through review comments already left on a PR, or for changing code.
 license: MIT
 argument-hint: '[PR number or URL, several, or a branch] [note about the author]'
 ---
 
-Review a change and tell the user whether it is the simplest, most idiomatic way to do what it sets out to do, then whether its tests earn their place, whether it is correct, and whether it does what it was meant to. The review is the deliverable: read and report, and leave every file as you found it.
+The review is the deliverable: read and report, and leave every file as you found it.
 
 Each `scripts/` and `references/` path below is relative to the directory that holds this file. Expand it to a full path before you use it. Keep working files in one directory from `mktemp -d`, called `$DIR` below.
 
@@ -13,11 +13,11 @@ Each `scripts/` and `references/` path below is relative to the directory that h
 
 1. Read the arguments: one or more PRs (number or URL), a branch, or nothing, which means the current branch plus its uncommitted and untracked changes. Any other text is a note about the author or what to focus on.
 2. With several PRs, run every phase once per PR and write one report each. A finding that spans them goes on the newest and names the other.
-3. Decide whose code it is. For a PR, `fetch.ts` returns `mine`. For a branch, it is the user's when every commit's author email (`git log --format=%ae <default-branch>..<branch>`) is `git config user.email`. Ownership changes only how the review is written and how it ends.
+3. Decide whose code it is. For a PR, `fetch.ts` returns `mine`. For a branch, it is the user's when every commit's author email (`git log --format=%ae <default-branch>..<branch>`) is `git config user.email`.
 
 ## Phase 1: Gather
 
-For a PR, run `node scripts/fetch.ts <PR> > "$DIR/fetch.json"`. It returns the PR and its description, every review, thread and comment, the PRs and issues it links or is linked from with their own threads, the author's merged-PR count (`authorMergedPRs`), the base and head commits, and `lastReview`, the user's newest review of it.
+For a PR, run `node scripts/fetch.ts <PR> > "$DIR/fetch.json"`. It returns the PR with every review, thread and comment on it and on the PRs and issues it links or is linked from.
 
 Work in a checkout of the PR's repo; when the current directory is not one, clone it into `$DIR` with `gh repo clone <repo> "$DIR/repo" -- --filter=blob:none`. Fetch both ends from the remote that points at the repo (`git remote -v`): `git fetch <remote> <baseOid> <headOid>`. Read the change as `git diff <baseOid>...<headOid>`, whole files as `git show <headOid>:<path>`, and search the head with `git grep <pattern> <headOid>`. Stay on the branch you found the checkout on.
 
@@ -27,10 +27,10 @@ Then write these down:
 
 - **Intent**: what the change sets out to do, from the linked issues, the description, related and superseded PRs, and the commit messages, quoted.
 - **Settled points**: every point already raised on this PR or a related one that the author answered with a reason, or that the description explains. These are not raised again.
-- **Earlier review**: on a re-review, the user's earlier points. A re-review is a PR with a `lastReview`, or one already reviewed in this session. Fetch its commit, then read what changed since: `git diff <lastReview.commit> <headOid>`, or `git range-diff <baseOid> <lastReview.commit> <headOid>` when the head was force-pushed past it. When the commit cannot be fetched, review the whole change and still account for every earlier point.
+- **Earlier review**: on a re-review, the user's earlier points. A re-review is a PR with a `lastReview` (the user's newest review of it), or one already reviewed in this session. Fetch its commit, then read what changed since: `git diff <lastReview.commit> <headOid>`, or `git range-diff <baseOid> <lastReview.commit> <headOid>` when the head was force-pushed past it. When the commit cannot be fetched, review the whole change and still account for every earlier point.
 - **History**: when the change is the user's own and this session wrote it, every approach tried and abandoned, every workaround, every check loosened. This is how a leftover is told apart from a design. Otherwise the commit log stands in.
 - **Architecture brief**: how the codebase is built where the change touches it. Read `AGENTS.md`, `CLAUDE.md`, `CONTRIBUTING`, `REVIEW.md`, any architecture notes, and the neighbouring code of every changed module. Record the layers, where each kind of logic lives, and the established patterns for errors, state, data access, naming and tests, with a file cited for each.
-- **Reader**: who reads the review. For someone else's code, the user's note about the author, or failing that their merged-PR count here: a newcomer to the codebase gets the repo context behind each finding spelt out, a regular gets it named. For the user's own code, write tersely.
+- **Reader**: who reads the review. For someone else's code, the user's note about the author, or failing that their merged-PR count here (`authorMergedPRs`): a newcomer to the codebase gets the repo context behind each finding spelt out, a regular gets it named. For the user's own code, write tersely.
 
 Phase 1 is done when you hold the full diff, the intent, the settled points, the earlier review if any, the history, the architecture brief and the reader.
 
@@ -89,7 +89,7 @@ For the user's own code, the report is the end of the run. For someone else's, e
 
 ## Phase 5: Post
 
-Only once the user approves the draft, and for the user's own PR only when they ask. The review posts under the user's name, so write every comment in their voice, as a reviewer on their team would.
+Only once the user approves the draft, and for the user's own PR only when they ask. The review posts under the user's name, so write every comment in their voice.
 
 Write `$DIR/draft.json`:
 
@@ -104,4 +104,4 @@ Write `$DIR/draft.json`:
 - Open a blocking finding's comment with **Blocking:** and a pre-existing one's with **Pre-existing:**. Then give the effect, the cause and the fix.
 - Add a `suggestion` block only when its content replaces exactly the anchored lines, from `startLine` to `line`, and applying it resolves the finding completely. Otherwise describe the fix in prose.
 
-Run `node scripts/post.ts --dry-run "$DIR/fetch.json" < "$DIR/draft.json"` and read what it prints: comments on lines outside the diff move into the body. Then post with `node scripts/post.ts "$DIR/fetch.json" < "$DIR/draft.json"`. It posts one review with event `COMMENT` and refuses when the PR has new commits since `fetch.ts` read it; review those commits first, then fetch again. Give the user the review's URL.
+Run `node scripts/post.ts --dry-run "$DIR/fetch.json" < "$DIR/draft.json"` and read what it prints: comments on lines outside the diff move into the body. Then post with `node scripts/post.ts "$DIR/fetch.json" < "$DIR/draft.json"`. It refuses when the PR has new commits since `fetch.ts` read it; review those commits first, then fetch again. Give the user the review's URL.
