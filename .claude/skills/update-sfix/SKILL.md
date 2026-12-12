@@ -6,7 +6,7 @@ argument-hint: '[--repo OWNER/NAME] [--days N]'
 disable-model-invocation: true
 ---
 
-# Update Address PR
+# Update sfix
 
 ## Privacy
 
@@ -20,7 +20,7 @@ Run the scripts beside this file from a checkout of the target repo, or pass `--
 node scripts/collect.ts [--repo OWNER/NAME] [--days 30]
 ```
 
-It reads the PRs that the gh user opened, and, for each piece of feedback that the author answered (a thread reply, or a `Re [label](url)` line in a grouped comment), what came after: the reviewer's replies, later commits, and later feedback on the same file or PR. An item with none of these is silent and is not judged.
+It reads the PRs that the gh user opened, and, for each piece of feedback that the author answered (a thread reply, or a `Re [label](url)` line in a grouped comment), what came after: the reviewer's replies, later commits, and later feedback on the same file or PR. An item with no reviewer reply, no later feedback and no later commit that reverts is silent and is not judged.
 
 ## 2. Judge
 
