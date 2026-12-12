@@ -1,6 +1,6 @@
 /* eslint-disable import/no-relative-parent-imports -- tests live outside the skill folder */
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -23,6 +23,10 @@ import {
   toPrFacts,
 } from '../skills/sship/scripts/lib.ts';
 import type { Facts, GqlPr, PrFacts } from '../skills/sship/scripts/lib.ts';
+
+import { fakeGh } from './fake-gh.ts';
+
+const SHIP = path.join(import.meta.dirname, '../skills/sship/scripts/ship.ts');
 
 const me = { login: 'me' };
 const them = { login: 'them' };
@@ -481,6 +485,45 @@ test('reviewRange covers the whole branch again when nothing changed since a rev
     const head = s.commit('b.txt', 'b\n');
     assert.deepEqual(await reviewRange('main', head), { range: `origin/main...${head}`, since: null });
   } finally {
+    s.done();
+  }
+});
+
+test('ship.ts next reads the PR in four gh calls, and fetches the base when the branch is not on the remote', () => {
+  const s = sandbox();
+  const url = 'https://github.com/o/r/pull/1';
+  const gh = fakeGh([
+    {
+      match: ['pr', 'view'],
+      stdout: JSON.stringify({ author: me, baseRefName: 'main', number: 1, url }),
+    },
+    {
+      match: ['graphql'],
+      stdout: JSON.stringify({ data: { repository: { pullRequest: gql() }, viewer: me } }),
+    },
+    { match: ['actions/runs'], stdout: '[]' },
+    { match: ['activity'], stdout: '' },
+  ]);
+  try {
+    s.commit('b.txt', 'b\n');
+    s.sh('checkout', '-q', 'main');
+    const pushed = s.commit('base.txt', 'base\n');
+    s.sh('push', '-q', 'origin', 'main');
+    s.sh('update-ref', 'refs/remotes/origin/main', 'HEAD~1');
+    s.sh('checkout', '-q', 'feature');
+    const run = spawnSync('node', [SHIP, 'next'], {
+      encoding: 'utf8',
+      env: { ...gh.env, XDG_CACHE_HOME: path.join(process.cwd(), 'cache') },
+    });
+    const out = JSON.parse(run.stdout) as { pr: { mine: boolean; url: string } };
+    assert.equal(out.pr.url, url);
+    assert.equal(out.pr.mine, true);
+    assert.equal(s.sh('rev-parse', 'origin/main'), pushed);
+    const calls = gh.calls().map((c) => c.args.join(' '));
+    assert.equal(calls.length, 4, calls.join('\n'));
+    assert.ok(!calls.some((c) => c.startsWith('api user')));
+  } finally {
+    gh.cleanup();
     s.done();
   }
 });

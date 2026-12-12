@@ -118,7 +118,7 @@ export function isPrRef(arg: string): boolean {
   return /^#?\d+$/u.test(arg) || parsePrUrl(arg) !== undefined;
 }
 
-export const QUERY = `query($o:String!,$r:String!,$n:Int!){repository(owner:$o,name:$r){pullRequest(number:$n){
+export const QUERY = `query($o:String!,$r:String!,$n:Int!){viewer{login} repository(owner:$o,name:$r){pullRequest(number:$n){
   state mergeable headRefOid headRefName
   comments(last:100){nodes{author{__typename login} createdAt isMinimized}}
   reviews(last:100){nodes{author{__typename login} submittedAt body state isMinimized}}

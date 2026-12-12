@@ -76,7 +76,7 @@ async function pushTime(repo: string, branch: string, head: string): Promise<num
   return out === '' ? undefined : Math.floor(Date.parse(out) / 1000);
 }
 
-async function fetchPr(ref: PrRef, me: string): Promise<PrFacts> {
+async function fetchPr(ref: PrRef): Promise<{ me: string; pr: PrFacts }> {
   const out = await gh([
     'api',
     'graphql',
@@ -89,7 +89,10 @@ async function fetchPr(ref: PrRef, me: string): Promise<PrFacts> {
     '-F',
     `n=${ref.number}`,
   ]);
-  const pr = (JSON.parse(out) as { data: { repository: { pullRequest: GqlPr } } }).data.repository.pullRequest;
+  const { repository, viewer } = (
+    JSON.parse(out) as { data: { repository: { pullRequest: GqlPr }; viewer: { login: string } } }
+  ).data;
+  const pr = repository.pullRequest;
   const repo = `repos/${ref.owner}/${ref.repo}`;
   const [runs, pushedAt] = await Promise.all([
     attempt(async () =>
@@ -102,7 +105,10 @@ async function fetchPr(ref: PrRef, me: string): Promise<PrFacts> {
     ),
     attempt(async () => pushTime(repo, pr.headRefName, pr.headRefOid)),
   ]);
-  return toPrFacts(pr, me, { pushedAt, runs: JSON.parse(runs ?? '[]') as WorkflowRun[] });
+  return {
+    me: viewer.login,
+    pr: toPrFacts(pr, viewer.login, { pushedAt, runs: JSON.parse(runs ?? '[]') as WorkflowRun[] }),
+  };
 }
 
 interface RecordRef {
@@ -157,6 +163,29 @@ async function remoteCounts(branch: string): Promise<[number, number | null]> {
   return [behind, ahead];
 }
 
+// One fetch for both refs. A branch not yet on the remote fails it, so the base is then fetched alone.
+async function fetchRefs(base: string, branch: string | undefined): Promise<void> {
+  const both =
+    branch === undefined ? undefined : await attempt(async () => git(['fetch', '--quiet', 'origin', base, branch]));
+  if (both === undefined) await attempt(async () => git(['fetch', '--quiet', 'origin', base]));
+}
+
+async function localFacts(base: string, branch: string) {
+  const changes = parseStatus(await git(['status', '--porcelain=v1', '-z', '-uall'], { raw: true }));
+  const ahead = Number((await attempt(async () => git(['rev-list', '--count', `origin/${base}..HEAD`]))) ?? 0);
+  const behindBase = Number((await attempt(async () => git(['rev-list', '--count', `HEAD..origin/${base}`]))) ?? 1);
+  const [behindRemote, aheadOfRemote] = await remoteCounts(branch);
+  return {
+    ahead,
+    aheadOfRemote,
+    baseMerged: behindBase === 0,
+    behindRemote,
+    changes,
+    diffId: await diffId(base),
+    unheld: changes.filter((change) => change.hold === undefined).length,
+  };
+}
+
 async function gather(baseArg: string | undefined, loop: LoopOptions = {}) {
   const root = await git(['rev-parse', '--show-toplevel']);
   const branch = await git(['branch', '--show-current']);
@@ -164,31 +193,24 @@ async function gather(baseArg: string | undefined, loop: LoopOptions = {}) {
   const base = await resolveBase(baseArg, viewed);
   const onBase = branch === '' || branch === base;
 
-  await attempt(async () => git(['fetch', '--quiet', 'origin', base]));
-  if (!onBase) await attempt(async () => git(['fetch', '--quiet', 'origin', branch]));
-
-  const changes = parseStatus(await git(['status', '--porcelain=v1', '-z', '-uall'], { raw: true }));
-  const ahead = Number((await attempt(async () => git(['rev-list', '--count', `origin/${base}..HEAD`]))) ?? 0);
-  const behindBase = Number((await attempt(async () => git(['rev-list', '--count', `HEAD..origin/${base}`]))) ?? 1);
-  const [behindRemote, aheadOfRemote] = await remoteCounts(branch);
-  const me = await ghOrDie(['api', 'user', '--jq', '.login']);
   const ref = viewed ? parsePrUrl(viewed.url) : undefined;
-  const records = await recordRefs(ref, branch, onBase);
 
+  const [, fetched, records] = await Promise.all([
+    fetchRefs(base, onBase ? undefined : branch),
+    ref ? fetchPr(ref) : { me: '', pr: null },
+    recordRefs(ref, branch, onBase),
+  ]);
+
+  const { changes, ...local } = await localFacts(base, branch);
   const facts: Facts = {
-    ahead,
-    aheadOfRemote,
-    baseMerged: behindBase === 0,
-    behindRemote,
-    diffId: await diffId(base),
+    ...local,
     now: Math.floor(Date.now() / 1000),
     onBase,
-    pr: ref ? await fetchPr(ref, me) : null,
+    pr: fetched.pr,
     review: await readRecord(records),
     ...loop,
-    unheld: changes.filter((change) => change.hold === undefined).length,
   };
-  return { base, branch, changes, facts, me, record: records[0], ref, root, viewed };
+  return { base, branch, changes, facts, me: fetched.me, record: records[0], ref, root, viewed };
 }
 
 type Gathered = Awaited<ReturnType<typeof gather>>;
@@ -408,13 +430,14 @@ async function review(args: string[]): Promise<void> {
   console.log(JSON.stringify({ diffId: facts.diffId, range, rounds: facts.review.rounds, since }));
 }
 
-async function pollPr(ref: PrRef, me: string, interval: number): Promise<PrFacts> {
+async function pollPr(ref: PrRef, interval: number): Promise<PrFacts> {
   for (let failures = 1; ; failures += 1) {
     // eslint-disable-next-line no-await-in-loop -- polls GitHub at the interval, and retries a failed call after it
     await sleep(interval);
     try {
       // eslint-disable-next-line no-await-in-loop -- polls GitHub at the interval, and retries a failed call after it
-      return await fetchPr(ref, me);
+      const { pr } = await fetchPr(ref);
+      return pr;
     } catch (error) {
       if (failures >= 10) die(`gh failed 10 times in a row: ${errText(error)}`);
     }
@@ -436,7 +459,7 @@ async function watch(args: string[]): Promise<void> {
   const startHead = g.facts.pr.head;
   for (;;) {
     // eslint-disable-next-line no-await-in-loop -- polls GitHub until the phase is no longer watch
-    const pr = await pollPr(ref, g.me, interval);
+    const pr = await pollPr(ref, interval);
     const facts: Facts = {
       ...g.facts,
       behindRemote: pr.head === startHead ? 0 : 1,
