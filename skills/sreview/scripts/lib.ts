@@ -48,7 +48,7 @@ export function uniqueRefs(refs: Ref[]): Ref[] {
 
 // Every PR or issue a text links, by #n, owner/repo#n or URL, in the order first seen.
 export function refsIn(text: string, repo: string): Ref[] {
-  const found = REF_PATTERNS.flatMap((re) => [...text.matchAll(re)]).toSorted((a, b) => a.index - b.index);
+  const found = REF_PATTERNS.flatMap((re) => text.matchAll(re).toArray()).toSorted((a, b) => a.index - b.index);
   return uniqueRefs(found.map((m) => ({ number: Number(m.groups!.number), repo: m.groups!.repo ?? repo })));
 }
 
@@ -73,7 +73,12 @@ export type Side = 'LEFT' | 'RIGHT';
 // For each side, the lines GitHub accepts a comment on, mapped to the hunk they sit in.
 export type Commentable = Record<Side, Map<number, number>>;
 
-const HUNK = /^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@/u;
+const HUNK = /^@@ -(?<left>\d+)(?:,\d+)? \+(?<right>\d+)(?:,\d+)? @@/u;
+
+// Which sides a line of a hunk's body sits on: context lines are on both.
+function sidesOf(line: string): { left: boolean; right: boolean } {
+  return { left: line.startsWith('-') || line.startsWith(' '), right: line.startsWith('+') || line.startsWith(' ') };
+}
 
 export function commentableLines(patch = ''): Commentable {
   const out: Commentable = { LEFT: new Map(), RIGHT: new Map() };
@@ -81,18 +86,17 @@ export function commentableLines(patch = ''): Commentable {
   let left = 0;
   let right = 0;
   for (const line of patch.split('\n')) {
-    const header = HUNK.exec(line);
+    const header = HUNK.exec(line)?.groups;
     if (header) {
       hunk += 1;
-      left = Number(header[1]);
-      right = Number(header[2]);
-    } else if (hunk >= 0 && line.startsWith('+')) {
-      out.RIGHT.set(right++, hunk);
-    } else if (hunk >= 0 && line.startsWith('-')) {
-      out.LEFT.set(left++, hunk);
-    } else if (hunk >= 0 && line.startsWith(' ')) {
-      out.LEFT.set(left++, hunk);
-      out.RIGHT.set(right++, hunk);
+      left = Number(header.left);
+      right = Number(header.right);
+    } else if (hunk >= 0) {
+      const sides = sidesOf(line);
+      if (sides.left) out.LEFT.set(left, hunk);
+      if (sides.right) out.RIGHT.set(right, hunk);
+      left += Number(sides.left);
+      right += Number(sides.right);
     }
   }
   return out;
@@ -152,8 +156,7 @@ function anchored(c: DraftComment, files: Map<string, Commentable>): boolean {
   const side = files.get(c.path)?.[c.side ?? 'RIGHT'];
   const hunk = side?.get(c.line);
   if (hunk === undefined) return false;
-  if (c.startLine === undefined) return true;
-  for (let n = c.startLine; n < c.line; n++) if (side!.get(n) !== hunk) return false;
+  for (let n = c.startLine ?? c.line; n < c.line; n += 1) if (side!.get(n) !== hunk) return false;
   return true;
 }
 
@@ -177,17 +180,12 @@ export function bodyWithMoved(body: string, moved: DraftComment[]): string {
   return [body.trim(), ...items].filter(Boolean).join('\n\n---\n\n');
 }
 
+function reviewComment(c: DraftComment) {
+  const side = c.side ?? 'RIGHT';
+  const range = c.startLine === undefined ? {} : { start_line: c.startLine, start_side: side };
+  return { body: c.body, line: c.line, path: c.path, side, ...range };
+}
+
 export function reviewPayload(commit: string, body: string, inline: DraftComment[]) {
-  return {
-    body,
-    comments: inline.map((c) => ({
-      body: c.body,
-      line: c.line,
-      path: c.path,
-      side: c.side ?? 'RIGHT',
-      ...(c.startLine === undefined ? {} : { start_line: c.startLine, start_side: c.side ?? 'RIGHT' }),
-    })),
-    commit_id: commit,
-    event: 'COMMENT',
-  };
+  return { body, comments: inline.map((c) => reviewComment(c)), commit_id: commit, event: 'COMMENT' };
 }

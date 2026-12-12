@@ -111,7 +111,9 @@ async function graphql<T>(query: string, vars: Record<string, string | number>):
   return (JSON.parse(await gh(args)) as { data: T }).data;
 }
 
-const comment = (c: Node) => ({ author: c.author?.login, body: c.body, url: c.url });
+function comment(c: Node) {
+  return { author: c.author?.login, body: c.body, url: c.url };
+}
 
 function thread(t: Thread) {
   return {
@@ -145,7 +147,9 @@ async function related(ref: Ref) {
       url: item.url,
       ...('reviews' in item
         ? {
-            reviews: item.reviews.nodes.filter((r) => r.body !== '').map((r) => ({ ...comment(r), state: r.state })),
+            reviews: item.reviews.nodes
+              .filter((r) => r.body !== '')
+              .map((r) => ({ author: r.author?.login, body: r.body, state: r.state })),
             threads: item.reviewThreads.nodes.map((t) => thread(t)),
           }
         : {}),
