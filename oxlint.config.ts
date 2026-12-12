@@ -35,6 +35,8 @@ export default defineConfig({
     'func-names': 'off',
     'func-style': ['warn', 'declaration'],
     'id-length': 'off',
+    // Each lib exports where it declares, so a reader sees what is public at the definition.
+    'import/exports-last': 'off',
     'import/extensions': 'error',
     'import/group-exports': 'off',
     'import/no-default-export': 'off',
@@ -45,6 +47,8 @@ export default defineConfig({
     'max-lines-per-function': 'off',
     'max-statements': 'off',
     'no-console': 'warn',
+    // The repo imports types in their own `import type` statement, as consistent-type-specifier-style asks.
+    'no-duplicate-imports': ['warn', { allowSeparateTypeImports: true }],
     'no-implicit-globals': 'off',
     'no-inline-comments': 'off',
     'no-magic-numbers': 'off',

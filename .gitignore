@@ -6,6 +6,7 @@ logs
 *.log
 
 # Misc
+.claude/worktrees/
 .DS_Store
 .eslintcache
 .fleet
