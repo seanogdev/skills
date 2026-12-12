@@ -1,0 +1,51 @@
+---
+name: splan
+description: Agree what to build and how before changing any code, through rounds of numbered proposals the user accepts or swaps for an alternative.
+license: MIT
+disable-model-invocation: true
+---
+
+Agree a plan with the user before you change any code. Build that agreement by writing answers, not by asking questions: every question you would ask becomes a **proposal** that carries your recommended answer.
+
+## The design tree
+
+Map the task as a **design tree**: every decision branches into the decisions that hang off it. The **frontier** is every decision whose prerequisites are settled, so you can propose it now without guessing at answers you haven't heard. Each **round** presents the whole frontier. A proposal that depends on another proposal still open belongs to a later round. When a consequential decision is blocked, propose what blocks it in the earliest round you can, so the decisions that shape the plan most are settled first.
+
+## Facts are yours, decisions are the user's
+
+Before the first round, research the codebase and the task until you hold an opinion on the most idiomatic approach and have met the challenges ahead.
+
+When a proposal needs a fact from the environment (files, tools, docs), dispatch a sub-agent with a fresh context window to find it, or look it up yourself when you can't dispatch one. Present a round once every lookup it needs has reported, so its proposals hold still while the user answers.
+
+## A round
+
+- Present 4 to 10 proposals.
+- Order them by how much of the plan would change if the user pushed back, most first.
+- Number proposals across the whole conversation: each round continues from the last, and a proposal carried into a later round keeps its number.
+- Give each proposal a background section titled as the challenge it answers, such as "Why not Redis?" or "VNC instead?". It holds your rationale, then `Alternatives:` lettered A, B, C.
+- Word each proposal so `accept` takes your recommendation.
+- Carry every proposal still open into the next round.
+- End the first round, and only the first, with this table:
+
+  | Reply                          | Meaning                                                                                    |
+  | ------------------------------ | ------------------------------------------------------------------------------------------ |
+  | `accept`                       | Accepts every proposal in the round.                                                       |
+  | `accept, but not sure about 4` | Accepts 1 to 3. Takes it you stopped reading at 4, so 4 onward stay open.                  |
+  | `3b`                           | Accepts 1 and 2, and takes alternative 3b instead of 3. Takes it you stopped reading at 3. |
+  | `implement`                    | Accepts every open proposal, ends the plan, and starts building it.                        |
+
+## Reading the reply
+
+A proposal stays open until the user accepts it; then it is a **decision**. Replies are terse: read the intent behind them.
+
+Start every message after a reply with one line that says how you read it and tallies the proposals still open.
+
+When the user pushes back on a proposal, take it they stopped reading there. The proposals after it are still open, and you may rewrite them before the next round.
+
+## Done
+
+The plan is done when the frontier is empty: every branch of the tree visited, every fact looked up, nothing silently assumed. Then ask the user to confirm the plan is shared, and change code only once they confirm or reply `implement`.
+
+## Where the background goes
+
+List every proposal first, then put the background sections together below the list, each headed with its proposal's number and title, so the user can read the proposals without wading through the reasoning. Write the whole round in the reply itself as markdown: no HTML, files, or embedded pages.
