@@ -147,17 +147,29 @@ async function conflicts(inProgress: Operation, tracked: StatusEntry[]) {
   };
 }
 
+// filteredCount, not totalCount: totalCount counts every timeline item whatever the filter.
+const FORCE_PUSHES = `query($owner:String!,$repo:String!,$number:Int!){repository(owner:$owner,name:$repo){pullRequest(number:$number){
+  timelineItems(itemTypes:[HEAD_REF_FORCE_PUSHED_EVENT]){filteredCount}}}}`;
+
 async function forcePushes(pr: Pr): Promise<number | undefined> {
-  const counts = await attempt(async () =>
+  const [owner = '', repo = ''] = new URL(pr.url).pathname.split('/').slice(1, 3);
+  const count = await attempt(async () =>
     gh([
       'api',
-      '--paginate',
-      `repos/{owner}/{repo}/issues/${pr.number}/timeline`,
+      'graphql',
+      '-f',
+      `owner=${owner}`,
+      '-f',
+      `repo=${repo}`,
+      '-F',
+      `number=${pr.number}`,
+      '-f',
+      `query=${FORCE_PUSHES}`,
       '--jq',
-      '[.[] | select(.event == "head_ref_force_pushed")] | length',
+      '.data.repository.pullRequest.timelineItems.filteredCount',
     ]),
   );
-  return counts === undefined ? undefined : counts.split('\n').reduce((total, count) => total + Number(count || 0), 0);
+  return count === undefined ? undefined : Number(count);
 }
 
 type Base = ReturnType<typeof pickBase>;

@@ -319,3 +319,29 @@ test('state.ts reads the checkout while gh looks the PR up', () => {
     rmSync(dir, { force: true, recursive: true });
   }
 });
+
+test('state.ts --history counts force-pushes in one GitHub call', () => {
+  const { dir } = repo();
+  const pr = {
+    baseRefName: 'main',
+    headRefName: 'feature',
+    mergeable: 'MERGEABLE',
+    number: 1,
+    state: 'OPEN',
+    url: 'https://github.com/o/r/pull/1',
+  };
+  const gh = fakeGh([
+    { match: ['pr', 'view'], stdout: JSON.stringify(pr) },
+    { match: ['graphql', 'number=1'], stdout: '3' },
+  ]);
+  try {
+    const out = JSON.parse(
+      execFileSync('node', [STATE, '#1', '--history'], { cwd: dir, encoding: 'utf8', env: gh.env }),
+    ) as { history: { forcePushes: number } };
+    assert.equal(out.history.forcePushes, 3);
+    assert.equal(gh.calls().filter((call) => call.args[0] === 'api').length, 1);
+  } finally {
+    gh.cleanup();
+    rmSync(dir, { force: true, recursive: true });
+  }
+});
