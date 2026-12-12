@@ -4,7 +4,7 @@
 
 ## Calls
 
-- Give each run, and each subagent, its own `--session <name>`.
+- Give each run, and each subagent, its own `--session sqa-<name>`: cleanup closes every session with that prefix.
 - To share one login, sign in once with `--restore <name>`, then pass the same `--restore <name>` to every other session: each starts with that login's cookies and local storage. A test of a logged-out user or another role needs its own name.
 - Put a sequence in one `batch "cmd" "cmd" ...` call. `batch` strips single quotes, so quote JavaScript strings inside it with backticks: `"eval document.getElementById(\`x\`).scrollIntoView()"`.
 - `open` returns before a client-rendered app paints. Wait for text that shows the page is ready (`wait --text "<text>"`), not for a time.
@@ -23,10 +23,10 @@
 Pick one viewport and one crop selector for every pair before the first shot, so the pairs line up without a retake. Take both shots in one call, with `storage local clear` and `reload` to reset saved UI state and keep the login. A selector before the path crops the shot to that element:
 
 ```sh
-agent-browser --session <name>-shots batch "set viewport 1440 900" \
+agent-browser --session sqa-shots batch "set viewport 1440 900" \
   "open <before-url>" "storage local clear" "reload" "wait --text <text>" "screenshot <selector> <dir>/before.png" \
   "open <after-url>" "storage local clear" "reload" "wait --text <text>" "screenshot <selector> <dir>/after.png"
-agent-browser --session <name>-shots diff screenshot --baseline <dir>/before.png
+agent-browser --session sqa-shots diff screenshot --baseline <dir>/before.png
 ```
 
 When a pair tests a destructive action, use a different item in each build.
@@ -36,7 +36,7 @@ When a pair tests a destructive action, use a different item in each build.
 Start the recording before the trigger, and keep the stable end state in it:
 
 ```sh
-agent-browser --session <name> record start <dir>/<bug>.webm
+agent-browser --session sqa-<name> record start <dir>/<bug>.webm
 ```
 
 Then drive the steps with a one-second wait between actions and two seconds before the end state, so a person can follow. While recording, use `type`, which shows each key, rather than `fill`. Finish with `record stop`.

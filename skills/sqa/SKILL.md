@@ -48,7 +48,7 @@ Phase 2 is done when every part of the surface maps to a scenario or a named rea
 
 Use the first browser tool you have: the `agent-browser` CLI (read `references/agent-browser.md` first), then any browser tool your harness offers (a Playwright or Chrome DevTools MCP). With none, skip the browser and say so in the report: the browser check did not run, and installing a browser tool would let it.
 
-Browser output is large. For more than a few steps, drive in subagents: group the scenarios by area, one subagent per group, each with its own browser session, the saved login and the server URLs. Start the servers yourself, once, before the subagents, and tell them to leave servers and worktrees alone. Each subagent returns, for every scenario, its result, its evidence files, and one line on what the evidence shows that matches the expected result. With more than a couple of groups, report progress to the user as groups done of total.
+Browser output is large. For more than a few steps, drive in subagents: group the scenarios by area, one subagent per group, each with its own browser session named `sqa-<group>`, the saved login and the server URLs. Start the servers yourself, once, before the subagents, and tell them to leave servers and worktrees alone. Each subagent returns, for every scenario, its result, its evidence files, and one line on what the evidence shows that matches the expected result. With more than a couple of groups, report progress to the user as groups done of total.
 
 For each scenario:
 
@@ -85,4 +85,9 @@ Then offer to post the report where the user says: a PR comment, an issue, a cha
 
 ## Phase 8: Clean up
 
-Close every browser session you opened. Stop every server you started, and remove every worktree you made. Leave the user's own servers running.
+Clean up whether the run passed, failed or stopped early:
+
+- Close every browser session whose name starts with `sqa-`, including any a subagent left open.
+- Stop every server you started, and remove every worktree you made. Leave the user's own servers running.
+- Put back every app setting you changed, such as a theme or a flag override.
+- List in the report the data you created, and keep the evidence directory.
