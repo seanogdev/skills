@@ -178,8 +178,25 @@ async function review(since: string | undefined) {
   return reviewPlan(since, isAncestor, oldest && (await git(['rev-parse', '--short', oldest])));
 }
 
-async function markers(): Promise<string[]> {
-  return parseMarkers((await attempt(async () => git(['grep', '-nE', '^(<<<<<<<|=======|>>>>>>>)( |$)']))) ?? '');
+// Past this many paths, one pathspec per file risks the argument limit, so the whole tree is searched.
+const MAX_MARKER_PATHS = 1000;
+
+// The files that differ from the base: a marker this update left can only be in one of them, and a line the
+// base already has, such as a markdown heading underlined with =======, is not one.
+async function changedFiles(base: string | undefined): Promise<string[] | undefined> {
+  if (!base) return undefined;
+  const fromOrigin = await attempt(async () => git(['diff', '--name-only', '--diff-filter=d', `origin/${base}`]));
+  const out = fromOrigin ?? (await attempt(async () => git(['diff', '--name-only', '--diff-filter=d', base])));
+  return out?.split('\n').filter(Boolean);
+}
+
+async function markers(base: string | undefined): Promise<string[]> {
+  const files = await changedFiles(base);
+  if (files?.length === 0) return [];
+  const paths = files && files.length <= MAX_MARKER_PATHS ? ['--', ...files] : [];
+  return parseMarkers(
+    (await attempt(async () => git(['grep', '-I', '-nE', '^(<<<<<<<|=======|>>>>>>>)( |$)', ...paths]))) ?? '',
+  );
 }
 
 async function dirty(): Promise<string[]> {
@@ -214,7 +231,7 @@ try {
   const [op, found, changes, head, hist, plan] = checkout
     ? await Promise.all([
         operation(),
-        markers(),
+        markers(base),
         dirty(),
         git(['rev-parse', 'HEAD']),
         history(Boolean(args.history), base, pr),

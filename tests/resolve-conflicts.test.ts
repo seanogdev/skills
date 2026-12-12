@@ -223,3 +223,18 @@ test('state.ts names the sides the other way round during a rebase', () => {
     rmSync(dir, { force: true, recursive: true });
   }
 });
+
+test('state.ts reports markers only in files that differ from the base', () => {
+  const { dir, git, write } = repo();
+  try {
+    git('switch', '-q', 'main');
+    write('README.md', 'Title\n=======\n');
+    git('add', 'README.md');
+    git('commit', '-qm', 'readme');
+    git('switch', '-q', 'feature');
+    assert.throws(() => git('merge', 'main'));
+    assert.deepEqual(state(dir, 'feature', 'main').markers, ['a.txt:1', 'a.txt:3', 'a.txt:5']);
+  } finally {
+    rmSync(dir, { force: true, recursive: true });
+  }
+});
