@@ -22,6 +22,14 @@ flowchart LR
     stidy
   end
   PLAN --> REVIEW --> TEST --> SHIP --> TIDY
+  click splan href "https://github.com/seanogdev/skills/blob/main/skills/splan/SKILL.md" "splan" _blank
+  click sreview href "https://github.com/seanogdev/skills/blob/main/skills/sreview/SKILL.md" "sreview" _blank
+  click ssimplify href "https://github.com/seanogdev/skills/blob/main/skills/ssimplify/SKILL.md" "ssimplify" _blank
+  click sperf href "https://github.com/seanogdev/skills/blob/main/skills/sperf/SKILL.md" "sperf" _blank
+  click sqa href "https://github.com/seanogdev/skills/blob/main/skills/sqa/SKILL.md" "sqa" _blank
+  click sship href "https://github.com/seanogdev/skills/blob/main/skills/sship/SKILL.md" "sship" _blank
+  click sfix href "https://github.com/seanogdev/skills/blob/main/skills/sfix/SKILL.md" "sfix" _blank
+  click stidy href "https://github.com/seanogdev/skills/blob/main/skills/stidy/SKILL.md" "stidy" _blank
 ```
 
 `sship` runs `sfix` each time a check fails, a conflict appears or a comment lands. Run `sconflict` yourself whenever a branch hits conflicts, and `scopy` whenever you paste into chat.
