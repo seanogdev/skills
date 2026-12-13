@@ -77,6 +77,7 @@ A branch goes when one of these is true:
   "merged on GitHub but local tip differs". The user deletes it by hand.
 - GitHub detection needs an authenticated `gh`. Without one, or with `--no-gh`, only the
   git-ancestor check runs. A squash-merged branch then stays. Flag any branch that looks merged by
-  PR, so the user can delete it by hand.
+  PR, so the user can delete it by hand. When a lookup fails for some branches, the script warns and
+  lists them; relay that, since their merge status on GitHub went unchecked.
 - The script skips a branch whose worktree, or the main checkout when the branch is checked out
   there, has uncommitted changes. `--force-dirty` includes it.

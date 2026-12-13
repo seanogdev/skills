@@ -1,9 +1,13 @@
+/* eslint-disable import/no-relative-parent-imports -- tests live outside the skill folder */
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
+
+import { classify, localName, parseWorktrees, readArgs, repoFlags } from '../skills/stidy/scripts/lib.ts';
+import type { Context, Refs } from '../skills/stidy/scripts/lib.ts';
 
 import { fakeGh } from './fake-gh.ts';
 import type { Call } from './fake-gh.ts';
@@ -70,6 +74,84 @@ test('prune.ts --all prints each repository whole', () => {
     const blocks = out.split(/(?=^Repository: )/mu).slice(1);
     assert.equal(blocks.length, 3);
     for (const block of blocks) assert.equal(block.match(/[=]{3} Plan [=]{3}/gu)?.length, 1, block);
+  } finally {
+    gh.cleanup();
+    rmSync(root, { force: true, recursive: true });
+  }
+});
+
+test('readArgs reads the scope, and refuses --base with --all', () => {
+  const branch = readArgs([]);
+  assert.ok(typeof branch !== 'string');
+  assert.equal(branch.scope, 'branch');
+  assert.equal(branch.apply, true);
+  const all = readArgs(['--all', '--root', 'a', '--root', 'b', '--no-gh']);
+  assert.ok(typeof all !== 'string');
+  assert.deepEqual([all.scope, all.apply, all.roots], ['all', false, ['a', 'b']]);
+  assert.deepEqual(repoFlags(all), ['--no-gh']);
+  assert.equal(typeof readArgs(['--all', '--base', 'origin/main']), 'string');
+  assert.equal(typeof readArgs(['--nope']), 'string');
+});
+
+test('localName strips only a remote name from the base', () => {
+  assert.equal(localName('origin/release/1.2', ['origin']), 'release/1.2');
+  assert.equal(localName('release/1.2', ['origin']), 'release/1.2');
+  assert.equal(localName('upstream/main', ['origin', 'upstream']), 'main');
+});
+
+test('parseWorktrees takes the first worktree as the root and maps each branch to its worktree', () => {
+  const porcelain = 'worktree /r\nHEAD a\nbranch refs/heads/main\n\nworktree /r-x\nHEAD b\nbranch refs/heads/x\n';
+  const { root, byBranch } = parseWorktrees(porcelain);
+  assert.equal(root, '/r');
+  assert.deepEqual(
+    [...byBranch],
+    [
+      ['main', '/r'],
+      ['x', '/r-x'],
+    ],
+  );
+});
+
+function context(overrides: Partial<Refs> = {}, scope: Context['scope'] = 'branch'): Context {
+  const refs: Refs = {
+    count: () => '2',
+    exists: () => false,
+    isAncestor: () => false,
+    tip: () => 'local',
+    upstream: (): string | undefined => undefined,
+    ...overrides,
+  };
+  return { base: 'origin/main', baseName: 'main', refs, scope };
+}
+
+test('classify deletes a merged PR only when the local tip is the merged head', () => {
+  const pr = { baseRefName: 'main', headRefOid: 'merged', number: 3, state: 'MERGED' };
+  assert.equal(classify('b', pr, context({ tip: () => 'merged' })).kind, 'MERGED');
+  assert.equal(classify('b', pr, context()).kind, 'REVIEW');
+});
+
+test('classify counts a pushed branch only in the default scope', () => {
+  const refs = {
+    exists: (ref: string) => ref === 'origin/b',
+    isAncestor: (_: string, ref: string) => ref === 'origin/b',
+  };
+  assert.equal(classify('b', undefined, context(refs)).kind, 'PUSHED');
+  assert.deepEqual(classify('b', undefined, context(refs, 'repo')), { detail: '2 ahead of main', kind: 'KEEP' });
+});
+
+test('prune.ts warns when gh fails for a branch, and the git checks decide it', () => {
+  const root = mkdtempSync(path.join(tmpdir(), 'prune-'));
+  const gh = fakeGh([
+    { match: ['auth', 'status'] },
+    { code: 1, match: ['pr', 'view', 'gone'], stderr: 'no pull requests found for branch "gone"' },
+    { code: 1, match: ['pr', 'view', 'flaky'], stderr: 'HTTP 502: Bad Gateway' },
+  ]);
+  try {
+    const dir = repo(root, 'one', ['gone', 'flaky']);
+    const out = execFileSync('node', [PRUNE, '--repo'], { cwd: dir, encoding: 'utf8', env: gh.env });
+    assert.match(out, /warn: gh pr view failed for 1 branch\(es\)/u);
+    assert.match(out, /flaky: HTTP 502: Bad Gateway/u);
+    assert.doesNotMatch(out, /gone: no pull requests/u);
   } finally {
     gh.cleanup();
     rmSync(root, { force: true, recursive: true });

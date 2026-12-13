@@ -6,6 +6,9 @@ import { homedir } from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
 
+import { classify, errText, isNoPr, localName, parseWorktrees, readArgs, repoFlags } from './lib.ts';
+import type { PullRequest, Refs } from './lib.ts';
+
 const USAGE = `prune.ts — remove LOCAL branches and their worktrees that are
 fully merged into their head (the PR base branch), plus branches merged into
 the fallback base. The one branch of the default scope also goes once the
@@ -56,15 +59,6 @@ since they would also take the worktrees of other open work.
 A worktree, or the main checkout on the branch being deleted, with
 uncommitted changes is skipped unless --force-dirty. Ignored files
 (node_modules, build caches) never block removal.`;
-
-type Kind = 'MERGED' | 'PUSHED' | 'REVIEW' | 'KEEP';
-
-interface PullRequest {
-  state: string;
-  baseRefName: string;
-  number: number;
-  headRefOid: string;
-}
 
 // eslint-disable-next-line typescript/strict-void-return -- promisify resolves execFile's callback overload
 const runAsync = promisify(execFile);
@@ -119,50 +113,19 @@ function printList(heading: string, items: string[]): void {
   for (const item of items) console.log(`  - ${item}`);
 }
 
-type Scope = 'branch' | 'repo' | 'all';
-
-let scope: Scope = 'branch';
-let named = '';
-const roots: string[] = [];
-let apply = false;
-let forceDirty = false;
-let useGh = true;
-let baseOverride = '';
-
-const argv = process.argv.slice(2);
-for (let i = 0; i < argv.length; i += 1) {
-  const arg = argv[i];
-  if (arg === '--apply') apply = true;
-  else if (arg === '--force-dirty') forceDirty = true;
-  else if (arg === '--no-gh') useGh = false;
-  else if (arg === '--branch') {
-    i += 1;
-    named = argv[i] ?? '';
-  } else if (arg === '--repo') scope = 'repo';
-  else if (arg === '--all') scope = 'all';
-  else if (arg === '--root') {
-    i += 1;
-    roots.push(argv[i] ?? '');
-  } else if (arg === '--base') {
-    i += 1;
-    baseOverride = argv[i] ?? '';
-  } else if (arg === '-h' || arg === '--help') {
-    console.log(USAGE);
-    process.exit(0);
-  } else {
-    console.error(`unknown argument: ${arg}`);
-    process.exit(2);
-  }
+const options = readArgs(process.argv.slice(2));
+if (typeof options === 'string') {
+  console.error(`error: ${options}`);
+  process.exit(2);
 }
-
-if (scope === 'branch') apply = true;
+if (options.help) {
+  console.log(USAGE);
+  process.exit(0);
+}
+const { forceDirty, scope, useGh } = options;
 
 if (scope === 'all') {
-  if (baseOverride) {
-    console.error('error: --base names one repository; it does not combine with --all');
-    process.exit(2);
-  }
-  const passed = argv.filter((arg) => ['--apply', '--force-dirty', '--no-gh'].includes(arg));
+  const { roots } = options;
   const found = run('find', [
     ...(roots.length > 0 ? roots : [homedir()]),
     '(',
@@ -201,7 +164,7 @@ if (scope === 'all') {
     repos.map((repo, i) => ({ i, repo })),
     REPOS_AT_ONCE,
     async ({ i, repo }) => {
-      outputs[i].resolve(await captured(repo, [process.argv[1], '--repo', ...passed]));
+      outputs[i].resolve(await captured(repo, [process.argv[1], '--repo', ...repoFlags(options)]));
     },
   );
   for (const output of outputs) {
@@ -217,16 +180,30 @@ if (!git('rev-parse', '--is-inside-work-tree').ok) {
   console.error('error: not inside a git repository');
   process.exit(1);
 }
-const current = named || git('branch', '--show-current').out;
-const root = git('worktree', 'list', '--porcelain').out.split('\n')[0].slice('worktree '.length);
+const current = options.named || git('branch', '--show-current').out;
+const { root, byBranch: worktrees } = parseWorktrees(git('worktree', 'list', '--porcelain').out);
 process.chdir(root);
 
-let base = baseOverride;
+let { base } = options;
 if (!base) {
   const def = git('symbolic-ref', '--quiet', '--short', 'refs/remotes/origin/HEAD').out.replace(/^origin\//u, '');
   base = `origin/${def || 'main'}`;
 }
-const baseName = base.slice(base.lastIndexOf('/') + 1);
+const baseName = localName(base, git('remote').out.split('\n'));
+
+const refs: Refs = {
+  count: (range) => {
+    const count = git('rev-list', '--count', range);
+    return count.ok ? count.out : undefined;
+  },
+  exists: (ref) => git('rev-parse', '--verify', '--quiet', ref).ok,
+  isAncestor: (branch, ref) => git('merge-base', '--is-ancestor', branch, ref).ok,
+  tip: (branch) => git('rev-parse', '--verify', '--quiet', `refs/heads/${branch}`).out,
+  upstream: (branch) => {
+    const upstream = git('rev-parse', '--abbrev-ref', '--symbolic-full-name', `${branch}@{upstream}`);
+    return upstream.ok && upstream.out ? upstream.out : undefined;
+  },
+};
 
 const ghOk = useGh && run('gh', ['auth', 'status']).ok;
 
@@ -235,6 +212,7 @@ console.log(`Base:       ${base} (fallback)`);
 if (ghOk) console.log('GitHub:     gh authenticated — using PR merge status (read-only)');
 else if (useGh) console.log('GitHub:     gh unavailable — git-ancestor check only (squash-merges kept)');
 else console.log('GitHub:     disabled (--no-gh) — git-ancestor check only');
+const { apply } = options;
 console.log(
   apply ? 'Mode:       APPLY (local only — no remote changes)' : 'Mode:       dry-run (pass --apply to execute)',
 );
@@ -242,79 +220,27 @@ console.log();
 
 console.log('Fetching & pruning...');
 if (!git('fetch', '--prune', 'origin').ok) console.log('  warn: fetch failed; using cached refs');
-if (!git('rev-parse', '--verify', '--quiet', base).ok) {
+if (!refs.exists(base)) {
   console.error(`error: base ref '${base}' not found`);
   process.exit(1);
 }
 
 const checkedOut = git('branch', '--show-current').out;
 
-const worktrees = new Map<string, string>();
-let worktreePath = '';
-for (const line of git('worktree', 'list', '--porcelain').out.split('\n')) {
-  if (line.startsWith('worktree ')) worktreePath = line.slice('worktree '.length);
-  else if (line.startsWith('branch refs/heads/')) worktrees.set(line.slice('branch refs/heads/'.length), worktreePath);
-}
-
-interface Verdict {
-  detail: string;
-  kind: Kind;
-}
-
-async function pullRequests(names: string[]): Promise<Map<string, PullRequest>> {
+// A failed lookup leaves the branch to the git checks; the failures are counted so the run can say so.
+async function pullRequests(names: string[]): Promise<{ found: Map<string, PullRequest>; failed: string[] }> {
   const found = new Map<string, PullRequest>();
-  if (!ghOk) return found;
+  const failed: string[] = [];
+  if (!ghOk) return { failed, found };
   await pool(names, PR_LOOKUPS_AT_ONCE, async (name) => {
     try {
       const { stdout } = await runAsync('gh', ['pr', 'view', name, '--json', 'state,baseRefName,number,headRefOid']);
       if (stdout.trim()) found.set(name, JSON.parse(stdout) as PullRequest);
-    } catch {
-      // No PR for this branch, or gh failed: the git checks decide it.
+    } catch (error) {
+      if (!isNoPr(errText(error))) failed.push(`${name}: ${errText(error)}`);
     }
   });
-  return found;
-}
-
-function mergedPullRequest(branch: string, pr: PullRequest): Verdict {
-  // Only auto-delete when the local tip IS the commit GitHub merged; a
-  // mismatch means unpushed local commits that -D would silently drop.
-  const localSha = git('rev-parse', '--verify', '--quiet', `refs/heads/${branch}`).out;
-  const merged = `PR #${pr.number} merged into ${pr.baseRefName}`;
-  if (pr.headRefOid && localSha === pr.headRefOid) return { detail: merged, kind: 'MERGED' };
-  return {
-    detail: `${merged}, but local tip differs from merged head (unpushed commits?) — delete by hand`,
-    kind: 'REVIEW',
-  };
-}
-
-function aheadOf(branch: string, pr: PullRequest | undefined): Verdict {
-  const prBase = pr?.baseRefName;
-  const state = pr?.state;
-  const ref = prBase && git('rev-parse', '--verify', '--quiet', `origin/${prBase}`).ok ? `origin/${prBase}` : base;
-  const count = git('rev-list', '--count', `${ref}..${branch}`);
-  const ahead = count.ok ? count.out : '?';
-  if (ref === base) return { detail: `${ahead} ahead of ${baseName}${state ? ` (PR ${state})` : ''}`, kind: 'KEEP' };
-  return { detail: `${ahead} ahead of ${prBase} (PR base${state ? `, ${state}` : ''})`, kind: 'KEEP' };
-}
-
-function remoteRef(branch: string): string | undefined {
-  if (git('rev-parse', '--verify', '--quiet', `origin/${branch}`).ok) return `origin/${branch}`;
-  const upstream = git('rev-parse', '--abbrev-ref', '--symbolic-full-name', `${branch}@{upstream}`);
-  return upstream.ok && upstream.out ? upstream.out : undefined;
-}
-
-// The one branch the user named is done here once the remote holds each of its commits, merged or not.
-function pushed(branch: string, pr: PullRequest | undefined): Verdict | undefined {
-  if (scope !== 'branch') return undefined;
-  const ref = remoteRef(branch);
-  if (!ref || !git('merge-base', '--is-ancestor', branch, ref).ok) return undefined;
-  return { detail: `every commit is on ${ref}${pr ? ` (PR #${pr.number} ${pr.state})` : ''}`, kind: 'PUSHED' };
-}
-
-function classify(branch: string, pr: PullRequest | undefined): Verdict {
-  if (pr?.state === 'MERGED') return mergedPullRequest(branch, pr);
-  if (git('merge-base', '--is-ancestor', branch, base).ok) return { detail: `ancestor of ${base}`, kind: 'MERGED' };
-  return pushed(branch, pr) ?? aheadOf(branch, pr);
+  return { failed, found };
 }
 
 const removeWorktrees: string[] = [];
@@ -327,7 +253,7 @@ let switchCurrent = false;
 if (ghOk) console.log('Querying GitHub for PR merge status (read-only)...');
 
 function plan(branch: string, pr: PullRequest | undefined): void {
-  const { kind, detail } = classify(branch, pr);
+  const { kind, detail } = classify(branch, pr, { base, baseName, refs, scope });
   if (kind === 'REVIEW') {
     review.push(`${branch} (${detail})`);
     return;
@@ -358,7 +284,11 @@ const branches = (
   scope === 'repo' ? git('for-each-ref', '--format=%(refname:short)', 'refs/heads/').out.split('\n') : [current]
 ).filter((branch) => branch && branch !== baseName);
 const prs = await pullRequests(branches);
-for (const branch of branches) plan(branch, prs.get(branch));
+if (prs.failed.length > 0) {
+  console.log(`  warn: gh pr view failed for ${prs.failed.length} branch(es); git checks alone decide them`);
+  for (const failure of prs.failed) console.log(`    ${failure}`);
+}
+for (const branch of branches) plan(branch, prs.found.get(branch));
 
 console.log();
 console.log('=== Plan ===');
@@ -403,7 +333,7 @@ for (const worktree of removeWorktrees) {
 git('worktree', 'prune');
 
 if (switchCurrent) {
-  if (git('rev-parse', '--verify', '--quiet', `refs/heads/${baseName}`).ok) gitLive('switch', baseName);
+  if (refs.exists(`refs/heads/${baseName}`)) gitLive('switch', baseName);
   else gitLive('switch', '-c', baseName, '--track', base);
   if (!git('merge', '--ff-only', base).ok) console.log(`  note: could not fast-forward ${baseName}`);
 }
