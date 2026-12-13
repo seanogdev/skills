@@ -2,17 +2,16 @@
 // Post the replies, votes, resolves and hides for one pass of decisions on a PR.
 // Usage: post.ts <fetch.json> < decisions.json
 
-import { execFile } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { promisify } from 'node:util';
 
 import {
   blocked,
   commitLink,
   errText,
   gh,
+  git,
   hidesNewComment,
   planActions,
   pool,
@@ -21,9 +20,6 @@ import {
   validateDecisions,
 } from './lib.ts';
 import type { Action, Decision, Fetched } from './lib.ts';
-
-// eslint-disable-next-line typescript/strict-void-return -- promisify resolves execFile's callback overload
-const run = promisify(execFile);
 
 // GitHub asks for writes to go out serially and rate-limits bursts, so keep only a few in flight.
 const WRITES_AT_ONCE = 4;
@@ -42,11 +38,6 @@ async function postBody(endpoint: string, body: string): Promise<string> {
   } finally {
     rmSync(dir, { force: true, recursive: true });
   }
-}
-
-async function git(args: string[]): Promise<string> {
-  const { stdout } = await run('git', args);
-  return stdout.trim();
 }
 
 async function links(

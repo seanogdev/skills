@@ -21,6 +21,11 @@ export async function gh(args: string[]): Promise<string> {
   return stdout.trim();
 }
 
+export async function git(args: string[]): Promise<string> {
+  const { stdout } = await run('git', args, { maxBuffer: 64 * 1024 * 1024 });
+  return stdout.trim();
+}
+
 export function errText(error: unknown): string {
   const x = error as { stderr?: string; stdout?: string; message?: string };
   return (x.stderr || x.stdout || x.message || String(error)).trim().split('\n')[0];
