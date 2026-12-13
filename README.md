@@ -2,8 +2,6 @@
 
 Agent skills for the tedious parts of shipping code: planning, reviewing, chasing feedback, merging and cleaning up after yourself. They work in Claude Code and in any agent that reads `SKILL.md`.
 
-Pick the ones you want, or grab the lot.
-
 | Skill                                  | What it does                              |
 | -------------------------------------- | ----------------------------------------- |
 | 🗺️ [`splan`](#%EF%B8%8F-splan)         | Agree the plan before any code            |
@@ -17,7 +15,7 @@ Pick the ones you want, or grab the lot.
 | 🧹 [`stidy`](#-stidy)                  | Delete merged branches and worktrees      |
 | 📋 [`scopy`](#-scopy)                  | Copy replies that paste cleanly into chat |
 
-Or jump to [installing them all](#-all-of-them) or the [Claude Code plugin](#-claude-code-plugin).
+Pick the ones you want, or jump to [installing them all](#-all-of-them) or the [Claude Code plugin](#-claude-code-plugin).
 
 ## 🗺️ splan
 
@@ -122,7 +120,7 @@ gh skill install seanogdev/skills
 
 ## 🧩 What they need
 
-Most of the skills run small TypeScript scripts, so they need Node 22.18 or later. The ones that work on branches and PRs need the [GitHub CLI](https://cli.github.com/), signed in.
+Most of the skills run small TypeScript scripts, so they need Node 22.18 or later. The ones that work on branches and PRs need the GitHub CLI, signed in.
 
 `sqa` drives a browser through the `agent-browser` CLI or a Playwright or Chrome DevTools MCP, and says so in its report when it has none.
 
