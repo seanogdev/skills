@@ -50,6 +50,16 @@ async function attempt<T>(task: () => Promise<T>): Promise<T | undefined> {
   }
 }
 
+// For a git command whose exit 1 is an answer (no match, not an ancestor) rather than a failure.
+async function gitAnswer(args: string[]): Promise<string | undefined> {
+  try {
+    return await git(args);
+  } catch (error) {
+    if ((error as { code?: unknown }).code === 1) return undefined;
+    throw error;
+  }
+}
+
 interface Pr {
   number: number;
   url: string;
@@ -205,7 +215,7 @@ async function history(wanted: boolean, baseTask: Promise<Base>, prTask: Promise
 
 async function review(since: string | undefined) {
   if (since === undefined) return null;
-  const isAncestor = (await attempt(async () => git(['merge-base', '--is-ancestor', since, 'HEAD']))) !== undefined;
+  const isAncestor = (await gitAnswer(['merge-base', '--is-ancestor', since, 'HEAD'])) !== undefined;
   const merges = isAncestor ? await git(['rev-list', '--merges', '--first-parent', `${since}..HEAD`]) : '';
   const oldest = merges.split('\n').findLast(Boolean);
   return reviewPlan(since, isAncestor, oldest && (await git(['rev-parse', '--short', oldest])));
@@ -228,9 +238,7 @@ async function markers(baseTask: Promise<Base>): Promise<string[]> {
   const files = await changedFiles(base);
   if (files?.length === 0) return [];
   const paths = files && files.length <= MAX_MARKER_PATHS ? ['--', ...files] : [];
-  return parseMarkers(
-    (await attempt(async () => git(['grep', '-I', '-nE', '^(<<<<<<<|=======|>>>>>>>)( |$)', ...paths]))) ?? '',
-  );
+  return parseMarkers((await gitAnswer(['grep', '-I', '-nE', '^(<<<<<<<|=======|>>>>>>>)( |$)', ...paths])) ?? '');
 }
 
 // Unmerged files are in the index, so skipping the scan for untracked ones loses no conflict.
