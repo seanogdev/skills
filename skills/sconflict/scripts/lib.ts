@@ -180,3 +180,8 @@ export function reviewPlan(since: string, isAncestor: boolean, updateMerge?: str
   }
   return { commands: [`git log -p ${since}..HEAD`], push: 'git push', update: 'none' };
 }
+
+export function errText(error: unknown): string {
+  const x = error as { stderr?: string; message?: string };
+  return (x.stderr || x.message || String(error)).trim().split('\n')[0];
+}

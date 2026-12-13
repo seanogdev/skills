@@ -11,6 +11,7 @@ import { promisify } from 'node:util';
 import {
   commitsByPath,
   conflictKind,
+  errText,
   generatedPaths,
   isLockfile,
   isPrRef,
@@ -58,9 +59,15 @@ interface Pr {
   mergeable: string;
 }
 
-let prError: string | undefined;
+const UNKNOWN_RETRIES = 10;
+const UNKNOWN_WAIT_MS = 3000;
 
-async function readPr(target: string | undefined, wait: boolean): Promise<Pr | undefined> {
+interface PrRead {
+  pr?: Pr;
+  error?: string;
+}
+
+async function readPr(target: string | undefined, wait: boolean): Promise<PrRead> {
   async function view() {
     return JSON.parse(
       await gh([
@@ -72,29 +79,26 @@ async function readPr(target: string | undefined, wait: boolean): Promise<Pr | u
       ]),
     ) as Pr;
   }
-  async function lookUp(): Promise<Pr | undefined> {
+  async function lookUp(): Promise<PrRead> {
     try {
-      prError = undefined;
-      return await view();
+      return { pr: await view() };
     } catch (error) {
-      const e = error as { stderr?: string; message?: string };
-      const [text = ''] = (e.stderr || e.message || String(error)).trim().split('\n');
+      const text = errText(error);
       // gh exits non-zero both when the branch has no PR and when gh itself fails.
-      if (!/no pull requests found/iu.test(text)) prError = text;
-      return undefined;
+      return /no pull requests found/iu.test(text) ? {} : { error: text };
     }
   }
-  let pr = await lookUp();
+  let read = await lookUp();
   // GitHub answers UNKNOWN for a few seconds after a push, and always for a merged or closed PR.
   if (wait) {
-    for (let i = 0; i < 10 && pr?.state === 'OPEN' && pr.mergeable === 'UNKNOWN'; i += 1) {
+    for (let i = 0; i < UNKNOWN_RETRIES && read.pr?.state === 'OPEN' && read.pr.mergeable === 'UNKNOWN'; i += 1) {
       // eslint-disable-next-line no-await-in-loop -- polls GitHub until it has computed mergeability
-      await setTimeout(3000);
+      await setTimeout(UNKNOWN_WAIT_MS);
       // eslint-disable-next-line no-await-in-loop -- each poll depends on the wait before it
-      pr = await lookUp();
+      read = await lookUp();
     }
   }
-  return pr;
+  return read;
 }
 
 async function gitPaths(...names: string[]): Promise<string[]> {
@@ -147,15 +151,15 @@ async function conflicts(inProgress: Operation, tracked: StatusEntry[]) {
     log(refs.branch),
     log(refs.other),
   ]);
-  const files = entries.map((entry) => ({
-    branchCommits: branchLog.get(entry.path) ?? [],
-    kind: conflictKind(entry.xy, inProgress),
-    otherCommits: otherLog.get(entry.path) ?? [],
-    path: entry.path,
-  }));
   const generated = generatedPaths(attrs);
   return {
-    files: files.map((file) => Object.assign(file, { generated: isLockfile(file.path) || generated.has(file.path) })),
+    files: entries.map((entry) => ({
+      branchCommits: branchLog.get(entry.path) ?? [],
+      generated: isLockfile(entry.path) || generated.has(entry.path),
+      kind: conflictKind(entry.xy, inProgress),
+      otherCommits: otherLog.get(entry.path) ?? [],
+      path: entry.path,
+    })),
     mergeBase,
     refs,
   };
@@ -188,9 +192,9 @@ async function forcePushes(pr: Pr): Promise<number | undefined> {
 
 type Base = ReturnType<typeof pickBase>;
 
-async function history(wanted: boolean, baseTask: Promise<Base>, prTask: Promise<Pr | undefined>) {
+async function history(wanted: boolean, baseTask: Promise<Base>, prTask: Promise<PrRead>) {
   if (!wanted) return null;
-  const [{ base }, pr] = await Promise.all([baseTask, prTask]);
+  const [{ base }, { pr }] = await Promise.all([baseTask, prTask]);
   const [merges, pushes] = await Promise.all([
     base ? attempt(async () => git(['rev-list', '--merges', '--count', `origin/${base}..HEAD`])) : undefined,
     pr ? forcePushes(pr) : undefined,
@@ -234,15 +238,10 @@ async function status(): Promise<StatusEntry[]> {
   return parseStatus(await git(['status', '--porcelain=v1', '-z', '--untracked-files=no']));
 }
 
-async function headOf(prTask: Promise<Pr | undefined>): Promise<string | undefined> {
-  const pr = await prTask;
-  return pr?.headRefName;
-}
-
 // A base given as an argument needs no PR, so nothing waits on gh for it.
-async function baseOf(arg: string | undefined, prTask: Promise<Pr | undefined>, originHead?: string): Promise<Base> {
-  const pr = arg ? undefined : await prTask;
-  return pickBase(arg, pr?.baseRefName, originHead);
+async function baseOf(arg: string | undefined, prTask: Promise<PrRead>, originHead?: string): Promise<Base> {
+  const read = arg ? undefined : await prTask;
+  return pickBase(arg, read?.pr?.baseRefName, originHead);
 }
 
 const USAGE = 'Usage: state.ts [PR number, url or branch] [base] [--since <old head>] [--history] [--wait-mergeable]';
@@ -262,7 +261,9 @@ try {
   ]);
   // eslint-disable-next-line unicorn/prefer-top-level-await -- held, not awaited, so the local reads run while gh answers
   const prTask = readPr(args.target ?? here, Boolean(args.waitMergeable));
-  const branch = args.target && isPrRef(args.target) ? ((await headOf(prTask)) ?? here) : (args.target ?? here);
+  const byPr = args.target !== undefined && isPrRef(args.target);
+  const { pr: targetPr } = byPr ? await prTask : {};
+  const branch = byPr ? (targetPr?.headRefName ?? here) : (args.target ?? here);
   if (!branch) throw new Error('no branch: pass a PR or a branch, or check one out');
 
   const checkout = worktreeOf(worktrees, branch) ?? (here === branch ? top : undefined);
@@ -280,7 +281,7 @@ try {
         review(args.since),
       ])
     : [];
-  const [pr, { base, from }] = await Promise.all([prTask, baseTask]);
+  const [{ pr, error: prError }, { base, from }] = await Promise.all([prTask, baseTask]);
   const state = op && changes ? await conflicts(op, changes) : undefined;
 
   console.log(
@@ -308,7 +309,6 @@ try {
     ),
   );
 } catch (error) {
-  const e = error as { stderr?: string; message?: string };
-  console.error(`state.ts: ${(e.stderr || e.message || String(error)).trim().split('\n')[0]}`);
+  console.error(`state.ts: ${errText(error)}`);
   process.exit(1);
 }
