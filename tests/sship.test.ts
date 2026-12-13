@@ -25,6 +25,7 @@ import {
 import type { Facts, GqlPr, PrFacts } from '../skills/sship/scripts/lib.ts';
 
 import { fakeGh } from './fake-gh.ts';
+import git from './git.ts';
 
 const SHIP = path.join(import.meta.dirname, '../skills/sship/scripts/ship.ts');
 
@@ -402,7 +403,7 @@ test('holdReason flags secrets and files that set rules', () => {
 });
 
 function sh(...args: string[]): string {
-  return execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { encoding: 'utf8' }).trim();
+  return git(process.cwd(), ...args);
 }
 
 function sandbox() {

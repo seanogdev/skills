@@ -7,15 +7,9 @@ import { test } from 'node:test';
 
 import { fakeGh } from './fake-gh.ts';
 import type { Call } from './fake-gh.ts';
+import git from './git.ts';
 
 const PRUNE = path.join(import.meta.dirname, '../skills/stidy/scripts/prune.ts');
-
-function git(cwd: string, ...args: string[]): string {
-  return execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', ...args], {
-    cwd,
-    encoding: 'utf8',
-  }).trim();
-}
 
 function repo(root: string, name: string, branches: string[]): string {
   const dir = path.join(root, name);
