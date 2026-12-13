@@ -19,7 +19,6 @@ function die(message: string): never {
 
 interface Author {
   login: string;
-  // eslint-disable-next-line no-underscore-dangle -- GraphQL's field name
   __typename: string;
 }
 
@@ -115,7 +114,6 @@ function votes(comment: Voteable): string[] {
 }
 
 function isBot(comment: Voteable): boolean {
-  // eslint-disable-next-line no-underscore-dangle -- GraphQL's field name
   return comment.author?.__typename === 'Bot';
 }
 

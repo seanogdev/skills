@@ -207,7 +207,6 @@ function countUnanswered(pr: GqlPr, me: string): number {
     return author?.login === me;
   }
   function fromPerson(author: Author): boolean {
-    // eslint-disable-next-line no-underscore-dangle -- GraphQL's field name
     return !isMe(author) && author?.__typename !== 'Bot';
   }
   const lastReply =

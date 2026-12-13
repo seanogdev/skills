@@ -55,7 +55,7 @@ export default defineConfig({
     'no-nested-ternary': 'off',
     'no-ternary': 'off',
     'no-undefined': 'off',
-    'no-underscore-dangle': ['warn', { allow: ['_embedded'] }],
+    'no-underscore-dangle': ['warn', { allow: ['__typename'] }],
     'no-void': 'off',
     'one-var': 'off',
     'oxc/no-async-await': 'off',

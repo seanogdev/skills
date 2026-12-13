@@ -151,7 +151,6 @@ async function related(ref: Ref) {
       author: item.author?.login,
       body: item.body,
       comments: item.comments.nodes.map((comment) => toComment(comment)),
-      // eslint-disable-next-line no-underscore-dangle -- GraphQL's field name
       kind: item.__typename === 'PullRequest' ? 'pr' : 'issue',
       number: item.number,
       repo: ref.repo,

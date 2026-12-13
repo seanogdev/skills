@@ -18,7 +18,6 @@ const ME = 'author';
 function c(overrides: Partial<GqlComment> & { login: string; at: string }): GqlComment {
   const { login, at, ...rest } = overrides;
   return {
-    // eslint-disable-next-line no-underscore-dangle -- GraphQL's field name
     author: { __typename: login.endsWith('[bot]') ? 'Bot' : 'User', login },
     body: '',
     createdAt: at,

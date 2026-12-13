@@ -1,6 +1,5 @@
 export interface Author {
   login: string;
-  // eslint-disable-next-line no-underscore-dangle -- GraphQL's field name
   __typename: string;
 }
 
@@ -85,7 +84,6 @@ export function answeredUrls(body: string): { url: string; line: string }[] {
 }
 
 function isBot(comment: GqlComment): boolean {
-  // eslint-disable-next-line no-underscore-dangle -- GraphQL's field name
   return comment.author?.__typename === 'Bot';
 }
 
