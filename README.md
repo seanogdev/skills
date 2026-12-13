@@ -4,6 +4,21 @@ Agent skills for the tedious parts of shipping code: planning, reviewing, chasin
 
 Pick the ones you want, or grab the lot.
 
+| Skill                                  | What it does                              |
+| -------------------------------------- | ----------------------------------------- |
+| 🗺️ [`splan`](#%EF%B8%8F-splan)         | Agree the plan before any code            |
+| 🔍 [`sreview`](#-sreview)              | Ask if this is the simplest fix           |
+| ✂️ [`ssimplify`](#%EF%B8%8F-ssimplify) | Clear out what the agent left behind      |
+| ⚡ [`sperf`](#-sperf)                  | Find the real speed wins                  |
+| 🧪 [`sqa`](#-sqa)                      | Test it in a real browser                 |
+| 🔧 [`sfix`](#-sfix)                    | Work every bit of feedback through        |
+| 🚀 [`sship`](#-sship)                  | Get a PR ready for a person to review     |
+| 🔀 [`smerge`](#-smerge)                | Resolve conflicts without breaking things |
+| 🧹 [`stidy`](#-stidy)                  | Delete merged branches and worktrees      |
+| 📋 [`scopy`](#-scopy)                  | Copy replies that paste cleanly into chat |
+
+Or jump to [installing them all](#-all-of-them) or the [Claude Code plugin](#-claude-code-plugin).
+
 ## 🗺️ splan
 
 Your agent started coding before you'd agreed on what to build. `splan` turns every question into a numbered proposal that carries its recommendation, so planning is mostly typing `accept`.
