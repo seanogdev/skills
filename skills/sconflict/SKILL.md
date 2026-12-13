@@ -5,7 +5,7 @@ license: MIT
 argument-hint: '[PR number, url or branch] [base branch]'
 ---
 
-Bring a branch up to date with its base. Resolve every conflict so that both sides keep what they meant to do. Then get a fresh review of the resolution, take each finding to a conclusion, and push. Account for the whole pass to the user at the end.
+Bring a branch up to date with its base. Resolve every conflict so that both sides keep what they meant to do. Then get a fresh review of the resolution, take each finding to a conclusion, and push.
 
 `$ARGUMENTS` holds what the user typed after the skill name. It is empty when they gave nothing.
 
@@ -105,7 +105,7 @@ After the fixes, run the project's checks again. If the fixes touched more than 
 
 Push only once the checks pass and every finding is settled.
 
-Run the `review.push` command: `git push` after a merge, `git push --force-with-lease` after a rebase. Never use a plain `--force`. If the lease fails, someone pushed to the branch during the pass. Fetch, look at what they pushed, and bring it in before you push again.
+Run the `review.push` command. Never use a plain `--force`. If the lease fails, someone pushed to the branch during the pass. Fetch, look at what they pushed, and bring it in before you push again.
 
 Read the push result. A rejected push is not a finished pass.
 

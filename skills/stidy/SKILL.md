@@ -12,8 +12,8 @@ allowed-tools: Bash(node *stidy/scripts/prune.ts*), Bash(git worktree list*), Ba
 Each path in this skill is relative to the directory that holds this file. Expand it to a full path
 before you run a command.
 
-This skill deletes local branches and removes their worktrees. It changes nothing on the remote. It
-never pushes. It never deletes a remote branch. It never closes a pull request. It reads GitHub
+This skill deletes local branches and removes their worktrees. It changes nothing on the remote: it
+never pushes, deletes a remote branch or closes a pull request. It reads GitHub
 read-only, to learn each branch's PR base and merge status.
 
 ## Scope
