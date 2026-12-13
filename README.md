@@ -11,8 +11,8 @@ Pick the ones you want, or grab the lot.
 | ✂️ [`ssimplify`](#%EF%B8%8F-ssimplify) | Clear out what the agent left behind      |
 | ⚡ [`sperf`](#-sperf)                  | Find the real speed wins                  |
 | 🧪 [`sqa`](#-sqa)                      | Test it in a real browser                 |
-| 🔧 [`sfix`](#-sfix)                    | Work every bit of feedback through        |
-| 🚀 [`sship`](#-sship)                  | Get a PR ready for a person to review     |
+| 🔧 [`sfix`](#-sfix)                    | Answer feedback that's already landed     |
+| 🚀 [`sship`](#-sship)                  | Take a branch all the way to a ready PR   |
 | 🔀 [`smerge`](#-smerge)                | Resolve conflicts without breaking things |
 | 🧹 [`stidy`](#-stidy)                  | Delete merged branches and worktrees      |
 | 📋 [`scopy`](#-scopy)                  | Copy replies that paste cleanly into chat |
@@ -66,7 +66,7 @@ gh skill install seanogdev/skills skills/sqa
 
 ## 🔧 sfix
 
-Feedback comes from everywhere: PR comments, red CI, QA reports, ticket threads. `sfix` works through all of it until every item reaches a conclusion.
+Reviewers left comments, CI went red and QA filed a report. `sfix` makes one pass through what's there, fixing what holds up and replying to what doesn't, until every item has an outcome.
 
 ```sh
 npx skills add seanogdev/skills -s sfix
@@ -75,7 +75,7 @@ gh skill install seanogdev/skills skills/sfix
 
 ## 🚀 sship
 
-Getting a PR to the point where it only waits on a person takes a dozen small chores. `sship` commits, reviews and fixes before anything is pushed, opens the PR, then chases checks, conflicts and comments. It never merges.
+The code is done but the PR isn't. `sship` commits, reviews, pushes and opens it, then stays with it and runs `sfix` each time a check fails or a comment lands. It stops once only a person's review is left, and never merges.
 
 ```sh
 npx skills add seanogdev/skills -s sship
