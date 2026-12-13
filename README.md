@@ -2,6 +2,8 @@
 
 Agent skills for the tedious parts of shipping code: planning, reviewing, chasing feedback, merging and cleaning up after yourself. They work in Claude Code and in any agent that reads `SKILL.md`.
 
+## 🎁 What's in the box
+
 | Skill                                  | What it does                              |
 | -------------------------------------- | ----------------------------------------- |
 | 🗺️ [`splan`](#%EF%B8%8F-splan)         | Agree the plan before any code            |
@@ -17,7 +19,7 @@ Agent skills for the tedious parts of shipping code: planning, reviewing, chasin
 
 Pick the ones you want, or jump to [installing them all](#-all-of-them) or the [Claude Code plugin](#-claude-code-plugin).
 
-## 🗺️ splan
+### 🗺️ splan
 
 Your agent started coding before you'd agreed on what to build. `splan` turns every question into a numbered proposal that carries its recommendation, so planning is mostly typing `accept`.
 
@@ -26,7 +28,7 @@ npx skills add seanogdev/skills -s splan
 gh skill install seanogdev/skills skills/splan
 ```
 
-## 🔍 sreview
+### 🔍 sreview
 
 Most reviews catch the typos and miss the 200 lines that didn't need writing. `sreview` first asks whether the change is the simplest, most idiomatic fix for its codebase, then checks the tests, correctness and intent.
 
@@ -35,7 +37,7 @@ npx skills add seanogdev/skills -s sreview
 gh skill install seanogdev/skills skills/sreview
 ```
 
-## ✂️ ssimplify
+### ✂️ ssimplify
 
 Agents leave things behind: a duplicate helper, a dead branch, a workaround nothing needs any more. `ssimplify` goes over the whole body of work for reuse, simplification and leftovers, then applies the fixes that suit the architecture.
 
@@ -44,7 +46,7 @@ npx skills add seanogdev/skills -s ssimplify
 gh skill install seanogdev/skills skills/ssimplify
 ```
 
-## ⚡ sperf
+### ⚡ sperf
 
 "It's slow" isn't a ticket. `sperf` hunts one area of the code for real wins in latency, memory, throughput, load time or perceived speed.
 
@@ -53,7 +55,7 @@ npx skills add seanogdev/skills -s sperf
 gh skill install seanogdev/skills skills/sperf
 ```
 
-## 🧪 sqa
+### 🧪 sqa
 
 Green tests don't mean the button works. `sqa` drives the running app in a browser against a written test plan and reports what passed and what failed, with captioned screenshots as proof.
 
@@ -62,7 +64,7 @@ npx skills add seanogdev/skills -s sqa
 gh skill install seanogdev/skills skills/sqa
 ```
 
-## 🔧 sfix
+### 🔧 sfix
 
 Reviewers left comments, CI went red and QA filed a report. `sfix` makes one pass through what's there. It fixes what holds up and pushes back on what doesn't, then asks you about the calls that are yours to make.
 
@@ -71,7 +73,7 @@ npx skills add seanogdev/skills -s sfix
 gh skill install seanogdev/skills skills/sfix
 ```
 
-## 🚀 sship
+### 🚀 sship
 
 The code is done but the PR isn't. `sship` commits, reviews, pushes and opens it, then stays with it and runs `sfix` each time a check fails or a comment lands. It stops once only a person's review is left, and never merges.
 
@@ -80,7 +82,7 @@ npx skills add seanogdev/skills -s sship
 gh skill install seanogdev/skills skills/sship
 ```
 
-## 🔀 smerge
+### 🔀 smerge
 
 Merge conflicts are where good code gets quietly broken. `smerge` resolves them, has the resolution reviewed, fixes what the review finds and pushes.
 
@@ -89,7 +91,7 @@ npx skills add seanogdev/skills -s smerge
 gh skill install seanogdev/skills skills/smerge
 ```
 
-## 🧹 stidy
+### 🧹 stidy
 
 `git branch` shouldn't scroll. `stidy` deletes merged local branches and their worktrees, plus the branch you're on once the remote has all its commits. It covers one branch, one repo or every repo you have, and never touches the remote.
 
@@ -98,7 +100,7 @@ npx skills add seanogdev/skills -s stidy
 gh skill install seanogdev/skills skills/stidy
 ```
 
-## 📋 scopy
+### 📋 scopy
 
 Paste an agent's reply into Slack and the markdown falls apart. `scopy` copies the last reply as markdown that survives Slack, Teams and Discord.
 
