@@ -70,42 +70,62 @@ Most of the skills run small TypeScript scripts, so they need Node 22.18 or late
 | 🧹 [`stidy`](#-stidy)                  | Delete merged branches and worktrees      |
 | 📋 [`scopy`](#-scopy)                  | Copy replies that paste cleanly into chat |
 
-### 🗺️ splan
+### 🗺️ [splan](skills/splan/SKILL.md)
 
 Your agent started coding before you'd agreed on what to build. `splan` turns every question into a numbered proposal that carries its recommendation, so planning is mostly typing `accept`.
 
-### 🔍 sreview
+**Try:** `/splan add CSV export to the reports page`
+
+### 🔍 [sreview](skills/sreview/SKILL.md)
 
 Most reviews catch the typos and miss the 200 lines that didn't need writing. `sreview` first asks whether the change is the simplest, most idiomatic fix for its codebase, then checks the tests, correctness and intent.
 
-### ✂️ ssimplify
+**Try:** "Review this. Is it overengineered?"
+
+### ✂️ [ssimplify](skills/ssimplify/SKILL.md)
 
 Agents leave things behind: a duplicate helper, a dead branch, a workaround nothing needs any more. `ssimplify` goes over the whole body of work for reuse, simplification and leftovers, then applies the fixes that suit the architecture.
 
-### ⚡ sperf
+**Try:** `/ssimplify`
+
+### ⚡ [sperf](skills/sperf/SKILL.md)
 
 "It's slow" isn't a ticket. `sperf` hunts one area of the code for real wins in latency, memory, throughput, load time or perceived speed.
 
-### 🧪 sqa
+**Try:** "Why is the dashboard so slow to load?"
+
+### 🧪 [sqa](skills/sqa/SKILL.md)
 
 Green tests don't mean the button works. `sqa` drives the running app in a browser against a written test plan and reports what passed and what failed, with captioned screenshots as proof.
 
-### 🔧 sfix
+**Try:** "QA this branch in the browser"
+
+### 🔧 [sfix](skills/sfix/SKILL.md)
 
 Reviewers left comments, CI went red and QA filed a report. `sfix` makes one pass through what's there. It fixes what holds up and pushes back on what doesn't, then asks you about the calls that are yours to make.
 
-### 🚀 sship
+**Try:** "Address the PR feedback"
+
+### 🚀 [sship](skills/sship/SKILL.md)
 
 The code is done but the PR isn't. `sship` commits, reviews, pushes and opens it, then stays with it and runs `sfix` each time a check fails or a comment lands. It stops once only a person's review is left, and never merges.
 
-### 🔀 smerge
+**Try:** `/sship`
+
+### 🔀 [smerge](skills/smerge/SKILL.md)
 
 Merge conflicts are where good code gets quietly broken. `smerge` resolves them, has the resolution reviewed, fixes what the review finds and pushes.
 
-### 🧹 stidy
+**Try:** "This PR has conflicts, sort them out"
+
+### 🧹 [stidy](skills/stidy/SKILL.md)
 
 `git branch` shouldn't scroll. `stidy` deletes merged local branches and their worktrees, plus the branch you're on once the remote has all its commits. It covers one branch, one repo or every repo you have, and never touches the remote.
 
-### 📋 scopy
+**Try:** `/stidy --repo`
+
+### 📋 [scopy](skills/scopy/SKILL.md)
 
 Paste an agent's reply into Slack and the markdown falls apart. `scopy` copies the last reply as markdown that survives Slack, Teams and Discord.
+
+**Try:** "Copy that for Slack"
