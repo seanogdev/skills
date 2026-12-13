@@ -28,7 +28,6 @@ import {
   parseReviewRecord,
   parseStatus,
   pickBase,
-  MAX_ROUNDS,
   QUERY,
   reviewRange,
   TEMPLATES,
@@ -43,12 +42,16 @@ function die(message: string): never {
 
 interface ViewedPr {
   url: string;
+  number: number;
   state: string;
   headRefOid: string;
-  number: number;
   baseRefName: string;
   author: { login: string };
 }
+
+const HEAD_POLLS = 15;
+const HEAD_POLL_MS = 2000;
+const WATCH_FAILURES = 10;
 
 // A failed gh call (no network, VPN, sign-in) stops the run: read as "no pull request", it would pick a wrong phase.
 async function ghOrDie(args: string[]): Promise<string> {
@@ -133,14 +136,15 @@ async function readRecord(refs: RecordRef[]): Promise<ReviewRecord> {
 }
 
 async function recordRefs(ref: PrRef | undefined, branch: string, onBase: boolean): Promise<RecordRef[]> {
-  const nameWithOwner = ref
-    ? undefined
-    : await ghOrDie(['repo', 'view', '--json', 'nameWithOwner', '--jq', '.nameWithOwner']);
-  const [owner = '', name = ''] = nameWithOwner?.split('/') ?? [];
-  const repo = ref ?? { owner, repo: name };
   const refs: RecordRef[] = [];
   if (ref) refs.push({ name: String(ref.number), owner: ref.owner, repo: ref.repo });
-  if (!onBase) refs.push({ name: `branch-${encodeURIComponent(branch)}`, owner: repo.owner, repo: repo.repo });
+  if (!onBase) {
+    const nameWithOwner = ref
+      ? `${ref.owner}/${ref.repo}`
+      : await ghOrDie(['repo', 'view', '--json', 'nameWithOwner', '--jq', '.nameWithOwner']);
+    const [owner = '', repo = ''] = nameWithOwner.split('/');
+    refs.push({ name: `branch-${encodeURIComponent(branch)}`, owner, repo });
+  }
   return refs;
 }
 
@@ -260,10 +264,7 @@ function report(gathered: Gathered, facts = gathered.facts): number {
   return decision.exit;
 }
 
-interface LoopOptions {
-  skipReview?: boolean;
-  maxRounds?: number;
-}
+type LoopOptions = Pick<Facts, 'skipReview' | 'maxRounds'>;
 
 function loopArgs(args: string[]): { positionals: string[]; loop: LoopOptions } {
   const { values, positionals } = parseArgs({
@@ -272,8 +273,10 @@ function loopArgs(args: string[]): { positionals: string[]; loop: LoopOptions } 
     options: { 'review-rounds': { type: 'string' }, 'skip-local-review': { type: 'boolean' } },
   });
   const rounds = values['review-rounds'];
-  const maxRounds = rounds === undefined ? MAX_ROUNDS : Number(rounds);
-  if (!Number.isInteger(maxRounds) || maxRounds < 1) die('--review-rounds takes a whole number of at least 1');
+  const maxRounds = rounds === undefined ? undefined : Number(rounds);
+  if (maxRounds !== undefined && (!Number.isInteger(maxRounds) || maxRounds < 1)) {
+    die('--review-rounds takes a whole number of at least 1');
+  }
   return { loop: { maxRounds, skipReview: values['skip-local-review'] ?? false }, positionals };
 }
 
@@ -283,6 +286,7 @@ async function next(args: string[]): Promise<void> {
 }
 
 interface PrContent {
+  // As gh arguments: --attach <file#alt> for each.
   attach: string[];
   bodyFile?: string;
   title?: string;
@@ -293,44 +297,28 @@ function prContent(values: { attach?: string[]; 'body-file'?: string; title?: st
   const missing = attach.map((attachment) => attachment.split('#')[0] ?? '').filter((file) => !existsSync(file));
   if (missing.length > 0) die(`--attach: no file at ${missing.join(', ')}`);
   const bodyFile = values['body-file'];
-  if (bodyFile !== undefined && (!existsSync(bodyFile) || readFileSync(bodyFile, 'utf8').trim() === '')) {
-    die(`--body-file: ${bodyFile} is missing or empty`);
+  if (bodyFile !== undefined) {
+    const body = existsSync(bodyFile) ? readFileSync(bodyFile, 'utf8') : '';
+    if (body.trim() === '') die(`--body-file: ${bodyFile} is missing or empty`);
+    // gh prints hints on stderr; a body read back with stderr merged carries them into the PR.
+    if (/^hint: |gh event listen/mu.test(body)) {
+      die(`--body-file: ${bodyFile} holds gh CLI hint text; read the body with stderr discarded and write it again`);
+    }
   }
-  // gh prints hints on stderr; a body read back with stderr merged carries them into the PR.
-  if (bodyFile !== undefined && /^hint: |gh event listen/mu.test(readFileSync(bodyFile, 'utf8'))) {
-    die(`--body-file: ${bodyFile} holds gh CLI hint text; read the body with stderr discarded and write it again`);
-  }
-  return { attach, bodyFile, title: values.title };
+  return { attach: attach.flatMap((attachment) => ['--attach', attachment]), bodyFile, title: values.title };
 }
 
 async function createPr(base: string, branch: string, { attach, bodyFile, title }: PrContent): Promise<void> {
   if (!title || !bodyFile) die('no open PR: give --title and --body-file');
-  const attachArgs = attach.flatMap((attachment) => ['--attach', attachment]);
   try {
-    await gh([
-      'pr',
-      'create',
-      '--base',
-      base,
-      '--head',
-      branch,
-      '--title',
-      title,
-      '--body-file',
-      bodyFile,
-      ...attachArgs,
-    ]);
+    await gh(['pr', 'create', '--base', base, '--head', branch, '--title', title, '--body-file', bodyFile, ...attach]);
   } catch (error) {
     die(`gh pr create failed: ${errText(error)}`);
   }
 }
 
 async function editPr(branch: string, { attach, bodyFile, title }: PrContent): Promise<void> {
-  const args = [
-    ...(title ? ['--title', title] : []),
-    ...(bodyFile ? ['--body-file', bodyFile] : []),
-    ...attach.flatMap((attachment) => ['--attach', attachment]),
-  ];
+  const args = [...(title ? ['--title', title] : []), ...(bodyFile ? ['--body-file', bodyFile] : []), ...attach];
   if (args.length === 0) return;
   try {
     await gh(['pr', 'edit', branch, ...args]);
@@ -341,14 +329,14 @@ async function editPr(branch: string, { attach, bodyFile, title }: PrContent): P
 
 async function waitForHead(branch: string): Promise<string> {
   const head = await git(['rev-parse', 'HEAD']);
-  for (let i = 0; i < 15; i += 1) {
+  for (let i = 0; i < HEAD_POLLS; i += 1) {
     // eslint-disable-next-line no-await-in-loop -- polls until GitHub shows the pushed head
     const pr = await viewPr(branch);
     if (pr?.state === 'OPEN' && pr.headRefOid === head) return pr.url;
     // eslint-disable-next-line no-await-in-loop -- polls until GitHub shows the pushed head
-    await sleep(2000);
+    await sleep(HEAD_POLL_MS);
   }
-  return die(`GitHub does not show the PR at ${head} after 30 seconds`);
+  return die(`GitHub does not show the PR at ${head} after ${(HEAD_POLLS * HEAD_POLL_MS) / 1000} seconds`);
 }
 
 async function writeRecord(ref: RecordRef, record: ReviewRecord): Promise<void> {
@@ -441,7 +429,7 @@ async function pollPr(ref: PrRef, interval: number): Promise<PrFacts> {
       const { pr } = await fetchPr(ref);
       return pr;
     } catch (error) {
-      if (failures >= 10) die(`gh failed 10 times in a row: ${errText(error)}`);
+      if (failures >= WATCH_FAILURES) die(`gh failed ${WATCH_FAILURES} times in a row: ${errText(error)}`);
     }
   }
 }
