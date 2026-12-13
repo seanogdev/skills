@@ -458,12 +458,12 @@ async function watch(args: string[]): Promise<void> {
   for (;;) {
     // eslint-disable-next-line no-await-in-loop -- polls GitHub until the phase is no longer watch
     const pr = await pollPr(ref, interval);
-    const facts: Facts = {
-      ...g.facts,
-      behindRemote: pr.head === startHead ? 0 : 1,
-      now: Math.floor(Date.now() / 1000),
-      pr,
-    };
+    if (pr.head !== startHead) {
+      // eslint-disable-next-line no-await-in-loop -- a new head changes the local facts too, so they are read again
+      report(await gather(positionals[0], loop));
+      return;
+    }
+    const facts: Facts = { ...g.facts, now: Math.floor(Date.now() / 1000), pr };
     if (decide(facts).phase !== 'watch') {
       report(g, facts);
       return;
