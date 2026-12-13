@@ -98,7 +98,7 @@ query($owner:String!, $repo:String!, $number:Int!) {
       ... on PullRequest {
         ${PR_FIELDS}
         reviews(last:50) { nodes { author { login } body state } }
-        reviewThreads(last:100) { nodes { path line originalLine isResolved
+        reviewThreads(last:100) { nodes { path line originalLine isResolved isOutdated
                                           comments(first:50) { nodes { author { login } body url } } } }
       }
     }
