@@ -75,6 +75,10 @@ interface Response {
   };
 }
 
+const VOTEABLE = `id url body isMinimized author { login __typename }
+  up: reactions(content:THUMBS_UP) { viewerHasReacted }
+  down: reactions(content:THUMBS_DOWN) { viewerHasReacted }`;
+
 const QUERY = `
 fragment C on PullRequestReviewComment {
   id databaseId url body
@@ -95,14 +99,8 @@ query($owner:String!, $repo:String!, $number:Int!) {
                 comments(first:20) { totalCount nodes { ...C } }
                 tail: comments(last:5) { nodes { ...C } } }
       }
-      reviews(last:100) { pageInfo { hasPreviousPage }
-                          nodes { id url body isMinimized author { login __typename }
-                                  up: reactions(content:THUMBS_UP) { viewerHasReacted }
-                                  down: reactions(content:THUMBS_DOWN) { viewerHasReacted } } }
-      comments(last:100) { pageInfo { hasPreviousPage }
-                           nodes { id url body isMinimized author { login __typename }
-                                   up: reactions(content:THUMBS_UP) { viewerHasReacted }
-                                   down: reactions(content:THUMBS_DOWN) { viewerHasReacted } } }
+      reviews(last:100) { pageInfo { hasPreviousPage } nodes { ${VOTEABLE} } }
+      comments(last:100) { pageInfo { hasPreviousPage } nodes { ${VOTEABLE} } }
     }
   }
 }`;
@@ -165,9 +163,6 @@ function waiting(data: Response['data']): boolean {
   return data.repository.pullRequest.state === 'OPEN' && data.repository.pullRequest.mergeable === 'UNKNOWN';
 }
 
-// die() throws; this is the one place that turns it into the process exit a
-// CLI entrypoint is allowed to make directly (unicorn/no-process-exit only
-// flags exits buried inside library functions, not top-level script code).
 try {
   // eslint-disable-next-line prefer-destructuring -- destructuring argv[2] needs two ignored slots, less readable than an index
   const arg = process.argv[2];
