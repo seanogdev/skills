@@ -353,6 +353,13 @@ test('checks.ts says when it cannot read the base runs, instead of listing none'
       }),
     ) as { failing: { base: unknown }[] };
     assert.deepEqual(out.failing[0].base, { error: 'HTTP 502: Bad Gateway' });
+    assert.deepEqual(
+      gh
+        .calls()
+        .find((call) => call.args[1] === 'view')
+        ?.args.slice(0, 3),
+      ['pr', 'view', '1'],
+    );
   } finally {
     gh.cleanup();
   }

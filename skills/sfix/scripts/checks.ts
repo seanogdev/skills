@@ -4,6 +4,7 @@
 // Usage: checks.ts [PR] [--timeout <minutes>]   (PR: number, url or branch; defaults to the current branch's PR)
 
 import { setTimeout } from 'node:timers/promises';
+import { parseArgs } from 'node:util';
 
 import { checksState, die as dieBase, DieError, errText, gh, isFailing, jobOf } from './lib.ts';
 import type { Check } from './lib.ts';
@@ -53,15 +54,23 @@ function minutes(ms: number): string {
 }
 
 try {
-  const argv = process.argv.slice(2);
-  if (argv.includes('-h') || argv.includes('--help')) {
+  let parsed;
+  try {
+    parsed = parseArgs({
+      allowPositionals: true,
+      options: { help: { short: 'h', type: 'boolean' }, timeout: { type: 'string' } },
+    });
+  } catch (error) {
+    die((error as Error).message);
+  }
+  const { values, positionals } = parsed;
+  if (values.help) {
     console.log('Usage: checks.ts [PR] [--timeout <minutes>]');
     process.exit(0);
   }
-  const t = argv.indexOf('--timeout');
-  const timeoutMs = (t === -1 ? 60 : Number(argv[t + 1])) * 60_000;
+  const timeoutMs = Number(values.timeout ?? 60) * 60_000;
   if (!(timeoutMs > 0)) die('--timeout takes a number of minutes');
-  const arg = argv.find((candidate, index) => !candidate.startsWith('--') && index !== t + 1);
+  const [arg] = positionals;
 
   let pr: { url: string; baseRefName: string; headRefOid: string };
   try {
