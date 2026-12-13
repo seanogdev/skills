@@ -303,11 +303,15 @@ export function jobOf(link: string): { runId?: number; jobId?: number } {
   return m ? { jobId: m.groups!.job ? Number(m.groups!.job) : undefined, runId: Number(m.groups!.run) } : {};
 }
 
+export function isFailing(check: Check): boolean {
+  return check.bucket === 'fail' || check.bucket === 'cancel';
+}
+
 export type ChecksState = 'none' | 'pending' | 'failed' | 'passed';
 
 export function checksState(checks: Check[]): ChecksState {
   if (checks.length === 0) return 'none';
   if (checks.some((check) => check.bucket === 'pending')) return 'pending';
-  if (checks.some((check) => check.bucket === 'fail' || check.bucket === 'cancel')) return 'failed';
+  if (checks.some((check) => isFailing(check))) return 'failed';
   return 'passed';
 }

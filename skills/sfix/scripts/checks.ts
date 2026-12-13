@@ -5,7 +5,7 @@
 
 import { setTimeout } from 'node:timers/promises';
 
-import { checksState, die as dieBase, DieError, errText, gh, jobOf } from './lib.ts';
+import { checksState, die as dieBase, DieError, errText, gh, isFailing, jobOf } from './lib.ts';
 import type { Check } from './lib.ts';
 
 const POLL_MS = 30_000;
@@ -92,23 +92,23 @@ try {
     await setTimeout(POLL_MS);
   }
 
-  const failing = await Promise.all(
-    checks
-      .filter((check) => check.bucket === 'fail' || check.bucket === 'cancel')
-      .map(async (check) => {
-        const base = check.workflow ? await baseRuns(pr.baseRefName, check.workflow) : [];
-        const { jobId, runId } = jobOf(check.link);
-        return {
-          base,
-          bucket: check.bucket,
-          jobId,
-          name: check.name,
-          runId,
-          url: check.link,
-          workflow: check.workflow,
-        };
-      }),
+  const failingChecks = checks.filter((check) => isFailing(check));
+  const workflows = [...new Set(failingChecks.map((check) => check.workflow).filter(Boolean))];
+  const runs = new Map(
+    await Promise.all(workflows.map(async (workflow) => [workflow, await baseRuns(pr.baseRefName, workflow)] as const)),
   );
+  const failing = failingChecks.map((check) => {
+    const { jobId, runId } = jobOf(check.link);
+    return {
+      base: runs.get(check.workflow) ?? [],
+      bucket: check.bucket,
+      jobId,
+      name: check.name,
+      runId,
+      url: check.link,
+      workflow: check.workflow,
+    };
+  });
 
   console.log(
     JSON.stringify(
