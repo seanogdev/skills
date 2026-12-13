@@ -2,11 +2,26 @@
 
 Agent skills for the tedious parts of shipping code: planning, reviewing, chasing feedback, merging and cleaning up after yourself. They work in Claude Code and in any agent that reads `SKILL.md`.
 
-```text
-  PLAN      REVIEW       TEST    SHIP      TIDY
-  splan ──▶ sreview ───▶ sqa ──▶ sship ──▶ stidy
-            ssimplify            ↻ sfix
-            sperf
+```mermaid
+flowchart LR
+  subgraph PLAN
+    splan
+  end
+  subgraph REVIEW
+    sreview
+    ssimplify
+    sperf
+  end
+  subgraph TEST
+    sqa
+  end
+  subgraph SHIP
+    sship <--> sfix
+  end
+  subgraph TIDY
+    stidy
+  end
+  PLAN --> REVIEW --> TEST --> SHIP --> TIDY
 ```
 
 `sship` runs `sfix` each time a check fails, a conflict appears or a comment lands. Run `sconflict` yourself whenever a branch hits conflicts, and `scopy` whenever you paste into chat.
