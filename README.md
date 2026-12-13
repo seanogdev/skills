@@ -9,7 +9,7 @@ Agent skills for the tedious parts of shipping code: planning, reviewing, chasin
             sperf
 ```
 
-`sship` runs `sfix` each time a check fails or a comment lands. `sconflict` steps in whenever a branch hits conflicts, and `scopy` fits anywhere you paste into chat.
+`sship` runs `sfix` each time a check fails, a conflict appears or a comment lands. Run `sconflict` yourself whenever a branch hits conflicts, and `scopy` whenever you paste into chat.
 
 ## 📦 Install
 
@@ -108,7 +108,7 @@ Reviewers left comments, CI went red and QA filed a report. `sfix` makes one pas
 
 ### 🚀 [sship](skills/sship/SKILL.md)
 
-The code is done but the PR isn't. `sship` commits, reviews, pushes and opens it, then stays with it and runs `sfix` each time a check fails or a comment lands. It stops once only a person's review is left, and never merges.
+The code is done but the PR isn't. `sship` commits, reviews, pushes and opens it, then stays with it and runs `sfix` each time a check fails, a conflict appears or a comment lands. It stops once only a person's review is left, and never merges.
 
 **Try:** `/sship`
 
