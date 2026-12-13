@@ -118,7 +118,13 @@ gh skill install seanogdev/skills
 
 `-g` installs at user level. Leave it off to install into the current project. `npx skills update` keeps them fresh, and `npx skills add seanogdev/skills -l` lists them without installing anything.
 
-[`npx skills`](https://github.com/vercel-labs/skills) works with any agent. [`gh skill`](https://cli.github.com/) is in preview in the GitHub CLI, and `gh skill search` finds this repo through its `agent-skills` topic.
+[`npx skills`](https://github.com/vercel-labs/skills) works with any agent. [`gh skill`](https://cli.github.com/) is in preview in the GitHub CLI.
+
+## 🧩 What they need
+
+Most of the skills run small TypeScript scripts, so they need Node 22.18 or later. The ones that work on branches and PRs need the [GitHub CLI](https://cli.github.com/), signed in.
+
+`sqa` drives a browser through the `agent-browser` CLI or a Playwright or Chrome DevTools MCP, and says so in its report when it has none.
 
 ## 🤖 Claude Code plugin
 
