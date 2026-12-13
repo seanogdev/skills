@@ -180,24 +180,27 @@ async function fetchRefs(base: string, branch: string | undefined): Promise<void
 }
 
 async function localFacts(base: string, branch: string) {
-  const changes = parseStatus(await git(['status', '--porcelain=v1', '-z', '-uall'], { raw: true }));
-  const ahead = Number((await attempt(async () => git(['rev-list', '--count', `origin/${base}..HEAD`]))) ?? 0);
-  const behindBase = Number((await attempt(async () => git(['rev-list', '--count', `HEAD..origin/${base}`]))) ?? 1);
-  const [behindRemote, aheadOfRemote] = await remoteCounts(branch);
+  const [status, fromBase, [behindRemote, aheadOfRemote], id] = await Promise.all([
+    git(['status', '--porcelain=v1', '-z', '-uall'], { raw: true }),
+    attempt(async () => git(['rev-list', '--left-right', '--count', `origin/${base}...HEAD`])),
+    remoteCounts(branch),
+    diffId(base),
+  ]);
+  const changes = parseStatus(status);
+  const [behindBase = 1, ahead = 0] = fromBase?.split(/\s+/u).map(Number) ?? [];
   return {
     ahead,
     aheadOfRemote,
     baseMerged: behindBase === 0,
     behindRemote,
     changes,
-    diffId: await diffId(base),
+    diffId: id,
     unheld: changes.filter((change) => change.hold === undefined).length,
   };
 }
 
 async function gather(baseArg: string | undefined, loop: LoopOptions = {}) {
-  const root = await git(['rev-parse', '--show-toplevel']);
-  const branch = await git(['branch', '--show-current']);
+  const [root, branch] = await Promise.all([git(['rev-parse', '--show-toplevel']), git(['branch', '--show-current'])]);
   const viewed = branch === '' ? undefined : await viewPr(branch);
   const base = await resolveBase(baseArg, viewed);
   const onBase = branch === '' || branch === base;
@@ -381,8 +384,9 @@ async function publish(args: string[]): Promise<void> {
   const created = existing?.state !== 'OPEN';
   await (created ? createPr(base, branch, content) : editPr(branch, content));
   const url = await waitForHead(branch);
-  const { facts, record } = await gather(base);
-  if (record && facts.review.rounds > 0) await writeRecord(record, { ...facts.review, rounds: 0 });
+  const records = await recordRefs(parsePrUrl(url), branch, false);
+  const record = await readRecord(records);
+  if (record.rounds > 0) await writeRecord(records[0], { ...record, rounds: 0 });
   console.log(JSON.stringify({ created, url }));
 }
 
