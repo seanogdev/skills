@@ -66,7 +66,7 @@ gh skill install seanogdev/skills skills/sqa
 
 ## 🔧 sfix
 
-Reviewers left comments, CI went red and QA filed a report. `sfix` makes one pass through what's there, fixing what holds up and replying to what doesn't, until every item has an outcome.
+Reviewers left comments, CI went red and QA filed a report. `sfix` makes one pass through what's there. It fixes what holds up and pushes back on what doesn't, then asks you about the calls that are yours to make.
 
 ```sh
 npx skills add seanogdev/skills -s sfix
