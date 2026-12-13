@@ -1,6 +1,6 @@
 ---
 name: sfix
-description: Work feedback through to a conclusion, wherever it came from - a GitHub PR's review comments and failing CI checks, a QA report, a task or ticket's comments, or a local review. Use when feedback has landed or CI has gone red and the user says "address the feedback", "address the PR", "fix the review comments", "fix the QA findings", "work through the task comments", "fix CI", "get this PR green", or points at existing feedback or failing checks to resolve. Not for opening a new PR, writing its initial description, giving a first review, or merging.
+description: Work feedback through to a conclusion, wherever it came from - a GitHub PR's review comments and failing CI checks, a QA report, a task or ticket's comments, or a local review. Use when feedback has landed or CI has gone red and the user says "address the feedback", "address the PR", "fix the review comments", "fix the QA findings", "work through the task comments", "fix CI", "get this PR green", or points at existing feedback or failing checks to resolve. One pass over feedback that already exists. Not for committing new work, opening a new PR, writing its initial description, giving a first review, or merging.
 license: MIT
 argument-hint: '[PR number, url or branch, a task url, or a path to a review or QA report]'
 ---

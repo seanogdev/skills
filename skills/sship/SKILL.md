@@ -1,6 +1,6 @@
 ---
 name: sship
-description: Commit the work on this branch, review it and fix what the review finds before anything is pushed, then push, open a GitHub pull request if there is none, wait for its checks, and take every failing check, conflict and review comment to a conclusion until the pull request only waits on a person. Never merges.
+description: Take this branch from uncommitted work to a GitHub pull request that only waits on a person, and stay with it until it gets there. Commit, review and fix before anything is pushed, push, open the pull request if there is none, then wait for its checks and run sfix on every failing check, conflict and review comment that comes in. Never merges.
 license: MIT
 argument-hint: '[base branch | PR number | PR URL] [--skip-local-review] [--review-rounds <n>]'
 disable-model-invocation: true
