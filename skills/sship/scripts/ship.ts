@@ -126,7 +126,7 @@ interface RecordRef {
 
 function recordPath(ref: RecordRef): string {
   const cache = process.env.XDG_CACHE_HOME || path.join(homedir(), '.cache');
-  return path.join(cache, 'ship', ref.owner, ref.repo, `${ref.name}.json`);
+  return path.join(cache, 'sship', ref.owner, ref.repo, `${ref.name}.json`);
 }
 
 async function readRecord(refs: RecordRef[]): Promise<ReviewRecord> {
