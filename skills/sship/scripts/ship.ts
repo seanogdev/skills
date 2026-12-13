@@ -43,6 +43,8 @@ function die(message: string): never {
 
 interface ViewedPr {
   url: string;
+  state: string;
+  headRefOid: string;
   number: number;
   baseRefName: string;
   author: { login: string };
@@ -59,7 +61,9 @@ async function ghOrDie(args: string[]): Promise<string> {
 
 async function viewPr(branch: string): Promise<ViewedPr | undefined> {
   try {
-    return JSON.parse(await gh(['pr', 'view', branch, '--json', 'url,number,baseRefName,author'])) as ViewedPr;
+    return JSON.parse(
+      await gh(['pr', 'view', branch, '--json', 'url,number,state,headRefOid,baseRefName,author']),
+    ) as ViewedPr;
   } catch (error) {
     if (/no pull requests found/iu.test(errText(error))) return undefined;
     return die(`gh pr view failed: ${errText(error)}`);
@@ -275,18 +279,6 @@ async function next(args: string[]): Promise<void> {
   process.exit(report(await gather(positionals[0], loop)));
 }
 
-async function openPr(branch: string): Promise<{ url: string; headRefOid: string } | undefined> {
-  const pr = await attempt(
-    async () =>
-      JSON.parse(await gh(['pr', 'view', branch, '--json', 'url,state,headRefOid'])) as {
-        url: string;
-        state: string;
-        headRefOid: string;
-      },
-  );
-  return pr?.state === 'OPEN' ? pr : undefined;
-}
-
 interface PrContent {
   attach: string[];
   bodyFile?: string;
@@ -348,8 +340,8 @@ async function waitForHead(branch: string): Promise<string> {
   const head = await git(['rev-parse', 'HEAD']);
   for (let i = 0; i < 15; i += 1) {
     // eslint-disable-next-line no-await-in-loop -- polls until GitHub shows the pushed head
-    const pr = await openPr(branch);
-    if (pr?.headRefOid === head) return pr.url;
+    const pr = await viewPr(branch);
+    if (pr?.state === 'OPEN' && pr.headRefOid === head) return pr.url;
     // eslint-disable-next-line no-await-in-loop -- polls until GitHub shows the pushed head
     await sleep(2000);
   }
@@ -385,7 +377,8 @@ async function publish(args: string[]): Promise<void> {
     die(`push failed: ${errText(error)}`);
   }
 
-  const created = (await openPr(branch)) === undefined;
+  const existing = await viewPr(branch);
+  const created = existing?.state !== 'OPEN';
   await (created ? createPr(base, branch, content) : editPr(branch, content));
   const url = await waitForHead(branch);
   const { facts, record } = await gather(base);
