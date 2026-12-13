@@ -4,24 +4,48 @@ Agent skills for the tedious parts of shipping code: planning, reviewing, chasin
 
 ```mermaid
 flowchart LR
-  subgraph PLAN
-    splan
+  subgraph PLAN[" PLAN "]
+    direction TB
+    splan(["🗺️ splan"])
   end
-  subgraph REVIEW
-    sreview
-    ssimplify
-    sperf
+  subgraph REVIEW[" REVIEW "]
+    direction TB
+    sreview(["🔍 sreview"])
+    ssimplify(["✂️ ssimplify"])
+    sperf(["⚡ sperf"])
   end
-  subgraph TEST
-    sqa
+  subgraph TEST[" TEST "]
+    direction TB
+    sqa(["🧪 sqa"])
   end
-  subgraph SHIP
-    sship <--> sfix
+  subgraph SHIP[" SHIP "]
+    direction TB
+    sship(["🚀 sship"])
+    sfix(["🔧 sfix"])
+    sship <-->|"↻"| sfix
   end
-  subgraph TIDY
-    stidy
+  subgraph TIDY[" TIDY "]
+    direction TB
+    stidy(["🧹 stidy"])
   end
-  PLAN --> REVIEW --> TEST --> SHIP --> TIDY
+  PLAN ==> REVIEW ==> TEST ==> SHIP ==> TIDY
+
+  classDef plan fill:#6366f1,stroke:#6366f1,color:#fff,font-weight:bold
+  class splan plan
+  style PLAN fill:#6366f114,stroke:#6366f1,stroke-width:2px,stroke-dasharray:6 4,color:#6366f1,font-weight:bold
+  classDef review fill:#0ea5e9,stroke:#0ea5e9,color:#fff,font-weight:bold
+  class sreview,ssimplify,sperf review
+  style REVIEW fill:#0ea5e914,stroke:#0ea5e9,stroke-width:2px,stroke-dasharray:6 4,color:#0ea5e9,font-weight:bold
+  classDef test fill:#10b981,stroke:#10b981,color:#fff,font-weight:bold
+  class sqa test
+  style TEST fill:#10b98114,stroke:#10b981,stroke-width:2px,stroke-dasharray:6 4,color:#10b981,font-weight:bold
+  classDef ship fill:#d97706,stroke:#d97706,color:#fff,font-weight:bold
+  class sship,sfix ship
+  style SHIP fill:#d9770614,stroke:#d97706,stroke-width:2px,stroke-dasharray:6 4,color:#d97706,font-weight:bold
+  classDef tidy fill:#e11d48,stroke:#e11d48,color:#fff,font-weight:bold
+  class stidy tidy
+  style TIDY fill:#e11d4814,stroke:#e11d48,stroke-width:2px,stroke-dasharray:6 4,color:#e11d48,font-weight:bold
+
   click splan href "https://github.com/seanogdev/skills/blob/main/skills/splan/SKILL.md" "splan" _blank
   click sreview href "https://github.com/seanogdev/skills/blob/main/skills/sreview/SKILL.md" "sreview" _blank
   click ssimplify href "https://github.com/seanogdev/skills/blob/main/skills/ssimplify/SKILL.md" "ssimplify" _blank
