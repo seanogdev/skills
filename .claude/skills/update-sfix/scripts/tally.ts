@@ -25,12 +25,20 @@ for (const file of readdirSync(dir).filter((name) => /^judge-\d+\.jsonl$/u.test(
 }
 
 const t = tally(items, judgments);
-problems.push(...t.missing.map((url) => `not judged: ${url}`), ...t.extra.map((url) => `judged but not collected: ${url}`));
-if (problems.length > 0) console.log(`PROBLEMS (fix before reading the rates)\n${problems.map((problem) => `- ${problem}`).join('\n')}\n`);
+problems.push(
+  ...t.missing.map((url) => `not judged: ${url}`),
+  ...t.extra.map((url) => `judged but not collected: ${url}`),
+);
+if (problems.length > 0)
+  console.log(`PROBLEMS (fix before reading the rates)\n${problems.map((problem) => `- ${problem}`).join('\n')}\n`);
 
 console.log(`SILENT (no later response, not judged): ${t.silent}\n\nOUTCOME × RESPONSE (judged items)`);
 for (const [outcome, responses] of Object.entries(t.byOutcome)) {
-  console.log(`- ${outcome}: ${Object.entries(responses).map(([r, n]) => `${r} ${n}`).join(', ')}`);
+  console.log(
+    `- ${outcome}: ${Object.entries(responses)
+      .map(([r, n]) => `${r} ${n}`)
+      .join(', ')}`,
+  );
 }
 console.log('\nCAUSES (pushback, reraised or reverted)');
 for (const c of t.causes) {

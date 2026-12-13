@@ -72,7 +72,10 @@ for (;;) {
 const items: Item[] = prs.flatMap((pr) => buildItems(pr, me));
 const dir = mkdtempSync(path.join(tmpdir(), 'sfix-feedback-'));
 writeFileSync(path.join(dir, 'items.json'), JSON.stringify(items, undefined, 2));
-const batches = chunk(items.filter((item) => hasSignal(item)), batch);
+const batches = chunk(
+  items.filter((item) => hasSignal(item)),
+  batch,
+);
 for (const [i, group] of batches.entries()) {
   writeFileSync(path.join(dir, `judge-${i + 1}.md`), group.map((item) => renderItem(item)).join('\n\n---\n\n'));
 }

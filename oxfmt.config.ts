@@ -13,7 +13,6 @@ export default defineConfig({
     ],
   },
   htmlWhitespaceSensitivity: 'ignore',
-  ignorePatterns: ['.claude/'],
   printWidth: 120,
   singleQuote: true,
   sortPackageJson: true,
