@@ -16,7 +16,7 @@ import {
   planActions,
   pool,
   rounds,
-  unanswered,
+  leftOpen,
   validateDecisions,
 } from './lib.ts';
 import type { Action, Decision, Fetched } from './lib.ts';
@@ -120,9 +120,10 @@ const actions = planActions(fetched, decisions, linked.links);
 const done = new Set<Action>();
 const failed: Action[] = [];
 let reply: { id: string; action: Extract<Action, { kind: 'comment' }> } | undefined;
-async function write(action: Action, skip: ReturnType<typeof unanswered>): Promise<void> {
+async function write(action: Action, skip: ReturnType<typeof leftOpen>): Promise<void> {
   if (blocked(action, skip)) {
-    console.log(`skipped ${name(action)}: its reply failed`);
+    const why = action.kind === 'hide' && action.after ? 'an item it answers is still open' : 'its reply failed';
+    console.log(`skipped ${name(action)}: ${why}`);
     failed.push(action);
     return;
   }
@@ -137,7 +138,7 @@ async function write(action: Action, skip: ReturnType<typeof unanswered>): Promi
   }
 }
 for (const round of rounds(actions)) {
-  const skip = unanswered(failed);
+  const skip = leftOpen(failed);
   // eslint-disable-next-line no-await-in-loop -- each round needs the one before it done: nothing closes an item whose reply failed
   await pool(round, WRITES_AT_ONCE, async (action) => write(action, skip));
 }

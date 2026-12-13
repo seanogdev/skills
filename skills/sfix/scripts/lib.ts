@@ -112,7 +112,8 @@ export type Action =
   | { kind: 'comment'; body: string; ids: string[] }
   | { kind: 'vote'; id: string; subject: string; content: 'THUMBS_UP' | 'THUMBS_DOWN' }
   | { kind: 'resolve'; id: string }
-  | { kind: 'hide'; id: string; answered?: true };
+  // after: on an earlier reply comment, the items it answers that this pass closes; it waits on their hides.
+  | { kind: 'hide'; id: string; after?: string[] };
 
 type Target = { type: 'thread'; item: Thread } | { type: 'comment'; item: Feedback };
 
@@ -198,7 +199,7 @@ export function planActions(fetched: Fetched, decisions: Decision[], links: Map<
   const closes: Action[] = [];
   const grouped: string[] = [];
   const answerIds: string[] = [];
-  const hidden = new Set<string>();
+  const hidden = new Map<string, string>();
 
   for (const d of decisions) {
     const target = find(fetched, d.id)!;
@@ -217,7 +218,7 @@ export function planActions(fetched: Fetched, decisions: Decision[], links: Map<
       }
       if (d.outcome !== 'asked') {
         closes.push({ id: d.id, kind: 'hide' });
-        hidden.add(target.item.url);
+        hidden.set(target.item.url, d.id);
       }
     }
     const content = vote(d, item);
@@ -236,7 +237,11 @@ export function planActions(fetched: Fetched, decisions: Decision[], links: Map<
       const urls = answeredUrls(feedback.body);
       return urls.length > 0 && urls.every((url) => !stillOpen.has(url));
     })
-    .map((feedback) => ({ answered: true, id: feedback.id, kind: 'hide' }));
+    .map((feedback) => ({
+      after: answeredUrls(feedback.body).flatMap((url) => hidden.get(url) ?? []),
+      id: feedback.id,
+      kind: 'hide',
+    }));
 
   return [...replies, ...votes, ...closes, ...settledReplies];
 }
@@ -248,7 +253,7 @@ export function rounds(actions: Action[]): Action[][] {
     return action.kind === 'thread-reply' || action.kind === 'comment';
   }
   function isAnswered(action: Action): boolean {
-    return action.kind === 'hide' && action.answered === true;
+    return action.kind === 'hide' && action.after !== undefined;
   }
   const replies = actions.filter((action) => isReply(action));
   const answered = actions.filter((action) => isAnswered(action));
@@ -256,18 +261,19 @@ export function rounds(actions: Action[]): Action[][] {
   return [replies, rest, answered].filter((round) => round.length > 0);
 }
 
-// The id of each item whose reply failed, so nothing closes it without an answer.
-export function unanswered(failed: Action[]): Set<string> {
+// The id of each item left open: its reply or its close failed, so nothing that waits on it goes ahead.
+export function leftOpen(failed: Action[]): Set<string> {
   const ids = new Set<string>();
   for (const a of failed) {
-    if (a.kind === 'thread-reply') ids.add(a.id);
+    if (a.kind === 'thread-reply' || a.kind === 'hide') ids.add(a.id);
     if (a.kind === 'comment') for (const id of a.ids) ids.add(id);
   }
   return ids;
 }
 
-export function blocked(action: Action, skip: Set<string>): boolean {
-  return action.kind !== 'comment' && skip.has(action.id);
+export function blocked(action: Action, open: Set<string>): boolean {
+  if (action.kind === 'hide' && action.after) return action.after.some((id) => open.has(id));
+  return action.kind !== 'comment' && open.has(action.id);
 }
 
 export async function pool<T, R>(items: T[], limit: number, work: (item: T) => Promise<R>): Promise<R[]> {

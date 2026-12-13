@@ -17,7 +17,7 @@ import {
   unseenReplyId,
   pool,
   rounds,
-  unanswered,
+  leftOpen,
   validateDecisions,
 } from '../skills/sfix/scripts/lib.ts';
 import type { Action, Check, Decision, Feedback, Fetched, Thread } from '../skills/sfix/scripts/lib.ts';
@@ -177,6 +177,16 @@ test('planActions hides an earlier me reply once nothing it answers is open', ()
   assert.deepEqual(kinds(planActions(f, [{ id: 'C1', outcome: 'settled' }], new Map())), ['hide:C1', 'hide:M1']);
 });
 
+test('blocked holds back hiding an earlier me reply while an item it answers stays open', () => {
+  const answer = comment('M1', { author: 'me', body: `- Re [a](${URL}#C1): Fixed.` });
+  const f = fetched({ conversation: [comment('C1'), answer] });
+  const actions = planActions(f, [{ id: 'C1', outcome: 'settled' }], new Map());
+  const [closes, earlier] = rounds(actions);
+  assert.deepEqual(kinds(earlier), ['hide:M1']);
+  assert.equal(blocked(earlier[0], leftOpen(closes)), true);
+  assert.equal(blocked(earlier[0], leftOpen([])), false);
+});
+
 test('answeredUrls reads each Re line', () => {
   assert.deepEqual(answeredUrls(`- Re [a](${URL}#1): x\nnot this\n- Re [b c](${URL}#2): y`), [`${URL}#1`, `${URL}#2`]);
 });
@@ -229,7 +239,7 @@ test('blocked holds back the vote and close of an item whose reply failed', () =
   const failed = actions.filter(
     (action) => (action.kind === 'thread-reply' && action.id === 'T1') || action.kind === 'comment',
   );
-  const skip = unanswered(failed);
+  const skip = leftOpen(failed);
   const [, second] = rounds(actions);
   assert.deepEqual(kinds(second.filter((action) => !blocked(action, skip))), ['vote:T2', 'resolve:T2']);
 });
@@ -267,7 +277,7 @@ test('planActions votes on the reply in a resolved thread instead of resolving i
 test('blocked holds back the vote on a resolved thread whose reply failed', () => {
   const f = fetched({ threads: [thread('T1', { isResolved: true, seenId: 'T1-c9' })] });
   const actions = planActions(f, [{ body: 'Ok.', id: 'T1', outcome: 'fixed' }], new Map());
-  const skip = unanswered(actions.filter((action) => action.kind === 'thread-reply'));
+  const skip = leftOpen(actions.filter((action) => action.kind === 'thread-reply'));
   assert.deepEqual(
     actions.filter((action) => !blocked(action, skip)),
     [],
