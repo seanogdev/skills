@@ -402,11 +402,10 @@ const LOCAL_RULES: Rule<PrFacts | null>[] = [
   (facts, pr) =>
     pr?.conflicting && !resolvedLocally(facts) ? act('address', 'the pull request conflicts with the base') : undefined,
   (facts, pr) => reviewRule(facts, pr),
-  (_, pr) => (pr ? undefined : act('publish', 'no open pull request')),
-  (facts) => (facts.aheadOfRemote === 0 ? undefined : act('publish', 'HEAD is not pushed')),
 ];
 
 const PR_RULES: Rule<PrFacts>[] = [
+  (facts) => (facts.aheadOfRemote === 0 ? undefined : act('publish', 'HEAD is not pushed')),
   (_, pr) => (pr.failing.length > 0 ? act('address', `failing checks: ${pr.failing.join(', ')}`) : undefined),
   (_, pr) => (pr.unanswered > 0 ? act('address', `${pr.unanswered} comment(s) or thread(s) with no reply`) : undefined),
   (facts, pr) =>
