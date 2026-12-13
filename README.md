@@ -55,6 +55,8 @@ Most of the skills run small TypeScript scripts, so they need Node 22.18 or late
 
 `sqa` drives a browser through the `agent-browser` CLI or a Playwright or Chrome DevTools MCP, and says so in its report when it has none.
 
+`scopy` copies with `pbcopy`, so it only works on macOS.
+
 ## 🎁 What's in the box
 
 | Skill                                  | What it does                              |
