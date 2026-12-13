@@ -93,7 +93,7 @@ gh skill install seanogdev/skills skills/smerge
 
 ## 🧹 stidy
 
-`git branch` shouldn't need scrolling. `stidy` deletes merged local branches and their worktrees, for one branch, one repo or every repo in your home folder. It never touches the remote.
+`git branch` shouldn't scroll. `stidy` deletes merged local branches and their worktrees, plus the branch you're on once the remote has all its commits. It covers one branch, one repo or every repo you have, and never touches the remote.
 
 ```sh
 npx skills add seanogdev/skills -s stidy
