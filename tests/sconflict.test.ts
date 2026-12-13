@@ -19,11 +19,11 @@ import {
   sideRefs,
   suggestStrategy,
   worktreeOf,
-} from '../skills/smerge/scripts/lib.ts';
+} from '../skills/sconflict/scripts/lib.ts';
 
 import { fakeGh } from './fake-gh.ts';
 
-const STATE = new URL('../skills/smerge/scripts/state.ts', import.meta.url).pathname;
+const STATE = new URL('../skills/sconflict/scripts/state.ts', import.meta.url).pathname;
 
 test('sideRefs names the branch side and the incoming side of each operation', () => {
   assert.deepEqual(sideRefs('merge'), { branch: 'HEAD', other: 'MERGE_HEAD' });
@@ -117,7 +117,7 @@ test('reviewPlan picks remerge-diff after a merge and range-diff after a rebase'
 });
 
 function repo(): { dir: string; git: (...args: string[]) => string; write: (file: string, content: string) => void } {
-  const dir = mkdtempSync(path.join(tmpdir(), 'smerge-'));
+  const dir = mkdtempSync(path.join(tmpdir(), 'sconflict-'));
   function git(...args: string[]) {
     return execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', ...args], {
       cwd: dir,

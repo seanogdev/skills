@@ -9,7 +9,7 @@ Agent skills for the tedious parts of shipping code: planning, reviewing, chasin
             sperf
 ```
 
-`sship` runs `sfix` each time a check fails or a comment lands. `smerge` steps in whenever a branch hits conflicts, and `scopy` fits anywhere you paste into chat.
+`sship` runs `sfix` each time a check fails or a comment lands. `sconflict` steps in whenever a branch hits conflicts, and `scopy` fits anywhere you paste into chat.
 
 ## 📦 Install
 
@@ -66,7 +66,7 @@ Most of the skills run small TypeScript scripts, so they need Node 22.18 or late
 | 🧪 [`sqa`](#-sqa)                      | Test it in a real browser                 |
 | 🔧 [`sfix`](#-sfix)                    | Answer feedback that's already landed     |
 | 🚀 [`sship`](#-sship)                  | Take a branch all the way to a ready PR   |
-| 🔀 [`smerge`](#-smerge)                | Resolve conflicts without breaking things |
+| 🔀 [`sconflict`](#-sconflict)          | Resolve conflicts without breaking things |
 | 🧹 [`stidy`](#-stidy)                  | Delete merged branches and worktrees      |
 | 📋 [`scopy`](#-scopy)                  | Copy replies that paste cleanly into chat |
 
@@ -112,9 +112,9 @@ The code is done but the PR isn't. `sship` commits, reviews, pushes and opens it
 
 **Try:** `/sship`
 
-### 🔀 [smerge](skills/smerge/SKILL.md)
+### 🔀 [sconflict](skills/sconflict/SKILL.md)
 
-Merge conflicts are where good code gets quietly broken. `smerge` resolves them, has the resolution reviewed, fixes what the review finds and pushes.
+Merge conflicts are where good code gets quietly broken. `sconflict` resolves them, has the resolution reviewed, fixes what the review finds and pushes.
 
 **Try:** "This PR has conflicts, sort them out"
 

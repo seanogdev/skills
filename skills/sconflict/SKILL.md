@@ -1,5 +1,5 @@
 ---
-name: smerge
+name: sconflict
 description: Resolve the merge conflicts on a branch, have the resolution reviewed, fix what the review finds, and push. Use when the user says "resolve the conflicts", "fix the merge conflicts", "this PR has conflicts", "update my branch with main", "rebase onto main and sort out the conflicts", or a merge, rebase or cherry-pick stops on a conflict. Not for addressing review comments, merging a PR into its base, or a first review of a branch.
 license: MIT
 argument-hint: '[PR number, url or branch] [base branch]'
