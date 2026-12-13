@@ -109,10 +109,10 @@ export interface Decision {
 
 export type Action =
   | { kind: 'thread-reply'; id: string; databaseId: number; body: string }
-  | { kind: 'comment'; body: string; answers: string[]; ids: string[] }
+  | { kind: 'comment'; body: string; ids: string[] }
   | { kind: 'vote'; id: string; subject: string; content: 'THUMBS_UP' | 'THUMBS_DOWN' }
   | { kind: 'resolve'; id: string }
-  | { kind: 'hide'; id: string; url: string; answered?: true };
+  | { kind: 'hide'; id: string; answered?: true };
 
 type Target = { type: 'thread'; item: Thread } | { type: 'comment'; item: Feedback };
 
@@ -197,7 +197,6 @@ export function planActions(fetched: Fetched, decisions: Decision[], links: Map<
   const votes: Action[] = [];
   const closes: Action[] = [];
   const grouped: string[] = [];
-  const answers: string[] = [];
   const answerIds: string[] = [];
   const hidden = new Set<string>();
 
@@ -214,11 +213,10 @@ export function planActions(fetched: Fetched, decisions: Decision[], links: Map<
     } else {
       if (replied) {
         grouped.push(`- Re [${d.label!.trim()}](${target.item.url}): ${fill(d)}`);
-        answers.push(target.item.url);
         answerIds.push(d.id);
       }
       if (d.outcome !== 'asked') {
-        closes.push({ id: d.id, kind: 'hide', url: target.item.url });
+        closes.push({ id: d.id, kind: 'hide' });
         hidden.add(target.item.url);
       }
     }
@@ -227,7 +225,7 @@ export function planActions(fetched: Fetched, decisions: Decision[], links: Map<
     if (content) votes.push({ content, id: d.id, kind: 'vote', subject });
   }
 
-  if (grouped.length > 0) replies.push({ answers, body: grouped.join('\n'), ids: answerIds, kind: 'comment' });
+  if (grouped.length > 0) replies.push({ body: grouped.join('\n'), ids: answerIds, kind: 'comment' });
 
   const stillOpen = new Set(
     [...fetched.reviews, ...fetched.conversation].map((feedback) => feedback.url).filter((url) => !hidden.has(url)),
@@ -238,7 +236,7 @@ export function planActions(fetched: Fetched, decisions: Decision[], links: Map<
       const urls = answeredUrls(feedback.body);
       return urls.length > 0 && urls.every((url) => !stillOpen.has(url));
     })
-    .map((feedback) => ({ answered: true, id: feedback.id, kind: 'hide', url: feedback.url }));
+    .map((feedback) => ({ answered: true, id: feedback.id, kind: 'hide' }));
 
   return [...replies, ...votes, ...closes, ...settledReplies];
 }
@@ -258,23 +256,18 @@ export function rounds(actions: Action[]): Action[][] {
   return [replies, rest, answered].filter((round) => round.length > 0);
 }
 
-// The id or url of each item whose reply failed, so nothing closes it without an answer.
-export function unanswered(failed: Action[]): { ids: Set<string>; urls: Set<string> } {
+// The id of each item whose reply failed, so nothing closes it without an answer.
+export function unanswered(failed: Action[]): Set<string> {
   const ids = new Set<string>();
-  const urls = new Set<string>();
   for (const a of failed) {
     if (a.kind === 'thread-reply') ids.add(a.id);
-    if (a.kind === 'comment') {
-      for (const u of a.answers) urls.add(u);
-      for (const id of a.ids) ids.add(id);
-    }
+    if (a.kind === 'comment') for (const id of a.ids) ids.add(id);
   }
-  return { ids, urls };
+  return ids;
 }
 
-export function blocked(action: Action, skip: { ids: Set<string>; urls: Set<string> }): boolean {
-  if (action.kind === 'hide') return skip.urls.has(action.url) || skip.ids.has(action.id);
-  return action.kind !== 'comment' && skip.ids.has(action.id);
+export function blocked(action: Action, skip: Set<string>): boolean {
+  return action.kind !== 'comment' && skip.has(action.id);
 }
 
 export async function pool<T, R>(items: T[], limit: number, work: (item: T) => Promise<R>): Promise<R[]> {
@@ -294,8 +287,8 @@ export async function pool<T, R>(items: T[], limit: number, work: (item: T) => P
 
 // A reply comment posted this pass is hidden once nothing it answers stays open.
 export function hidesNewComment(action: Extract<Action, { kind: 'comment' }>, actions: Action[]): boolean {
-  const hidden = new Set(actions.flatMap((other) => (other.kind === 'hide' ? [other.url] : [])));
-  return action.answers.every((url) => hidden.has(url));
+  const hidden = new Set(actions.flatMap((other) => (other.kind === 'hide' ? [other.id] : [])));
+  return action.ids.every((id) => hidden.has(id));
 }
 
 export interface Check {

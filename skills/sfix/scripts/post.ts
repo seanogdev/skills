@@ -94,7 +94,7 @@ async function act(fetched: Fetched, action: Action): Promise<string> {
 }
 
 function name(action: Action): string {
-  if (action.kind === 'comment') return `comment  ${action.answers.length} answered`;
+  if (action.kind === 'comment') return `comment  ${action.ids.length} answered`;
   if (action.kind === 'vote') return `vote     ${action.id} ${action.content}`;
   return `${action.kind.padEnd(8)} ${action.id}`;
 }
@@ -149,7 +149,7 @@ if (
   )
 ) {
   try {
-    await gh(['api', 'graphql', '-f', `query=${MINIMIZE}`, '-f', `id=${reply.id}`]);
+    await act(fetched, { id: reply.id, kind: 'hide' });
     console.log(`ok      hide     ${reply.id} (this pass's reply: nothing it answers is open)`);
   } catch (error) {
     console.log(`failed  hide     ${reply.id}: ${errText(error)}`);
