@@ -131,3 +131,7 @@ Merge conflicts are where good code gets quietly broken. `sconflict` resolves th
 Paste an agent's reply into Slack and the markdown falls apart. `scopy` copies the last reply as markdown that survives Slack, Teams and Discord.
 
 **Try:** "Copy that for Slack"
+
+## 📄 License
+
+MIT. See [LICENSE](LICENSE).
