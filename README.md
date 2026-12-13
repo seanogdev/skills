@@ -21,8 +21,7 @@ flowchart LR
   subgraph SHIP[" SHIP "]
     direction TB
     sship(["🚀 sship"])
-    sfix(["🔧 sfix"])
-    sship <-->|"↻"| sfix
+    sfix(["🔧 ↻ sfix"])
   end
   subgraph TIDY[" TIDY "]
     direction TB
