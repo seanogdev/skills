@@ -36,7 +36,7 @@ const days = Number(arg('days', '30'));
 const batch = Number(arg('batch', '40'));
 const since = new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 10);
 
-const COMMENT = `id url body createdAt author { login __typename }`;
+const COMMENT = `url body createdAt author { login __typename } reactionGroups { content viewerHasReacted }`;
 const QUERY = `
 query($q:String!, $cursor:String) {
   search(query:$q, type:ISSUE, first:10, after:$cursor) {
@@ -46,10 +46,10 @@ query($q:String!, $cursor:String) {
       commits(last:100) { nodes { commit { oid messageHeadline committedDate } } }
       reviewThreads(first:100) { nodes {
         isResolved isOutdated path line originalLine
-        comments(first:50) { totalCount nodes { ${COMMENT} reactionGroups { content viewerHasReacted } } }
+        comments(first:50) { nodes { ${COMMENT} } }
       } }
-      reviews(first:100) { nodes { ${COMMENT} reactionGroups { content viewerHasReacted } } }
-      comments(first:100) { nodes { ${COMMENT} isMinimized reactionGroups { content viewerHasReacted } } }
+      reviews(first:100) { nodes { ${COMMENT} } }
+      comments(first:100) { nodes { ${COMMENT} isMinimized } }
     } }
   }
 }`;

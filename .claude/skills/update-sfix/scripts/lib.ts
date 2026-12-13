@@ -4,7 +4,6 @@ export interface Author {
 }
 
 export interface GqlComment {
-  id: string;
   url: string;
   body: string;
   createdAt: string;
@@ -24,7 +23,7 @@ export interface GqlPr {
       path: string;
       line: number | null;
       originalLine: number | null;
-      comments: { totalCount: number; nodes: GqlComment[] };
+      comments: { nodes: GqlComment[] };
     }[];
   };
   reviews: { nodes: GqlComment[] };

@@ -21,7 +21,6 @@ function c(overrides: Partial<GqlComment> & { login: string; at: string }): GqlC
     author: { __typename: login.endsWith('[bot]') ? 'Bot' : 'User', login },
     body: '',
     createdAt: at,
-    id: `${login}-${at}`,
     url: `https://github.com/o/r/pull/1#${login}-${at}`,
     ...rest,
   };
@@ -41,7 +40,7 @@ function pr(overrides: Partial<GqlPr> = {}): GqlPr {
 
 function thread(comments: GqlComment[], path = 'a.ts') {
   return {
-    comments: { nodes: comments, totalCount: comments.length },
+    comments: { nodes: comments },
     isOutdated: false,
     isResolved: true,
     line: 3,
