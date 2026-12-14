@@ -37,7 +37,7 @@ function repo(root: string, name: string, branches: string[]): string {
 }
 
 function mostAtOnce(calls: Call[]): number {
-  return Math.max(...calls.map((c) => calls.filter((d) => d.start < c.end && c.start < d.end).length));
+  return Math.max(...calls.map((c) => calls.filter((d) => d.start <= c.start && c.start < d.end).length));
 }
 
 test('prune.ts --repo looks up the PRs of several branches at once, and no more than its pool', () => {
