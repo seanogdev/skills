@@ -1,9 +1,8 @@
 ---
 name: sship
-description: Take this branch from uncommitted work to a GitHub pull request that only waits on a person, and stay with it until it gets there. Commit, review and fix before anything is pushed, push, open the pull request if there is none, then wait for its checks and run sfix on every failing check, conflict and review comment that comes in. Never merges.
+description: Take this branch from uncommitted work to a GitHub pull request that only waits on a person, and stay with it until it gets there. Commit, review and fix before anything is pushed, push, open the pull request if there is none, then wait for its checks and run sfix on every failing check, conflict and review comment that comes in. Use when the user asks to ship the branch or see a pull request through to ready, or another skill hands over finished work to ship. Never merges.
 license: MIT
 argument-hint: '[base branch | PR number | PR URL] [--skip-local-review] [--review-rounds <n>]'
-disable-model-invocation: true
 ---
 
 Take the work on this branch from the working tree to a pull request that a person can merge. The person merges. You never do.
