@@ -28,7 +28,7 @@ Work through the six angles below yourself, one after another, giving every angl
 
 ### Reuse
 
-Flag code in the body of work that re-implements something the codebase already has. Grep shared and utility modules and the files beside each change, and name the existing helper to call instead. Also flag logic the body of work itself repeats in two or more places, and name the shared helper it should become. Extract only when the copies mean the same thing; two blocks that merely look alike stay apart. A helper takes only what it uses: one that needs a whole context object (`$`, `ctx`, `req`) to make a single call on it hides that call, so leave the call inline.
+Flag code in the body of work that re-implements something the codebase already has. Grep shared and utility modules and the files beside each change, and name the existing helper to call instead. Also flag logic the body of work itself repeats in two or more places, and name the shared helper it should become. Extract only when the copies mean the same thing; two blocks that merely look alike stay apart. A helper takes only what it uses: one that needs a whole context object to make a single call on it hides that call, so leave the call inline.
 
 ### Simplification
 
