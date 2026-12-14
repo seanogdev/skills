@@ -19,3 +19,23 @@ skill so it works on any machine:
   `~/.agents/skills/<name>`, which `gh skill` pins to a commit at install time. Editing a
   `SKILL.md` here, even after a push, changes nothing a subagent sees until that install is
   refreshed. To test an edited skill, push it, then run `skills-update` before invoking it.
+
+## The `session-pane` plugin
+
+`plugins/session-pane` is a Claude Code mod, the marketplace's second plugin. It works in Claude
+Code only, unlike the skills.
+
+- Its buttons run skills by name, from `SKILLS` in `hooks/register.tsx`. Rename or remove a skill
+  under `skills/` there too.
+- CI has no `claude` CLI, so it runs neither the plugin's tests nor the engine's checks. Before a
+  push, run `claude plugin validate plugins/session-pane` and `claude plugin test
+  plugins/session-pane`.
+- The engine refuses to load a hooks module that puts `$` in an object (a property, a spread, a
+  return value). Pass `$` to a helper as its own argument.
+- Claude Code's `'claude-code'` types exist only where the engine writes them: into
+  `.claude-plugin/types/` (git-ignored) when it loads the mod from a folder, such as with
+  `claude --plugin-dir plugins/session-pane`. Everywhere else they read as `any`, which is why the
+  `no-unsafe-*` rules are off for `plugins/**`. The engine's lib is es2023, so leave out later
+  APIs such as `Promise.withResolvers`.
+- An install updates only to a new `version` in `.claude-plugin/plugin.json`. Bump it with each
+  change.
