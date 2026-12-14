@@ -1,6 +1,6 @@
 ---
 name: sreview
-description: Review a change for design, tests, correctness, intent and, where it touches a trust boundary or stored data, safety, leading with whether it is the simplest, most idiomatic solution for its codebase. Reads the linked issues and earlier discussion first, traces each finding in the source and against the base before reporting it, tracks earlier points on a re-review, and can post the approved review as inline PR comments. The change can be uncommitted work, a branch, a diff, or a link the user pastes. Use when the user asks to review something, asks "is this the simplest solution", "is this overengineered" or "is this idiomatic", or asks to review it again. Not for answering review feedback already given, or for changing code.
+description: Review a change for design, tests, correctness, intent and safety, leading with whether it is the simplest, most idiomatic solution for its codebase. The change can be uncommitted work, a branch, a diff, or a link the user pastes. Use when the user asks to review something or to review it again, asks whether it is overengineered or idiomatic, or wants a review posted on a PR. Not for answering review feedback already given, or for changing code.
 license: MIT
 argument-hint: '[nothing for the current changes, a branch, a PR number or URL, or several] [note about the author]'
 ---
