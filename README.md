@@ -150,7 +150,7 @@ Green tests don't mean the button works. `sqa` drives the running app in a brows
 
 ### 🔧 [sfix](skills/sfix/SKILL.md)
 
-Reviewers left comments, CI went red and QA filed a report. `sfix` makes one pass through what's there. It fixes what holds up and pushes back on what doesn't, then asks you about the calls that are yours to make.
+Reviewers left comments, CI went red and QA filed a report. `sfix` makes one pass through what's there. It tests each claim against the code, fixes what holds up and pushes back on what doesn't, then asks you about the calls that are yours to make. On a PR it also fixes failing checks and conflicts, replies to each thread with the commit that fixed it, and resolves what's settled.
 
 **Try:** "Address the PR feedback"
 
