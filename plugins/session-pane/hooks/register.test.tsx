@@ -710,25 +710,25 @@ test('the skills shown follow the branch and the PR', () => {
     return actions(repo, state ? ({ state } as never) : null).map((action) => action.command);
   }
   expect(keys({ ...worktree, isDefault: true, isWorktree: false })).toEqual([
-    'ssimplify',
     'sreview',
-    'sqa',
+    'ssimplify',
     'sperf',
+    'sqa',
     'sship',
     'sfix',
     'stidy',
   ]);
   expect(keys(worktree, 'OPEN')).toEqual([
-    'ssimplify',
     'sreview',
-    'sqa',
+    'ssimplify',
     'sperf',
+    'sqa',
     'sship',
     'sfix',
     'sconflict',
     'stidy',
   ]);
-  expect(keys(worktree, 'MERGED')).toEqual(['ssimplify', 'sreview', 'sqa', 'sperf', 'sship', 'sfix', 'stidy']);
+  expect(keys(worktree, 'MERGED')).toEqual(['sreview', 'ssimplify', 'sperf', 'sqa', 'sship', 'sfix', 'stidy']);
 });
 
 test('only a six-digit hex colour counts', () => {
