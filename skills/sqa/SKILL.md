@@ -84,7 +84,9 @@ A driver's summary says what it meant to do, not what happened. Check the eviden
 
 Write what you observed: "I did X and saw Y". Keep what you tested apart from what is left for a person to test.
 
-Then offer to post the report where the user says: a PR comment, an issue, a chat message. Upload the images with it, since local paths do not render anywhere else. Post only once the user names the place.
+When the target is a PR, or a branch with an open PR, put the evidence on that PR in a subagent. Brief it with the PR URL, the evidence directory, the screenshots that prove the scenarios, each with its caption, and this job: add the screenshots to the evidence section of the PR body, each under a one-line caption with the caption as its alt text; upload each image so it renders on the PR, since local paths render nowhere else; keep the rest of the body exactly as it is. It returns the PR URL and the count of uploaded images that the saved body shows. Read the body back yourself, and confirm that each image is there before you report the PR as done.
+
+For any other target, offer to post the report where the user says: an issue, a chat message. Upload the images with it. Post only once the user names the place.
 
 ## Phase 8: Clean up
 
