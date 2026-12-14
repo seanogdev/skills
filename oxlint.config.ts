@@ -13,13 +13,24 @@ export default defineConfig({
     es2022: true,
     node: true,
   },
-  // Plugins are checked and tested by `claude plugin validate` and `claude plugin test`.
-  ignorePatterns: ['plugins/**'],
   overrides: [
     {
       files: ['**/scripts/*.ts'],
       rules: {
         'no-console': 'off',
+      },
+    },
+    {
+      // The engine's 'claude-code' types exist only where Claude Code has loaded the plugin, so here every value from them reads as `any`.
+      files: ['plugins/**'],
+      rules: {
+        // The engine's plugin layout keeps the state contract in ../types.
+        'import/no-relative-parent-imports': 'off',
+        'typescript/no-unsafe-argument': 'off',
+        'typescript/no-unsafe-assignment': 'off',
+        'typescript/no-unsafe-call': 'off',
+        'typescript/no-unsafe-member-access': 'off',
+        'typescript/no-unsafe-return': 'off',
       },
     },
     {
