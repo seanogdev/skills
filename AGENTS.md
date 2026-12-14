@@ -34,8 +34,7 @@ Code only, unlike the skills.
   return value). Pass `$` to a helper as its own argument.
 - Claude Code's `'claude-code'` types exist only where the engine writes them: into
   `.claude-plugin/types/` (git-ignored) when it loads the mod from a folder, such as with
-  `claude --plugin-dir plugins/session-pane`. Everywhere else they read as `any`, which is why the
-  `no-unsafe-*` rules are off for `plugins/**`. The engine's lib is es2023, so leave out later
+  `claude --plugin-dir plugins/session-pane`. The engine's lib is es2023, so leave out later
   APIs such as `Promise.withResolvers`.
 - An install updates only to a new `version` in `.claude-plugin/plugin.json`. Bump it with each
   change.
