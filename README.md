@@ -8,6 +8,10 @@ flowchart LR
     direction TB
     splan(["🗺️ splan"])
   end
+  subgraph BUILD[" BUILD "]
+    direction TB
+    sbuild(["🛠️ sbuild"])
+  end
   subgraph REVIEW[" REVIEW "]
     direction TB
     sreview(["🔍 sreview"])
@@ -27,11 +31,14 @@ flowchart LR
     direction TB
     stidy(["🧹 stidy"])
   end
-  PLAN ==> REVIEW ==> TEST ==> SHIP ==> TIDY
+  PLAN ==> BUILD ==> REVIEW ==> TEST ==> SHIP ==> TIDY
 
   classDef plan fill:#6366f1,stroke:#6366f1,color:#fff,font-weight:bold
   class splan plan
   style PLAN fill:#6366f114,stroke:#6366f1,stroke-width:2px,stroke-dasharray:6 4,color:#6366f1,font-weight:bold
+  classDef build fill:#8b5cf6,stroke:#8b5cf6,color:#fff,font-weight:bold
+  class sbuild build
+  style BUILD fill:#8b5cf614,stroke:#8b5cf6,stroke-width:2px,stroke-dasharray:6 4,color:#8b5cf6,font-weight:bold
   classDef review fill:#0ea5e9,stroke:#0ea5e9,color:#fff,font-weight:bold
   class sreview,ssimplify,sperf review
   style REVIEW fill:#0ea5e914,stroke:#0ea5e9,stroke-width:2px,stroke-dasharray:6 4,color:#0ea5e9,font-weight:bold
@@ -46,6 +53,7 @@ flowchart LR
   style TIDY fill:#e11d4814,stroke:#e11d48,stroke-width:2px,stroke-dasharray:6 4,color:#e11d48,font-weight:bold
 
   click splan href "https://github.com/seanogdev/skills/blob/main/skills/splan/SKILL.md" "splan" _blank
+  click sbuild href "https://github.com/seanogdev/skills/blob/main/skills/sbuild/SKILL.md" "sbuild" _blank
   click sreview href "https://github.com/seanogdev/skills/blob/main/skills/sreview/SKILL.md" "sreview" _blank
   click ssimplify href "https://github.com/seanogdev/skills/blob/main/skills/ssimplify/SKILL.md" "ssimplify" _blank
   click sperf href "https://github.com/seanogdev/skills/blob/main/skills/sperf/SKILL.md" "sperf" _blank
@@ -55,7 +63,7 @@ flowchart LR
   click stidy href "https://github.com/seanogdev/skills/blob/main/skills/stidy/SKILL.md" "stidy" _blank
 ```
 
-`sship` runs `sfix` each time a check fails, a conflict appears or a comment lands. Run `sconflict` yourself whenever a branch hits conflicts, and `scopy` whenever you paste into chat.
+`sbuild` hands its work to `ssimplify` and then `sship`, and `sship` runs `sfix` each time a check fails, a conflict appears or a comment lands. Run `sconflict` yourself whenever a branch hits conflicts, and `scopy` whenever you paste into chat.
 
 ## 📦 Install
 
@@ -108,6 +116,7 @@ Most of the skills run small TypeScript scripts, so they need Node 22.18 or late
 | Skill                                  | What it does                              |
 | -------------------------------------- | ----------------------------------------- |
 | 🗺️ [`splan`](#%EF%B8%8F-splan)         | Agree the plan before any code            |
+| 🛠️ [`sbuild`](#%EF%B8%8F-sbuild)       | Build it test-first, then ship it         |
 | 🔍 [`sreview`](#-sreview)              | Review design, tests, correctness, intent |
 | ✂️ [`ssimplify`](#%EF%B8%8F-ssimplify) | Clear out what the agent left behind      |
 | ⚡ [`sperf`](#-sperf)                  | Find the real speed wins                  |
@@ -123,6 +132,12 @@ Most of the skills run small TypeScript scripts, so they need Node 22.18 or late
 Your agent started coding before you'd agreed on what to build. `splan` turns every question into a numbered proposal that carries its recommendation, so planning is mostly typing `accept`.
 
 **Try:** `/splan add CSV export to the reports page`
+
+### 🛠️ [sbuild](skills/sbuild/SKILL.md)
+
+The plan is agreed and now it needs building. `sbuild` builds from the plan, a ticket or a prompt, test-first at the seams the plan names, and commits in small steps. Then it runs `ssimplify` to clear out what it left behind, and `sship` to take it to a pull request that only waits on a person.
+
+**Try:** `/sbuild` after `/splan` agrees the plan
 
 ### 🔍 [sreview](skills/sreview/SKILL.md)
 
