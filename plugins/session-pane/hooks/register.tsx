@@ -70,6 +70,7 @@ const STATUS_COLOURS: Partial<Record<ChangeStatus, string>> = { '?': 'green', A:
 const IGNORED_COMMANDS = /^(?:claude|agent-browser|Google Chrome|Chromium|chrome-headless-shell)/iu;
 const MAX_PORTS = 3;
 const SKILLS = [
+  { busy: ' Building…', command: 'sbuild', isShown: () => true, label: ' Build' },
   { busy: '󰈞 Reviewing…', command: 'sreview', isShown: () => true, label: '󰈞 Review' },
   { busy: '󰃢 Simplifying…', command: 'ssimplify', isShown: () => true, label: '󰃢 Simplify' },
   { busy: '󱐋 Improving performance…', command: 'sperf', isShown: () => true, label: '󱐋 Improve performance' },
