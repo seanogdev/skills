@@ -108,7 +108,7 @@ Most of the skills run small TypeScript scripts, so they need Node 22.18 or late
 | Skill                                  | What it does                              |
 | -------------------------------------- | ----------------------------------------- |
 | 🗺️ [`splan`](#%EF%B8%8F-splan)         | Agree the plan before any code            |
-| 🔍 [`sreview`](#-sreview)              | Ask if this is the simplest fix           |
+| 🔍 [`sreview`](#-sreview)              | Review design, tests, correctness, intent |
 | ✂️ [`ssimplify`](#%EF%B8%8F-ssimplify) | Clear out what the agent left behind      |
 | ⚡ [`sperf`](#-sperf)                  | Find the real speed wins                  |
 | 🧪 [`sqa`](#-sqa)                      | Test it in a real browser                 |
@@ -126,7 +126,7 @@ Your agent started coding before you'd agreed on what to build. `splan` turns ev
 
 ### 🔍 [sreview](skills/sreview/SKILL.md)
 
-Most reviews catch the typos and miss the 200 lines that didn't need writing. `sreview` first asks whether the change is the simplest, most idiomatic fix for its codebase, then checks the tests, correctness and intent.
+Most reviews catch the typos and miss the 200 lines that didn't need writing. `sreview` reads the linked issues, the earlier discussion and the code around the change, then reviews it for design, tests, correctness, intent and, where data or trust is at stake, safety. It traces every finding in the source before you see it, skips points the author has already answered, and marks old bugs as pre-existing. Its verdict leads with whether this is the simplest, most idiomatic fix, and once you approve, it posts the review as inline comments on the PR.
 
 **Try:** "Review this. Is it overengineered?"
 
