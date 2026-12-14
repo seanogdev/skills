@@ -730,12 +730,8 @@ async function openDiff($: Api, root: string, change: Change) {
   await $.process.run(difftool(change), { cwd: root, timeoutMs: DIFFTOOL_MS }).catch(() => null);
 }
 
-function quick($: Api, argv: string[]) {
-  return $.process.run(argv, { timeoutMs: 10_000 });
-}
-
 async function openTerminal($: Api, argv: string[]) {
-  const { exitCode, stderr } = await quick($, argv);
+  const { exitCode, stderr } = await $.process.run(argv, { timeoutMs: 10_000 });
   if (exitCode !== 0) await $.ui.toast(`Couldn't open a terminal: ${stderr.trim() || `exit ${exitCode}`}`);
 }
 
@@ -756,10 +752,14 @@ export function attachedClient(output: string, sessionPid: number) {
 }
 
 async function focusedRexBlock($: Api, rex: string, sessionPid: number) {
-  const inspected = await quick($, ['env', '-u', 'REX_BLOCK', rex, 'block', 'inspect', '--json']);
+  const inspected = await $.process.run(['env', '-u', 'REX_BLOCK', rex, 'block', 'inspect', '--json'], {
+    timeoutMs: 10_000,
+  });
   const block = (parsed(inspected.stdout) as { block?: { block_id?: string } } | null)?.block?.block_id;
   if (!block) return null;
-  const foreground = await quick($, [rex, 'do', '-b', block, 'com.superlogical.terminal.process']);
+  const foreground = await $.process.run([rex, 'do', '-b', block, 'com.superlogical.terminal.process'], {
+    timeoutMs: 10_000,
+  });
   return { block, client: attachedClient(foreground.stdout, sessionPid) };
 }
 
@@ -776,11 +776,11 @@ async function attachTo($: Api, target: Session, from: SwitchFrom) {
   if (!focused) return 'switching needs Rex.';
   const { block, client } = focused;
   if (!client) return 'the focused Rex block is not a Claude client.';
-  const detached = await quick($, ['bash', '-c', DETACH, 'detach', String(client)]);
+  const detached = await $.process.run(['bash', '-c', DETACH, 'detach', String(client)], { timeoutMs: 10_000 });
   if (detached.exitCode !== 0) return 'this session did not detach.';
   const attach = attachCommand(target, from.configDir).map((word) => quote(word));
-  await quick($, [from.rex, 'send', '-b', block, attach.join(' ')]);
-  await quick($, [from.rex, 'send-key', '-b', block, 'enter']);
+  await $.process.run([from.rex, 'send', '-b', block, attach.join(' ')], { timeoutMs: 10_000 });
+  await $.process.run([from.rex, 'send-key', '-b', block, 'enter'], { timeoutMs: 10_000 });
   return null;
 }
 
@@ -890,7 +890,7 @@ async function sendSkill($: Api, agent: { id: string; name: string }, command: s
 async function endLater($: Api, self: Session) {
   await update($, ending, () => false);
   const configDir = await $.env.get('CLAUDE_CONFIG_DIR');
-  await quick($, endLaterCommand(self, configDir));
+  await $.process.run(endLaterCommand(self, configDir), { timeoutMs: 10_000 });
 }
 
 async function endCurrentSession($: Api, self: Session, current: Repo) {
