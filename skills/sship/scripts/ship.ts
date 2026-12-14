@@ -32,6 +32,7 @@ import {
   reviewRange,
   TEMPLATES,
   toPrFacts,
+  unplacedAttachments,
 } from './lib.ts';
 import type { Facts, GqlPr, PrFacts, PrRef, ReviewRecord, WorkflowRun } from './lib.ts';
 
@@ -300,6 +301,13 @@ function prContent(values: { attach?: string[]; 'body-file'?: string; title?: st
   if (bodyFile !== undefined) {
     const body = existsSync(bodyFile) ? readFileSync(bodyFile, 'utf8') : '';
     if (body.trim() === '') die(`--body-file: ${bodyFile} is missing or empty`);
+    const files = attach.map((attachment) => path.resolve(attachment.split('#')[0] ?? ''));
+    const unplaced = unplacedAttachments(body, [path.dirname(path.resolve(bodyFile)), process.cwd()], files);
+    if (unplaced.length > 0) {
+      die(
+        `--attach: ${unplaced.join(', ')} not referenced in ${bodyFile}, so gh would append it to the end; reference each by its path relative to the body file's folder, as ![alt](./name.png)`,
+      );
+    }
     // gh prints hints on stderr; a body read back with stderr merged carries them into the PR.
     if (/^hint: |gh event listen/mu.test(body)) {
       die(`--body-file: ${bodyFile} holds gh CLI hint text; read the body with stderr discarded and write it again`);

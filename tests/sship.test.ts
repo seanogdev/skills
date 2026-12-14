@@ -21,6 +21,7 @@ import {
   pickBase,
   reviewRange,
   toPrFacts,
+  unplacedAttachments,
 } from '../skills/sship/scripts/lib.ts';
 import type { Facts, GqlPr, PrFacts } from '../skills/sship/scripts/lib.ts';
 
@@ -548,4 +549,17 @@ test('ship.ts next stops with the error when it cannot fetch the base', () => {
     gh.cleanup();
     s.done();
   }
+});
+
+test('unplacedAttachments lists the attachments that the body does not reference where gh resolves them', () => {
+  const body = '![Before](./before.png) <img src="shots/after.png"> ![Other](../repo/other.png "title")';
+  const files = [
+    '/job/before.png',
+    '/job/shots/after.png',
+    '/repo/other.png',
+    '/elsewhere/before.png',
+    '/job/missing.png',
+  ];
+  assert.deepEqual(unplacedAttachments(body, ['/job', '/repo'], files), ['/elsewhere/before.png', '/job/missing.png']);
+  assert.deepEqual(unplacedAttachments('![Shot](./shot.png)', ['/job', '/repo'], ['/repo/shot.png']), []);
 });

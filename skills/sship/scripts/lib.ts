@@ -1,5 +1,6 @@
 import { execFile, spawn } from 'node:child_process';
 import { once } from 'node:events';
+import nodePath from 'node:path';
 import { promisify } from 'node:util';
 
 // eslint-disable-next-line typescript/strict-void-return -- promisify resolves execFile's callback overload correctly; the sync-return overload it's flagging against is unreachable here
@@ -53,6 +54,16 @@ export const TEMPLATES = [
   'pull_request_template.md',
   'PULL_REQUEST_TEMPLATE.md',
 ];
+
+// gh puts an attachment where the body references it, resolving the reference against each folder in turn, and
+// appends the rest to the end of the body. Returns the files, given as absolute paths, that would be appended.
+export function unplacedAttachments(body: string, folders: string[], files: string[]): string[] {
+  const refs = [...body.matchAll(/\]\(\s*<?(?<link>[^)\s>]+)|\bsrc=["'](?<src>[^"']+)["']/gu)].map(
+    (match) => match.groups?.link ?? match.groups?.src ?? '',
+  );
+  const placed = new Set(refs.flatMap((ref) => folders.map((folder) => nodePath.resolve(folder, ref))));
+  return files.filter((file) => !placed.has(file));
+}
 
 export function pickBase(arg?: string, prBase?: string, originHead?: string): string | undefined {
   const fromArg = arg?.replace(/^origin\//u, '');
