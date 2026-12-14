@@ -28,11 +28,11 @@ Work through the six angles below yourself, one after another, giving every angl
 
 ### Reuse
 
-Flag code in the body of work that re-implements something the codebase already has. Grep shared and utility modules and the files beside each change, and name the existing helper to call instead. Also flag logic the body of work itself repeats in two or more places, and name the shared helper it should become. Extract only when the copies mean the same thing; two blocks that merely look alike stay apart.
+Flag code in the body of work that re-implements something the codebase already has. Grep shared and utility modules and the files beside each change, and name the existing helper to call instead. Also flag logic the body of work itself repeats in two or more places, and name the shared helper it should become. Extract only when the copies mean the same thing; two blocks that merely look alike stay apart. A helper takes only what it uses: one that needs a whole context object (`$`, `ctx`, `req`) to make a single call on it hides that call, so leave the call inline.
 
 ### Simplification
 
-Flag complexity the body of work adds: redundant or derivable state, deep nesting, needless indirection, an abstraction with one caller, a parameter or option nothing passes. Look hardest at code written early, before the design settled: a structure that hedged against a direction the work never took. Name the simpler form that does the same job.
+Flag complexity the body of work adds: redundant or derivable state, deep nesting, needless indirection, an abstraction with one caller, a parameter or option nothing passes, a parameter wider than the function uses, such as a whole context object passed for one member of it. Look hardest at code written early, before the design settled: a structure that hedged against a direction the work never took. Name the simpler form that does the same job.
 
 Apply the same cut to the text the body of work writes: code comments, docs, prompts and skill text, commit and log messages, and user-facing copy. Flag every sentence the reader can infer from the code or its context, and every point said again in another place, and name the whole sentence to delete.
 
