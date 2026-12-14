@@ -730,8 +730,12 @@ async function openDiff($: Api, root: string, change: Change) {
   await $.process.run(difftool(change), { cwd: root, timeoutMs: DIFFTOOL_MS }).catch(() => null);
 }
 
+function quick($: Api, argv: string[]) {
+  return $.process.run(argv, { timeoutMs: 10_000 });
+}
+
 async function openTerminal($: Api, argv: string[]) {
-  const { exitCode, stderr } = await $.process.run(argv, { timeoutMs: 10_000 });
+  const { exitCode, stderr } = await quick($, argv);
   if (exitCode !== 0) await $.ui.toast(`Couldn't open a terminal: ${stderr.trim() || `exit ${exitCode}`}`);
 }
 
@@ -744,10 +748,6 @@ function parsed(output: string): unknown {
   } catch {
     return null;
   }
-}
-
-function quick($: Api, argv: string[]) {
-  return $.process.run(argv, { timeoutMs: 10_000 });
 }
 
 export function attachedClient(output: string, sessionPid: number) {
@@ -890,7 +890,7 @@ async function sendSkill($: Api, agent: { id: string; name: string }, command: s
 async function endLater($: Api, self: Session) {
   await update($, ending, () => false);
   const configDir = await $.env.get('CLAUDE_CONFIG_DIR');
-  await $.process.run(endLaterCommand(self, configDir), { timeoutMs: 10_000 });
+  await quick($, endLaterCommand(self, configDir));
 }
 
 async function endCurrentSession($: Api, self: Session, current: Repo) {
@@ -1187,11 +1187,6 @@ function sessionsSection($: Api, view: PaneView) {
   );
 }
 
-function selectScope($: Api, view: PaneView, value: ReviewScope) {
-  void update($, reviewScope, () => value);
-  if (!view.lists[value]) void refreshReviews($, value);
-}
-
 function reviewTab($: Api, view: PaneView, tab: { value: ReviewScope; text: string }) {
   const { Button, Text } = view.ui;
   const { text, value } = tab;
@@ -1204,7 +1199,8 @@ function reviewTab($: Api, view: PaneView, tab: { value: ReviewScope; text: stri
       plain
       label={caption}
       onPress={() => {
-        selectScope($, view, value);
+        void update($, reviewScope, () => value);
+        if (!view.lists[value]) void refreshReviews($, value);
       }}
     >
       <Text bold={isSelected} color={isSelected ? ACCENT : undefined} dimColor={!isSelected}>
