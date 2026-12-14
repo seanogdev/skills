@@ -50,7 +50,7 @@ Pass the base branch from `$ARGUMENTS` until the pull request exists. After that
 node <skill-folder>/scripts/ship.ts publish <base> [--title <title> --body-file <file> [--attach '<file>#<alt text>']...]
 ```
 
-Give each image or video that the body shows as an `--attach`, with an absolute path. A `![alt text](./file.png)` reference in the body becomes the uploaded file.
+Give each image or video that the body shows as an `--attach`, and reference it in the body where it belongs, by its path relative to the body file's folder, as `![alt text](./file.png)`: gh replaces that reference with the uploaded file and appends any attachment the body does not reference to the end. Writing the body file into the folder that holds the screenshots keeps each reference `./<name>`. `publish` refuses an attachment that the body does not reference.
 
 It pushes without force, opens the pull request when the branch has none, and returns `{url, created}` once GitHub shows the pull request at the local `HEAD`. When `created` is `false`, compare the description with `git diff <base>...HEAD`. Where the branch no longer matches it, write the new body with the same skill and run `publish` again with `--body-file`, and `--title` or `--attach` when they change: it edits the open pull request, and it refuses a body file that is missing or empty.
 
