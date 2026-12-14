@@ -132,7 +132,7 @@ Most reviews catch the typos and miss the 200 lines that didn't need writing. `s
 
 ### ✂️ [ssimplify](skills/ssimplify/SKILL.md)
 
-Agents leave things behind: a duplicate helper, a dead branch, a workaround nothing needs any more. `ssimplify` goes over the whole body of work for reuse, simplification, efficiency, fixes made at the wrong depth, leftovers, and shortcuts such as TODOs, type escapes and weakened tests. It applies the fixes that follow the codebase's own patterns, runs the checks before and after, and hands you the calls that need a new pattern or a product decision. With `review` and a PR, it posts the findings as review comments and leaves the fixes to the author.
+Agents leave things behind: a duplicate helper, a dead branch, a workaround nothing needs any more. `ssimplify` goes over the whole body of work for reuse, simplification, efficiency, fixes made at the wrong depth, leftovers, and shortcuts such as TODOs, type escapes and weakened tests. It applies the fixes that follow the codebase's own patterns, runs the checks before and after, and hands you the calls that need a new pattern or a product decision. With `--review` and a PR, it posts the findings as review comments and leaves the fixes to the author.
 
 **Try:** `/ssimplify`
 
