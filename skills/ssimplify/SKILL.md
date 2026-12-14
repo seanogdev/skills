@@ -1,9 +1,9 @@
 ---
 name: ssimplify
-description: Review your complete body of work for reuse, simplification, efficiency, altitude, leftovers and shortcuts, then apply the fixes that fit the codebase's architecture. Quality only, not a bug hunt.
+description: Review your complete body of work for reuse, simplification, efficiency, altitude, leftovers and shortcuts, then apply the fixes that fit the codebase's architecture, or post them as review comments on someone else's PR. Quality only, not a bug hunt.
 license: MIT
 disable-model-invocation: true
-argument-hint: '[PR, branch, or path to review instead of the current branch]'
+argument-hint: '[PR, branch, or path to review instead of the current branch] [review, to post findings instead of fixing]'
 ---
 
 Review your complete body of work, find the missed opportunities for simplicity, and apply them. Code that made sense halfway through may not anymore. Judge every piece against the design you ended on, never the path that got you there.
@@ -73,3 +73,11 @@ Before you apply anything, run the project's own checks (tests, type check, lint
 Then run the checks again and fix what your changes broke. Phase 2 is done when every finding is fixed or listed as skipped, and every check passes or failed in the first run too (say which).
 
 Finish with a short summary in four groups: fixed, skipped with the reason, decisions for the user, and bugs noticed. If the body of work was already clean, say so in one line.
+
+## Review only
+
+Run this instead of Phase 2 when the target is a PR someone else opened, or the user asks for a review rather than fixes. Change no code: the author makes the fixes.
+
+1. Dedupe the findings and check each against Architectural fit, as in Phase 2. Drop the ones Phase 2 would skip.
+2. Show the user a draft: one comment per finding, anchored on a line the PR's diff touches, giving the cost and the fix and naming the existing code the fix is modelled on. A finding with no such line goes in the review body. Write in the user's voice, since the review posts under their name. Add a `suggestion` block only when it replaces exactly the anchored lines and resolves the finding.
+3. Only once the user approves, post one review with `event: "COMMENT"` and `commit_id` set to the PR's head SHA: `gh api repos/<owner>/<repo>/pulls/<number>/reviews --method POST --input <draft.json>`, each comment as `{ path, line, start_line?, side: "RIGHT", body }`. A comment on a line outside the diff fails the whole request. Give the user the review's URL.
