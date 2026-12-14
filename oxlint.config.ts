@@ -13,6 +13,8 @@ export default defineConfig({
     es2022: true,
     node: true,
   },
+  // Plugins are checked and tested by `claude plugin validate` and `claude plugin test`.
+  ignorePatterns: ['plugins/**'],
   overrides: [
     {
       files: ['**/scripts/*.ts'],
