@@ -138,7 +138,7 @@ Agents leave things behind: a duplicate helper, a dead branch, a workaround noth
 
 ### ⚡ [sperf](skills/sperf/SKILL.md)
 
-"It's slow" isn't a ticket. `sperf` hunts one area of the code for real wins in latency, memory, throughput, load time or perceived speed.
+"It's slow" isn't a ticket. `sperf` hunts one area of the code for real wins in latency, memory, throughput, load time or perceived speed. It measures a baseline against the floor the hardware allows, confirms each win before reporting it, and ranks the wins by gain against cost, each with a guard that fails if the cost comes back. Ask it to fix them and it measures every change and reverts the ones that don't pay.
 
 **Try:** "Why is the dashboard so slow to load?"
 
