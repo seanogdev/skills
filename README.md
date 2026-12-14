@@ -178,6 +178,15 @@ Paste an agent's reply into Slack and the markdown falls apart. `scopy` copies t
 
 **Try:** "Copy that for Slack"
 
+## 🪟 Session pane
+
+`session-pane` is a Claude Code plugin that keeps a pane beside the chat for the session's repo: the PR's status and checks, uncommitted changes, dev-server ports, links to the worktree, VS Code and GitHub, your other sessions, and the PRs awaiting your review with a short summary of each. Its buttons run the skills above, and End session runs `stidy` and then stops the session. It works in Claude Code only, and installs from the same marketplace:
+
+```
+/plugin marketplace add seanogdev/skills
+/plugin install session-pane@seanogdev
+```
+
 ## 📄 License
 
 MIT. See [LICENSE](LICENSE).

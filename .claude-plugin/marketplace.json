@@ -16,6 +16,15 @@
       "author": {
         "name": "Sean O'Grady"
       }
+    },
+    {
+      "name": "session-pane",
+      "source": "./plugins/session-pane",
+      "description": "A pane beside the chat with the session's repo, PR status, dev-server ports, sessions, PRs awaiting your review, and buttons that run these skills",
+      "category": "productivity",
+      "author": {
+        "name": "Sean O'Grady"
+      }
     }
   ]
 }
