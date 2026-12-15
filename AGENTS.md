@@ -8,8 +8,9 @@ skill so it works on any machine:
 - Make each skill standalone where possible. Do not refer to another skill, in this repo or
   elsewhere. You cannot know which skills a user has installed. Put what the skill needs into the
   skill itself.
-  The exceptions are skills installed together: `sship` hands its review and address phases to
-  `sfix`, `splan` hands its agreed plan to `sbuild`, and `sbuild` hands its finished work to `ssimplify`, then `sship`. Each stops and tells
+  The exceptions are skills installed together: `sship` runs `ssimplify` and `sreview` in its review
+  phase and hands findings, comments and failing checks to `sfix`, `splan` hands its agreed plan to
+  `sbuild`, and `sbuild` hands its finished work to `sship`. Each stops and tells
   the user when a skill it hands to is missing.
 - `license: MIT` in every `SKILL.md` frontmatter.
 - Credit the skill or author a skill draws on under `metadata.credits` in its frontmatter, as

@@ -1,6 +1,6 @@
 ---
 name: sship
-description: Take this branch from uncommitted work to a GitHub pull request that only waits on a person, and stay with it until it gets there. Commit, review and fix before anything is pushed, push, open the pull request if there is none, then wait for its checks and run sfix on every failing check, conflict and review comment that comes in. Use when the user asks to ship the branch or see a pull request through to ready, or another skill hands over finished work to ship. Never merges.
+description: Take this branch from uncommitted work to a GitHub pull request that only waits on a person, and stay with it until it gets there. Commit, simplify, review and fix before anything is pushed, push, open the pull request if there is none, then wait for its checks and run sfix on every failing check, conflict and review comment that comes in. Use when the user asks to ship the branch or see a pull request through to ready, or another skill hands over finished work to ship. Never merges.
 license: MIT
 argument-hint: '[base branch | PR number | PR URL] [--skip-local-review] [--review-rounds <n>]'
 ---
@@ -9,7 +9,7 @@ Take the work on this branch from the working tree to a pull request that a pers
 
 `scripts/ship.ts`, in the folder that holds this file, runs each phase. Run it with `node` and its full path. It reads git and GitHub. It writes nothing to the repository or to GitHub except the push and the pull request. On failure it prints an error on stderr and exits 1. When the error is from `gh` (no network, a VPN, an expired sign-in), tell the user and stop: only they can fix it.
 
-The sibling skill `sfix` takes review findings, comments, conflicts and failing checks to a conclusion. The `review` and `address` phases hand their work to it. Load it with your harness's skill tool. If it is not installed, stop and tell the user.
+Three sibling skills do the work this one hands out: in the `review` phase, `ssimplify` cleans up the change and `sreview` reviews it, and in the `review` and `address` phases, `sfix` takes findings, comments, conflicts and failing checks to a conclusion. Load each with your harness's skill tool. If one is not installed, stop and tell the user.
 
 ## A pull request in the arguments
 
@@ -60,25 +60,13 @@ It pushes without force, opens the pull request when the branch has none, and re
 node <skill-folder>/scripts/ship.ts review
 ```
 
-It prints the `range` to review, `since` and `rounds` so far. The first review covers the whole branch, and `since` is `null`. Each later review covers only the changes since the last review: `since` is the commit that it reviewed, and `range` starts at a tree that merges `since` into the newest base that `HEAD` contains, so a merge of the base adds only its conflict resolutions. Get a review of `range`, and only `range`, from a reviewer who did not write it. Use the first of these that exists:
+It prints the `range` to review, `since` and `rounds` so far. The first review covers the whole branch, and `since` is `null`. Each later review covers only the changes since the last review: `since` is the commit that it reviewed, and `range` starts at a tree that merges `since` into the newest base that `HEAD` contains, so a merge of the base adds only its conflict resolutions. On the first review, when `since` is `null`, run `ssimplify` on the branch before anything else, with the history of the work when this session has it or was given it. It applies its fixes and commits them; then run `ship.ts review` again, so that `range` includes them. Later rounds skip it: they review fixes, not finished work.
 
-1. A review command, agent or skill that the repository defines for itself, in its project skills or in its `AGENTS.md`, `CLAUDE.md` or contributing guide.
-2. A review skill in your harness: one whose description says that it reviews a branch, a pull request, or the changes since a commit. When more than one fits, take the one that covers the most kinds of defect.
-3. The brief below.
-
-Tell a command or a skill to review only `git diff <range>`. If it takes only a commit to review from, give it `since`, or `<base>` when `since` is `null`. Use the same reviewer on every round, also for a small change: `range` makes a later round smaller, not lighter. Leave lockfiles and generated files out of the diff, with a `':!<path>'` pathspec for each. When a reviewer has returned nothing after 15 minutes, stop it and use the results of the reviewers that returned.
-
-Run a skill or the brief in a subagent with a fresh context when your harness has one, unless the skill dispatches its own reviewers. If it has none, read the skill or the brief again and do the review yourself as a separate pass. Whichever you use reports findings and changes no file; when a skill offers to apply its fixes, decline.
-
-> Review the change in `<range>` on this branch: `git diff <range>`. Read the rest of the branch only for context, and report only on what `<range>` changes. A conflict marker that the diff removes is the author's resolution of a conflict, not a marker in a commit. Report findings only. Change no file.
->
-> Look for real defects: a bug, a regression, a security hole, a broken contract with a caller, a missing test for new behaviour, a rule broken that the repository writes down (`AGENTS.md`, `CLAUDE.md`, contributing and style guides). Read the code at each line before you report it, and trace the path from a real caller.
->
-> For each finding give the file and line, what is wrong, the evidence, and the fix you suggest. Report "no findings" if there are none.
+Then review `range`, and only `range`, with `sreview`, in a subagent with a fresh context when your harness has one, so the reviewer is not the one who wrote the change; without one, read `sreview` again and run it yourself as a separate pass. Tell it to review only `git diff <range>`, with a `':!<path>'` pathspec for each lockfile and generated file, and to report without posting. A conflict marker the diff removes is the author's resolution of a conflict. Run it on every round, also for a small change: `range` makes a later round smaller, not lighter.
 
 Record the result before you commit or change anything. `ship.ts` refuses a result for a diff other than the one that `ship.ts review` printed.
 
-- No defects: `ship.ts review --clean`. A round that finds only nits (wording, naming, or a style point that no written rule asks for) is clean. Fix the nits that make the change better, and decline the rest with a reason in the report. The next round reviews only those fixes.
+- No defects: `ship.ts review --clean`. A round with no blocking finding, whose suggestions are only nits (wording, naming, or a style point that no written rule asks for) and pre-existing points, is clean. Fix the nits that make the change better, and decline the rest with a reason in the report. The next round reviews only those fixes.
 - Defects to fix before the push: `ship.ts review --found <n>`, with `n` the number of defects, then take them through `sfix` as findings already in the session. Fix the nits that came with them in the same pass.
 
 Both record `HEAD` as the commit that the next review starts from.
@@ -88,7 +76,6 @@ Both record `HEAD` as the commit that the next review starts from.
 **address**: run `sfix` on the pull request. `reason` says what it is for: a conflict, failing checks, or comments and threads with no reply from you. Commit the fixes and stop before you push them: `next` reviews them locally, pushes them, then comes back here to post the replies. When the fixes are already pushed, post the replies.
 
 **watch**: checks are still running. Run `ship.ts watch` in the background, so that the session stays free and you get notified when it exits. Run one for each pull request: stop an earlier one before you start another. It exits 0 for every phase, so read the phase from its JSON. It polls GitHub each minute and prints the same JSON as `next` once the phase changes. A workflow run that GitHub has queued but not started counts as a running check. Just after a push, before any check has run, it waits up to 10 minutes for checks to start, so a push that CI has not picked up yet does not read as passing; a repository with no CI reaches `ready` after that. It gives up 3 hours after the last push. It waits only on checks: once they finish and only a reviewer's answer is left, it exits with `ready` at once, because a review can take days. It reads only GitHub, so the worktree can go while it runs. When a later phase needs a change, check out the branch again first. If it fails, fix a local cause such as an expired `gh` sign-in and start it again.
-
 **park**: before the pull request exists, the review has run `reviewRounds` times without a clean result. Show the user the findings that keep coming back and ask how to go on. To accept the change as it is, run `ship.ts review`, then `ship.ts review --clean`.
 
 **ready**, **done** and **stop**: go to the report. `ready` means the review is clean, the checks pass and every comment has a reply, so the pull request waits on a person. `pr.unresolved` lists each open thread whose last comment is yours: a reply that settled it but did not resolve it, or a question that waits on a reviewer. When it is not empty, run `sfix` once on the pull request before the report: it resolves the settled threads and leaves the questions open. Run `/sship` again when a reviewer answers.

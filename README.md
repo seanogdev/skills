@@ -65,7 +65,7 @@ flowchart LR
   click stidy href "https://github.com/seanogdev/skills/blob/main/skills/stidy/SKILL.md" "stidy" _blank
 ```
 
-`splan` hands its plan to `sbuild` on `go`, `sbuild` hands its work to `ssimplify` and then `sship`, and `sship` runs `sfix` each time a check fails, a conflict appears or a comment lands. Run `sconflict` yourself whenever a branch hits conflicts, and `scopy` whenever you paste into chat.
+`splan` hands its plan to `sbuild` on `go`, `sbuild` hands its work to `sship`, `sship` cleans it up with `ssimplify` and reviews it with `sreview` before it pushes, and runs `sfix` each time a check fails, a conflict appears or a comment lands. Run `sconflict` yourself whenever a branch hits conflicts, and `scopy` whenever you paste into chat.
 
 ## 📦 Install
 
@@ -138,7 +138,7 @@ Your agent started coding before you'd agreed on what to build. `splan` turns ev
 
 ### 🛠️ [sbuild](skills/sbuild/SKILL.md)
 
-The plan is agreed and now it needs building. `sbuild` builds from the plan, a ticket or a prompt, test-first at the seams the plan names, and commits in small steps. Then it runs `ssimplify` to clear out what it left behind, and `sship` to take it to a pull request that only waits on a person.
+The plan is agreed and now it needs building. `sbuild` builds from the plan, a ticket or a prompt, test-first at the seams the plan names, and commits in small steps. Then it runs `sship` to clear out what it left behind, review it and take it to a pull request that only waits on a person.
 
 **Try:** reply `go` once `/splan` agrees the plan, or `/sbuild <ticket>`
 
@@ -174,7 +174,7 @@ Reviewers left comments, CI went red and QA filed a report. `sfix` makes one pas
 
 ### 🚀 [sship](skills/sship/SKILL.md)
 
-The code is done but the PR isn't. `sship` commits, reviews, pushes and opens it, then stays and runs `sfix` each time a check fails, a conflict appears or a comment lands. It stops once only a person's review is left, and never merges.
+The code is done but the PR isn't. `sship` commits it, cleans it up with `ssimplify`, reviews it with `sreview`, pushes and opens the PR, then stays and runs `sfix` each time a check fails, a conflict appears or a comment lands. It stops once only a person's review is left, and never merges.
 
 **Try:** `/sship`
 
