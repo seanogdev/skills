@@ -3,6 +3,15 @@ name: spr
 description: Write or update a pull request's title and body for the person who reviews it, covering everything the diff does, with screenshots of anything that shows on screen. Use when writing or updating a PR body, or when another skill needs one.
 license: MIT
 argument-hint: '[PR number or URL]'
+metadata:
+  credits:
+    - author: Matt Pocock
+      skill: pr
+      url: https://github.com/mattpocock/skills/tree/main/skills/engineering/pr
+    - author: Dex Horthy
+      organisation: HumanLayer
+      skill: show-me
+      url: https://github.com/humanlayer/skills/blob/main/plugins/show-me/skills/show-me/SKILL.md
 ---
 
 Write the body for a reviewer who was not in the session. It describes the pull request as it stands, so that nothing in the diff surprises them: every sentence is about the code that merges and what it does for users, callers or whoever deploys it. The road there stays out: dead ends, side quests, review rounds and their findings, local setup or tool trouble, and how the session ran.
