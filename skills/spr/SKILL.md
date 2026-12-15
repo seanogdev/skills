@@ -52,9 +52,9 @@ When the repository has a template, fill its headings and put the sections below
 <optional: potential ramifications of merge>
 ```
 
-Skip preambles and keep prose brief. The title says what the change does, in the imperative.
+Skip preambles and keep prose brief: most bodies need under 250 words, and a body grows with what the reviewer must know, not with the size of the diff. The title says what the change does, in the imperative. Fill a template heading with the least that answers it.
 
-Done when each group of files from step 1 shows up in the body, as a behaviour change, or in a line that names it as mechanical (a rename, a move, a dependency bump).
+Done when each group of files from step 1 shows up in the body: a behaviour change gets its own line, and every mechanical change (a rename, a move, a type migration, a dependency bump) shares one line that says so.
 
 ### Summary
 
@@ -89,7 +89,7 @@ submitForm
     <RunSkillButton> (packages/ui)
 ```
 
-- Show file responsibility or a broad refactor as a shallow file tree:
+- Show file responsibility or a broad refactor as a shallow file tree of folders, never a list of changed files: GitHub shows those.
 
 ```text
 src/
@@ -133,13 +133,13 @@ Concrete evidence that the change works, before and after.
 
 **Screenshots** come first whenever the change shows on a screen. Use the captioned screenshots a QA run of this change already took. Otherwise take them: run the app from the branch for the after, and from a worktree at the base for the before, with whatever browser tool you have. Take each pair at one viewport, one crop and one theme, with the same kind of data. When no app or browser tool can run, say so in this section.
 
-Lay them out as a table, one row for each state, with the columns caption, before and after, or caption and screenshot when there is no before. Each caption says what the image shows and what to look at, and is also its alt text.
+Show each state the change alters. When the change means to leave the screen as it was, such as a refactor or a migration, show at most two pairs, of the screens most likely to break, and say the rest matched; every other screenshot goes in the QA report artifact. Lay them out as a table, one row for each state, with the columns caption, before and after, or caption and screenshot when there is no before. Each caption says what the image shows and what to look at, and is also its alt text.
 
 Local paths render nowhere but your machine, so each image is uploaded with the body. Save the body file in the folder that holds the screenshots and write each image as `![caption](./<name>.png)`.
 
-**Execution** is the evidence when nothing shows on screen: the test that fails before and passes after, in pseudocode, or the command output that changed.
+**Execution** is the evidence when nothing shows on screen: the test that fails before and passes after, in pseudocode, or the command output that changed. Leave out checks that CI runs on the PR, such as the typecheck, lint and test suite: the PR shows them.
 
-**Artifacts** hold the reports written about this change that are too long for the body. When `gather.ts` reports `artifacts`, publish each one on the PR (step 4) and link it from this section as `[<what it shows>](artifact:<name>)`; the body keeps only the screenshots and lines a reviewer needs at a glance. Each report is for the same reviewer as the body, so the road there stays out of it too. Without the extension, put a short summary of each report here instead.
+**Artifacts** hold the reports written about this change that are too long for the body. When `gather.ts` reports `artifacts`, publish each one on the PR (step 4) and link it from this section as `[<what it shows>](artifact:<name>)`; the body keeps only the screenshots and lines a reviewer needs at a glance, such as one line on what a QA run covered and what it could not check, never its table of scenarios. Each report is for the same reviewer as the body, so the road there stays out of it too. Without the extension, put a short summary of each report here instead.
 
 An artifact is a Markdown document, with images attached, or an HTML page:
 
