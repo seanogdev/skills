@@ -108,7 +108,7 @@ const OLD_SUMMARIES_KEYS = ['review-bullets', 'review-bullets-2'];
 const SINCE_LABEL = 'Since your review';
 const ABOUT_LABEL = 'Summary';
 const SUMMARY_SYSTEM =
-  'You summarise a GitHub pull request for a reviewer. Write plain lines of at most 10 words each, with no bullet, label or other markdown. If the input has a "Since your last review" section, write two lines: first what changed since that review ("No code changes" when the section is empty), then what the PR is about. Otherwise write one line: what the PR is about. No preamble.';
+  'You summarise a GitHub pull request for a reviewer. Write plain lines, each short enough to fit on one row of a narrow side pane, with no bullet, label or other markdown. If the input has a "Since your last review" section, write two lines: first what changed since that review ("No code changes" when the section is empty), then what the PR is about. Otherwise write one line: what the PR is about. No preamble.';
 
 export function parseColour(value?: string) {
   return /^#[0-9a-f]{6}$/iu.test(value?.trim() ?? '') ? value!.trim().toLowerCase() : undefined;
