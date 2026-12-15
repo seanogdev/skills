@@ -1,8 +1,8 @@
 ---
 name: ssimplify
-description: Review your complete body of work for reuse, simplification, subtraction, efficiency, altitude, leftovers and shortcuts, then apply the fixes that fit the codebase's architecture, or with `--review` post them as comments on the PR instead. Use when the user asks to simplify or clean up finished work, or another skill hands over its finished work for a cleanup pass. Quality only, not a bug hunt.
+description: Review your complete body of work, or one area of a codebase, for reuse, simplification, subtraction, efficiency, altitude, leftovers and shortcuts, then apply the fixes that fit the codebase's architecture, or with `--review` post them as comments on the PR instead. Use when the user asks to simplify or clean up finished work, points at an area of the code to simplify or shrink, or another skill hands over its finished work for a cleanup pass. Quality only, not a bug hunt.
 license: MIT
-argument-hint: '[PR, branch, or path to review instead of the current branch] [--review, to post the findings on the PR instead of applying them]'
+argument-hint: '[PR, branch, or path to review instead of the current branch] [--area <path, module or feature>] [--review, to post the findings on the PR instead of applying them]'
 metadata:
   credits:
     - skill: simplify
@@ -14,7 +14,9 @@ Review your complete body of work, find the missed opportunities for simplicity,
 
 You are improving quality, not hunting for bugs. A correctness bug you happen to see goes in the summary as a note; leave fixing it to a separate review.
 
-Each `scripts/` path below is relative to the directory that holds this file. Expand it to a full path before you use it.
+Each `scripts/` and `references/` path below is relative to the directory that holds this file. Expand it to a full path before you use it.
+
+When the arguments include `--area`, simplify that area of the codebase as it stands: read `references/area.md` and follow it in place of Phase 0 and Phase 2.
 
 ## Phase 0: Gather the body of work
 
