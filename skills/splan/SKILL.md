@@ -63,7 +63,7 @@ When the user pushes back on a proposal, take it they stopped reading there. The
 
 ## Done
 
-The plan is done when the frontier is empty: no decision is still open and every fact is looked up. Then ask the user to reply `go` if the plan is shared, and change code only once they do.
+The plan is done when the frontier is empty: no decision is still open and every fact is looked up. Then ask the user to reply `go` if the plan is shared, and change code only once they do. On `go`, load `sbuild` with your harness's skill tool and build the plan with it; when it is not installed, build the plan yourself.
 
 ## Where the round goes
 

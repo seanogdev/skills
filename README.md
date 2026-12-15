@@ -65,7 +65,7 @@ flowchart LR
   click stidy href "https://github.com/seanogdev/skills/blob/main/skills/stidy/SKILL.md" "stidy" _blank
 ```
 
-`sbuild` hands its work to `ssimplify` and then `sship`, and `sship` runs `sfix` each time a check fails, a conflict appears or a comment lands. Run `sconflict` yourself whenever a branch hits conflicts, and `scopy` whenever you paste into chat.
+`splan` hands its plan to `sbuild` on `go`, `sbuild` hands its work to `ssimplify` and then `sship`, and `sship` runs `sfix` each time a check fails, a conflict appears or a comment lands. Run `sconflict` yourself whenever a branch hits conflicts, and `scopy` whenever you paste into chat.
 
 ## 📦 Install
 
@@ -140,7 +140,7 @@ Your agent started coding before you'd agreed on what to build. `splan` turns ev
 
 The plan is agreed and now it needs building. `sbuild` builds from the plan, a ticket or a prompt, test-first at the seams the plan names, and commits in small steps. Then it runs `ssimplify` to clear out what it left behind, and `sship` to take it to a pull request that only waits on a person.
 
-**Try:** `/sbuild` after `/splan` agrees the plan
+**Try:** reply `go` once `/splan` agrees the plan, or `/sbuild <ticket>`
 
 ### 🔍 [sreview](skills/sreview/SKILL.md)
 
