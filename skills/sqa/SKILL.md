@@ -18,7 +18,7 @@ metadata:
 
 QA proves behaviour by observing the running app. Tests passing, a clean typecheck and a page that opens are not proof: a scenario passes only on an observed result.
 
-Each `references/` path below is relative to the directory that holds this file. Keep evidence in one directory from `mktemp -d`, called `$DIR` below, and keep it until the user is done with it.
+Each `references/` and `scripts/` path below is relative to the directory that holds this file. Keep evidence in one directory from `mktemp -d`, called `$DIR` below, and keep it until the user is done with it.
 
 ## Phase 1: Target
 
@@ -108,7 +108,7 @@ For any other target, offer to post the report where the user says: an issue, a 
 
 Clean up whether the run passed, failed or stopped early:
 
-- Close every browser session whose name starts with `sqa-`, including any a subagent left open.
+- Run `node scripts/cleanup.ts` with `agent-browser`: it closes every session named `sqa-*`, including any a subagent left open. With another browser tool, close each session you opened.
 - Stop every server you started, and remove every worktree you made. Leave the user's own servers running.
 - Put back every app setting you changed, such as a theme or a flag override, and undo every temporary code change.
 - List in the report the data you created, and keep the evidence directory.

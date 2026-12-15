@@ -41,7 +41,3 @@ agent-browser --session sqa-<name> record start <dir>/<bug>.webm
 ```
 
 Then drive the steps with a one-second wait between actions and two seconds before the end state, so a person can follow. While recording, use `type`, which shows each key, rather than `fill`. Finish with `record stop`.
-
-## Clean up
-
-`close` ends one session. `session list` shows what is still open.
