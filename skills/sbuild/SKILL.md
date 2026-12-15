@@ -1,8 +1,7 @@
 ---
 name: sbuild
-description: Build a change from an agreed plan, a ticket or a prompt, test-first, in small commits, then simplify it with ssimplify and ship it with sship.
+description: Build a change from an agreed plan, a ticket or a prompt, test-first, in small commits, then simplify it with ssimplify and ship it with sship. Use when the user replies go to a plan agreed with splan, or asks for sbuild.
 license: MIT
-disable-model-invocation: true
 argument-hint: '[ticket, issue or task link | what to build]'
 metadata:
   credits:
