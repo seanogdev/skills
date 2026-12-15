@@ -41,6 +41,9 @@ Commit to the current branch in small commits that each do one thing. If the cur
 
 ## 4. Simplify, then ship
 
-Run `ssimplify` on the work, and commit its fixes on top. Then run `sship`, which reviews, pushes, opens the pull request and works the feedback until only a person's review is left.
+Run each in a subagent with a fresh context when your harness has them, so the build's context does not ride along through every later turn. Give each subagent the absolute path of the checkout and the branch, since its working directory can reset between commands, and have it load the skill itself. Without subagents, run them here.
+
+1. **`ssimplify`**: its subagent has none of this conversation, so the brief carries the history `ssimplify` asks for: each approach you tried and dropped, each workaround, each check you loosened and everything you deferred. It commits its fixes on top and returns its summary.
+2. **`sship`**: it reviews, pushes, opens the pull request and works the feedback until only a person's review is left. The brief carries the brief from step 1, for the pull request body. It stops at `ready`, `done`, `stop` or `park`, or at a question only the user can answer, and returns its report. Put a question to the user, then send the answer back to the same subagent.
 
 Report the brief you built from, each seam and its tests, what `ssimplify` changed, and `sship`'s report.
