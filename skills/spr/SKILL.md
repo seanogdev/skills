@@ -135,7 +135,7 @@ Concrete evidence that the change works, before and after.
 
 Show each state the change alters. When the change means to leave the screen as it was, such as a refactor or a migration, show only the screens most likely to break, and say the rest matched; every other screenshot goes in the QA report artifact. Lay them out as a table, one row for each state, with the columns caption, before and after, or caption and screenshot when there is no before. Each caption says what the image shows and what to look at, and is also its alt text.
 
-Local paths render nowhere but your machine, so each image is uploaded with the body. Save the body file in the folder that holds the screenshots and write each image as `![caption](./<name>.png)`.
+Local paths render nowhere but your machine, so each image is uploaded with the body. Save the body file in the folder that holds the screenshots and write each image as `![caption](./<name>.png)`. Screenshots you take, and the body file, go in a folder that gets cleaned up without you, under the temporary directory your harness gives the session or from `mktemp -d`, by absolute path: a relative path lands in the checkout.
 
 **Execution** is the evidence when nothing shows on screen: the test that fails before and passes after, in pseudocode, or the command output that changed. Leave out checks that CI runs on the PR, such as the typecheck, lint and test suite: the PR shows them.
 
