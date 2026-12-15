@@ -61,9 +61,9 @@ It prints the `range` to review, `since` and `rounds` so far. The first review c
 
 Then review `range`, and only `range`, with `sreview`, in a subagent with a fresh context when your harness has one, so the reviewer is not the one who wrote the change; without one, read `sreview` again and run it yourself as a separate pass. Tell it to review only `git diff <range>`, with a `':!<path>'` pathspec for each lockfile and generated file, and to report without posting. A conflict marker the diff removes is the author's resolution of a conflict. Run it on every round, also for a small change: `range` makes a later round smaller, not lighter.
 
-Record the result before you commit or change anything. `ship.ts` refuses a result for a diff other than the one that `ship.ts review` printed.
+Record the result before you commit or change anything, except the nit fixes of a clean round. `ship.ts` refuses a result for a diff other than the one that `ship.ts review` printed.
 
-- No defects: `ship.ts review --clean`. A round with no blocking finding, whose suggestions are only nits (wording, naming, or a style point that no written rule asks for) and pre-existing points, is clean. Fix the nits that make the change better, and decline the rest with a reason in the report. The next round reviews only those fixes.
+- No defects: a round with no blocking finding, whose suggestions are only nits (wording, naming, or a style point that no written rule asks for) and pre-existing points, is clean. Fix and commit the nits that make the change better, decline the rest with a reason in the report, then run `ship.ts review --clean`, with `--nits` when you committed nit fixes: they get no round of their own.
 - Defects to fix before the push: `ship.ts review --found <n>`, with `n` the number of defects, then take them through `sfix` as findings already in the session. Fix the nits that came with them in the same pass.
 
 Both record `HEAD` as the commit that the next review starts from.

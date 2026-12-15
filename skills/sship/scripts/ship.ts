@@ -5,7 +5,7 @@
 //   ship.ts next [base] [--skip-local-review] [--review-rounds <n>] [--skip-qa] [--qa-lines <n>]
 //                                                       the phase to do now, as JSON; exit 10 act, 20 wait, 0 end
 //   ship.ts publish <base> [--title <t> --body-file <f> [--attach <file#alt>]...] push, open or edit the PR, wait for GitHub to show HEAD
-//   ship.ts review [base] [--clean | --found <n>]       the range to review; record the result
+//   ship.ts review [base] [--clean [--nits] | --found <n>]  the range to review; record the result
 //   ship.ts qa [base]                                   record that a QA session started on HEAD
 //   ship.ts watch [base] [interval] [loop options]      poll GitHub until the phase is no longer watch; exit 0
 //   ship.ts worktree <PR> [--path <dir>]                the checkout of an open PR's branch, reused or added
@@ -420,28 +420,35 @@ async function recordReview(
   console.log(JSON.stringify({ clean, diffId: diff, head, rounds: updated.rounds }));
 }
 
-function reviewResult(clean: boolean | undefined, found: string | undefined): boolean | undefined {
+function reviewResult(clean: boolean | undefined, found: string | undefined, nits: boolean): boolean | undefined {
+  if (nits && !clean) die('--nits goes with --clean');
   if (!clean && found === undefined) return undefined;
   const n = Number(found ?? 0);
   if (clean === (found !== undefined) || !Number.isInteger(n) || n < 0) die('give either --clean or --found <number>');
   return clean || n === 0;
 }
 
+// --nits: the commits since the clean review fix only its nits, so they need no round of their own.
+function checkRecordable(facts: Facts, nits: boolean): void {
+  if (nits && facts.unheld > 0) die('commit the nit fixes before you record them');
+  if (facts.review.pending === facts.diffId || (nits && facts.review.pending !== null)) return;
+  die('this diff was not sent to a reviewer: run ship.ts review, review its range, then record the result');
+}
+
 async function review(args: string[]): Promise<void> {
   const { values, positionals } = parseArgs({
     allowPositionals: true,
     args,
-    options: { clean: { type: 'boolean' }, found: { type: 'string' } },
+    options: { clean: { type: 'boolean' }, found: { type: 'string' }, nits: { type: 'boolean' } },
   });
-  const result = reviewResult(values.clean, values.found);
+  const nits = values.nits === true;
+  const result = reviewResult(values.clean, values.found, nits);
   const g = await gather(positionals[0]);
   const { facts, record } = g;
   if (!record) die('no branch to review: run next');
   if (facts.diffId === '') die('the branch has no diff from the base');
   if (result !== undefined) {
-    if (facts.review.pending !== facts.diffId) {
-      die('this diff was not sent to a reviewer: run ship.ts review, review its range, then record the result');
-    }
+    checkRecordable(facts, nits);
     await recordReview(record, facts.review, { clean: result, diffId: facts.diffId });
     return;
   }

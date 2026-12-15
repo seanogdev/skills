@@ -702,3 +702,32 @@ test('ship.ts worktree refuses a closed PR, a fork and a PR in another repositor
     s.done();
   }
 });
+
+test('ship.ts review --clean --nits records the nit fixes after a clean review, so next asks for no new round', () => {
+  const s = sandbox();
+  const gh = fakeGh([
+    { code: 1, match: ['pr', 'view'], stderr: 'no pull requests found for branch "feature"' },
+    { match: ['repo', 'view'], stdout: 'o/r' },
+  ]);
+  const cache = mkdtempSync(path.join(tmpdir(), 'ship-cache-'));
+  const env = { ...gh.env, XDG_CACHE_HOME: cache };
+  function ship(...args: string[]) {
+    return spawnSync('node', [SHIP, ...args, 'main'], { encoding: 'utf8', env });
+  }
+  try {
+    writeFileSync('.git/info/exclude', 'origin.git\n');
+    s.commit('b.txt', 'b\n');
+    assert.equal(ship('review').status, 0);
+    s.commit('b.txt', 'b, nit fixed\n');
+    assert.match(ship('review', '--clean').stderr, /not sent to a reviewer/u);
+    assert.match(ship('review', '--found', '1', '--nits').stderr, /--nits goes with --clean/u);
+    const nits = ship('review', '--clean', '--nits');
+    assert.equal(nits.status, 0, nits.stderr);
+    const next = JSON.parse(ship('next').stdout) as { phase: string };
+    assert.notEqual(next.phase, 'review');
+  } finally {
+    gh.cleanup();
+    rmSync(cache, { force: true, recursive: true });
+    s.done();
+  }
+});
