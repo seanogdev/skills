@@ -46,7 +46,7 @@ Then write these down:
 - **Architecture brief**: how the codebase is built where the change touches it. Read `AGENTS.md`, `CLAUDE.md`, `CONTRIBUTING`, `REVIEW.md`, any architecture notes, and the neighbouring code of every changed module. Record the layers, where each kind of logic lives, and the established patterns for errors, state, data access, naming and tests, with a file cited for each.
 - **Reader**: who reads the review. For someone else's code, the user's note about the author, or failing that their merged-PR count here (`authorMergedPRs`): a newcomer to the codebase gets the repo context behind each finding spelt out, a regular gets it named. For the user's own code, write tersely.
 
-When your caller gives you a brief file, read the intent and the architecture brief from it, add only what this diff needs that it lacks, and write what you add back to it.
+When your caller gives you a brief file, an earlier round of review wrote what it holds: read the intent and the architecture brief from it, add only what this diff needs that it lacks, and write what you add back to it. When it is empty, write yours to it. When the caller wrote or shipped the change, build the intent and the brief from the sources above, not from its account of what the change does or why it is built this way: that account would lead the review.
 
 Phase 1 is done when you hold the full diff, the intent, the settled points, the earlier review if any, the history, the architecture brief and the reader.
 
