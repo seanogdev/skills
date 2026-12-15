@@ -12,7 +12,8 @@ skill so it works on any machine:
   `sfix`, and `sbuild` hands its finished work to `ssimplify`, then `sship`. Each stops and tells
   the user when a skill it hands to is missing.
 - `license: MIT` in every `SKILL.md` frontmatter.
-- Credit the skill or author a skill draws on under `metadata.credits` in its frontmatter. A
+- Credit the skill or author a skill draws on under `metadata.credits` in its frontmatter, as
+  `skill`, `author`, optional `organisation` and `url`, a list when there is more than one. A
   `CREDITS.md` would install with the skill as one more file.
 - `.claude/skills/` holds skills for maintaining this repo, not for publishing. They may name a skill
   under `skills/`, since they exist to change it.
