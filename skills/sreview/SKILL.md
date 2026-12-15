@@ -27,7 +27,7 @@ Each `scripts/` and `references/` path below is relative to the directory that h
 
 1. Read the arguments: one or more PRs (number or URL), a branch, or nothing, which means the current branch plus its uncommitted and untracked changes. Any other text is a note about the author or what to focus on.
 2. With several PRs, run every phase once per PR and write one report each. A finding that spans them goes on the newest and names the other.
-3. Decide whose code it is. For a PR, `fetch.ts` returns `mine`. For a branch, it is the user's when every commit's author email (`git log --format=%ae <default-branch>..<branch>`) is `git config user.email`.
+3. Decide whose code it is: `mine` in what `fetch.ts` (a PR) or `work.ts` (a branch) returns in Phase 1.
 
 ## Phase 1: Gather
 
@@ -35,7 +35,7 @@ For a PR, run `node scripts/fetch.ts <PR> > "$DIR/fetch.json"`. It returns the P
 
 Work in a checkout of the PR's repo; when the current directory is not one, clone it into `$DIR` with `gh repo clone <repo> "$DIR/repo" -- --filter=blob:none`. Fetch both ends from the remote that points at the repo (`git remote -v`): `git fetch <remote> <baseOid> <headOid>`. Read the change as `git diff <baseOid>...<headOid>`, whole files as `git show <headOid>:<path>`, and search the head with `git grep <pattern> <headOid>`. Stay on the branch you found the checkout on.
 
-For a branch, read `git diff <default-branch>...<branch>`; for the current branch add `git diff HEAD` and read every untracked file in `git status --porcelain`.
+For a branch, run `node scripts/work.ts "$DIR" [<branch>] > "$DIR/work.json"`, with no branch for the current one. It writes the diff against the default branch to `committed.diff`, and for the current branch its uncommitted changes to `uncommitted.diff` and its `untracked` files to the list; read all three.
 
 Then write these down:
 
