@@ -1,7 +1,7 @@
 /* eslint-disable import/no-relative-parent-imports -- tests live outside the skill folder */
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
@@ -55,8 +55,8 @@ function sandbox() {
   };
 }
 
-test('ssimplify and sreview carry the same work.ts', () => {
-  for (const name of ['work.ts']) {
+test('ssimplify and sreview carry the same work.ts and post.ts', () => {
+  for (const name of ['work.ts', 'post.ts']) {
     assert.equal(readFileSync(script('ssimplify', name), 'utf8'), readFileSync(script('sreview', name), 'utf8'), name);
   }
 });
@@ -173,6 +173,42 @@ test('work.ts reads a PR through gh and names its head for post.ts', () => {
     };
     assert.deepEqual([out.repo, out.number, out.headOid], ['o/r', 7, 'abc']);
     assert.match(readFileSync(out.committed, 'utf8'), /diff --git/u);
+  } finally {
+    gh.cleanup();
+    s.done();
+  }
+});
+
+test('ssimplify post.ts moves a comment off the diff into the body of the review it would post', () => {
+  const s = sandbox();
+  const gh = fakeGh([
+    { match: ['.head.sha'], stdout: 'abc' },
+    { match: ['/files'], stdout: JSON.stringify({ filename: 'a.ts', patch: '@@ -1,1 +1,2 @@\n a\n+b' }) },
+  ]);
+  try {
+    mkdirSync(s.out);
+    const pr = path.join(s.out, 'work.json');
+    writeFileSync(pr, JSON.stringify({ headOid: 'abc', number: 7, repo: 'o/r' }));
+    const draft = {
+      body: 'Two points.',
+      comments: [
+        { body: 'Inline.', line: 2, path: 'a.ts' },
+        { body: 'Off the diff.', line: 9, path: 'a.ts' },
+      ],
+    };
+    const run = spawnSync('node', [script('ssimplify', 'post.ts'), '--dry-run', pr], {
+      encoding: 'utf8',
+      env: gh.env,
+      input: JSON.stringify(draft),
+    });
+    assert.equal(run.status, 0, run.stderr);
+    const review = JSON.parse(run.stdout) as { body: string; comments: { line: number }[]; commit_id: string };
+    assert.deepEqual(
+      review.comments.map((c) => c.line),
+      [2],
+    );
+    assert.match(review.body, /a\.ts:9/u);
+    assert.equal(review.commit_id, 'abc');
   } finally {
     gh.cleanup();
     s.done();

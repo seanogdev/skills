@@ -1,7 +1,8 @@
 #!/usr/bin/env node
-// Post an approved draft as one COMMENT review on the PR fetch.ts read. Comments on lines outside the
-// diff move into the review body, since GitHub rejects the whole review over one bad anchor.
-// Usage: post.ts [--dry-run] <fetch.json> < draft.json   (--dry-run prints the review instead of posting it)
+// Post an approved draft as one COMMENT review on the PR that pr.json names, as fetch.ts or work.ts wrote it.
+// Comments on lines outside the diff move into the review body, since GitHub rejects the whole review over one
+// bad anchor.
+// Usage: post.ts [--dry-run] <pr.json> < draft.json   (--dry-run prints the review instead of posting it)
 
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -27,26 +28,26 @@ function die(message: string): never {
 try {
   const args = process.argv.slice(2);
   const dryRun = args.includes('--dry-run');
-  const fetchPath = args.find((arg) => arg !== '--dry-run');
-  if (fetchPath === undefined || fetchPath === '-h' || fetchPath === '--help') {
-    console.error('usage: post.ts [--dry-run] <fetch.json> < draft.json');
+  const prPath = args.find((arg) => arg !== '--dry-run');
+  if (prPath === undefined || prPath === '-h' || prPath === '--help') {
+    console.error('usage: post.ts [--dry-run] <pr.json> < draft.json');
     process.exit(2);
   }
 
-  const fetched = JSON.parse(readFileSync(fetchPath, 'utf8')) as { repo: string; number: number; headOid: string };
+  const read = JSON.parse(readFileSync(prPath, 'utf8')) as { repo: string; number: number; headOid: string };
   const draft = JSON.parse(readFileSync(0, 'utf8')) as Draft;
   const errors = draftErrors(draft);
   if (errors.length > 0)
     die(`nothing posted. Fix these, then rerun:\n${errors.map((error) => `- ${error}`).join('\n')}`);
 
-  const pull = `repos/${fetched.repo}/pulls/${fetched.number}`;
+  const pull = `repos/${read.repo}/pulls/${read.number}`;
   const [head, listing] = await Promise.all([
     gh(['api', pull, '--jq', '.head.sha']),
     gh(['api', '--paginate', `${pull}/files`, '--jq', '.[] | {filename, patch} | tojson']),
   ]);
-  if (head !== fetched.headOid) {
+  if (head !== read.headOid) {
     die(
-      `nothing posted: the PR moved from ${fetched.headOid} to ${head} since fetch.ts read it. Review the new commits first.`,
+      `nothing posted: the PR moved from ${read.headOid} to ${head} since it was read. Review the new commits first.`,
     );
   }
 

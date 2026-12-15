@@ -26,6 +26,130 @@ export function errText(error: unknown): string {
   return (x.stderr || x.stdout || x.message || String(error)).trim().split('\n')[0];
 }
 
+export type Side = 'LEFT' | 'RIGHT';
+
+// For each side, the lines GitHub accepts a comment on, mapped to the hunk they sit in.
+export type Commentable = Record<Side, Map<number, number>>;
+
+const HUNK = /^@@ -(?<left>\d+)(?:,\d+)? \+(?<right>\d+)(?:,\d+)? @@/u;
+
+// Which sides a line of a hunk's body sits on: context lines are on both.
+function sidesOf(line: string): { left: boolean; right: boolean } {
+  return { left: line.startsWith('-') || line.startsWith(' '), right: line.startsWith('+') || line.startsWith(' ') };
+}
+
+export function commentableLines(patch = ''): Commentable {
+  const out: Commentable = { LEFT: new Map(), RIGHT: new Map() };
+  let hunk = -1;
+  let left = 0;
+  let right = 0;
+  for (const line of patch.split('\n')) {
+    const header = HUNK.exec(line)?.groups;
+    if (header) {
+      hunk += 1;
+      left = Number(header.left);
+      right = Number(header.right);
+    } else if (hunk >= 0) {
+      const sides = sidesOf(line);
+      if (sides.left) out.LEFT.set(left, hunk);
+      if (sides.right) out.RIGHT.set(right, hunk);
+      left += Number(sides.left);
+      right += Number(sides.right);
+    }
+  }
+  return out;
+}
+
+export interface DraftComment {
+  body: string;
+  line: number;
+  path: string;
+  side?: Side;
+  startLine?: number;
+}
+
+export interface Draft {
+  body: string;
+  comments: DraftComment[];
+}
+
+const SUGGESTION = /```suggestion/u;
+
+function isPositive(value: unknown): value is number {
+  return Number.isInteger(value) && (value as number) > 0;
+}
+
+function anchorErrors(comment: Partial<DraftComment>): string[] {
+  const rules: [boolean, string][] = [
+    [!comment.path, 'needs a path'],
+    [!isPositive(comment.line), 'needs a positive integer line'],
+    [
+      comment.startLine !== undefined && !(isPositive(comment.startLine) && comment.startLine < comment.line!),
+      'startLine must be an integer before line',
+    ],
+    [!['LEFT', 'RIGHT', undefined].includes(comment.side), 'side must be LEFT or RIGHT'],
+  ];
+  return rules.filter(([broken]) => broken).map(([, msg]) => msg);
+}
+
+function bodyErrors(comment: Partial<DraftComment>): string[] {
+  if (typeof comment.body !== 'string' || comment.body.trim() === '') return ['needs a body'];
+  return comment.side === 'LEFT' && SUGGESTION.test(comment.body)
+    ? ['a suggestion can only replace RIGHT-side lines']
+    : [];
+}
+
+export function draftErrors(draft: unknown): string[] {
+  const d = draft as Partial<Draft> | null;
+  if (typeof d?.body !== 'string' || !Array.isArray(d.comments)) {
+    return ['the draft must be { "body": string, "comments": [...] }'];
+  }
+  return d.comments.flatMap((entry: Partial<DraftComment> | null, index) => {
+    const comment = entry ?? {};
+    return [...anchorErrors(comment), ...bodyErrors(comment)].map(
+      (message) => `comment #${index} (${comment.path}:${comment.line}): ${message}`,
+    );
+  });
+}
+
+function anchored(comment: DraftComment, files: Map<string, Commentable>): boolean {
+  const side = files.get(comment.path)?.[comment.side ?? 'RIGHT'];
+  const hunk = side?.get(comment.line);
+  if (hunk === undefined) return false;
+  for (let n = comment.startLine ?? comment.line; n < comment.line; n += 1) if (side!.get(n) !== hunk) return false;
+  return true;
+}
+
+// Splits the comments into those GitHub will anchor and those it would reject the whole review for.
+export function place(
+  comments: DraftComment[],
+  files: Map<string, Commentable>,
+): { inline: DraftComment[]; moved: DraftComment[] } {
+  const inline = comments.filter((comment) => anchored(comment, files));
+  return { inline, moved: comments.filter((comment) => !inline.includes(comment)) };
+}
+
+// A moved comment keeps its place by naming it, and loses any suggestion block GitHub cannot apply there.
+export function bodyWithMoved(body: string, moved: DraftComment[]): string {
+  if (moved.length === 0) return body;
+  const items = moved.map((comment) => {
+    const where = comment.startLine === undefined ? `${comment.line}` : `${comment.startLine}-${comment.line}`;
+    const text = comment.body.replaceAll('```suggestion', '```').trim();
+    return `**\`${comment.path}:${where}\`**\n\n${text}`;
+  });
+  return [body.trim(), ...items].filter(Boolean).join('\n\n---\n\n');
+}
+
+function reviewComment(comment: DraftComment) {
+  const side = comment.side ?? 'RIGHT';
+  const range = comment.startLine === undefined ? {} : { start_line: comment.startLine, start_side: side };
+  return { body: comment.body, line: comment.line, path: comment.path, side, ...range };
+}
+
+export function reviewPayload(commit: string, body: string, inline: DraftComment[]) {
+  return { body, comments: inline.map((comment) => reviewComment(comment)), commit_id: commit, event: 'COMMENT' };
+}
+
 export async function git(args: string[], { raw = false } = {}): Promise<string> {
   const { stdout } = await run('git', args, { maxBuffer: 64 * 1024 * 1024 });
   return raw ? stdout : stdout.trim();
