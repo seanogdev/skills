@@ -41,12 +41,15 @@ Write the test plan before driving anything. Each scenario has:
 - **Setup**: the data, account, flag and viewport it needs, concrete enough that a stranger could run it.
 - **Steps**: the user's path, through the UI the user touches.
 - **Expected**: the observable result, and the side effect that proves it stuck.
+- **Calls**: how the browser drives it, as the `batch` calls you will send. Take selectors from the source, such as visible text, labels, roles and test ids, so a step needs no snapshot to find its target. Mark the points where the next step depends on what the page shows; only those get a `snapshot`.
 
 Cover the success, cancel, error, empty and persistence paths the surface can reach, and every variant behind a flag, setting or other gate. Low-risk areas get the happy path and one edge; high-risk areas get every path.
 
 A missing precondition is setup, not a block. Plan to create the missing data (the records the state needs and the links between them); turn a flag on through the app's own override mechanism, or a gate through its setting, and put it back after; reach a mode or variant no screen uses through whatever renders it (a playground route, a story, a setting). When none of those reaches the path, make a temporary code change in the checkout under test that forces it: hardcode the flag, stub the response, skip the guard. Never commit it, undo exactly your own edit afterwards (not a checkout of the file, which loses the user's uncommitted work), and name in the report each scenario that ran on changed code. A scenario is **blocked** only when its path stays out of reach after that setup, for example when it needs credentials only the user has or code in an app that is not running. A blocked scenario names the setup tried, and the plan covers the closest real path in its place.
 
 Create, change and delete data freely only on a local or test install whose data is disposable. On any other install, list the scenarios that write data and ask the user before you run them.
+
+Order the scenarios so each starts from the state the last one left, and group them by page and setup, so a login, a navigation or a data setup runs once per group rather than once per scenario. Plan each before and after pair as one call.
 
 Phase 2 is done when every part of the surface maps to a scenario or a named reason it cannot be tested.
 
