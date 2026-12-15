@@ -78,7 +78,7 @@ Both record `HEAD` as the commit that the next review starts from.
 
 ```bash
 node <skill-folder>/scripts/ship.ts qa
-claude --bg -n qa-<number> 'Run /sqa on <url>, then /spr <url> with its report and screenshots. When a scenario fails, run /sfix with the QA report as the feedback, then /sship <url>.'
+claude --bg -n qa-<number> 'Run /sqa on <url>. When every scenario passes, run /spr <url> with its report and screenshots; when one fails, run /sfix with the QA report as the feedback, then /sship <url>.'
 ```
 
 Run the second command from the checkout. Without a harness that starts a session, give the user that command to run.
