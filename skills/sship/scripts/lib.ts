@@ -293,7 +293,7 @@ export interface ReviewRecord {
   // The diffId that `ship.ts review` last printed: a result is recorded only for the diff that a reviewer saw.
   pending: string | null;
   rounds: number;
-  // The commit a QA session was started on: a pull request gets one.
+  // The commit QA started on: a pull request gets one QA run.
   qa: string | null;
 }
 
@@ -478,7 +478,7 @@ const PR_RULES: Rule<PrFacts>[] = [
       : undefined,
   (facts) =>
     !facts.skipQa && facts.review.qa === null && facts.changedLines >= (facts.qaLines ?? QA_LINES)
-      ? act('qa', `${facts.changedLines} changed lines and no QA yet: QA it in a new session`)
+      ? act('qa', `${facts.changedLines} changed lines and no QA yet: QA it in a subagent`)
       : undefined,
 ];
 

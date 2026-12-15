@@ -6,7 +6,7 @@
 //                                                       the phase to do now, as JSON; exit 10 act, 20 wait, 0 end
 //   ship.ts publish <base> [--title <t> --body-file <f> [--attach <file#alt>]...] push, open or edit the PR, wait for GitHub to show HEAD
 //   ship.ts review [base] [--clean [--nits] | --found <n>]  the range to review; record the result
-//   ship.ts qa [base]                                   record that a QA session started on HEAD
+//   ship.ts qa [base]                                   record that QA started on HEAD
 //   ship.ts watch [base] [interval] [loop options]      poll GitHub until the phase is no longer watch; exit 0
 //   ship.ts worktree <PR> [--path <dir>]                the checkout of an open PR's branch, reused or added
 
