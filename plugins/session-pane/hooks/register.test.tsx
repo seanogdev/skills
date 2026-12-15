@@ -716,6 +716,7 @@ test('the skills shown follow the branch and the PR', () => {
     'sperf',
     'sqa',
     'sship',
+    'spr',
     'sfix',
     'stidy',
   ]);
@@ -726,6 +727,7 @@ test('the skills shown follow the branch and the PR', () => {
     'sperf',
     'sqa',
     'sship',
+    'spr',
     'sfix',
     'sconflict',
     'stidy',
@@ -737,6 +739,7 @@ test('the skills shown follow the branch and the PR', () => {
     'sperf',
     'sqa',
     'sship',
+    'spr',
     'sfix',
     'stidy',
   ]);
