@@ -73,7 +73,7 @@ Zero findings is a valid result.
 
 ## Phase 3: Challenge
 
-Wait for every lens. Then test each finding yourself, against the source and not the lens's account of it:
+When you ran the lenses yourself, test each finding this way as you write it down, and do only step 5 and the severities here. Otherwise wait for every lens, then test each finding yourself, against the source and not the lens's account of it:
 
 1. Read the whole file and the callers, and find the mechanism. Drop a finding whose mechanism you cannot trace.
 2. Look for what disproves it: a guard, a type, a test, a settled point, a repo doc that chose this on purpose. Drop it when one holds.
