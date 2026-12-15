@@ -1,8 +1,8 @@
 ---
 name: sship
-description: Take this branch from uncommitted work to a GitHub pull request that only waits on a person, and stay with it until it gets there. Commit, simplify, review and fix before anything is pushed, push, open the pull request if there is none, then wait for its checks and run sfix on every failing check, conflict and review comment that comes in. Use when the user asks to ship the branch or see a pull request through to ready, or another skill hands over finished work to ship. Never merges.
+description: Take this branch from uncommitted work to a GitHub pull request that only waits on a person, and stay with it until it gets there. Commit, simplify, review and fix before anything is pushed, push, open the pull request if there is none, then wait for its checks and run sfix on every failing check, conflict and review comment that comes in, and hand a big change to QA in a new session. Use when the user asks to ship the branch or see a pull request through to ready, or another skill hands over finished work to ship. Never merges.
 license: MIT
-argument-hint: '[base branch | PR number | PR URL] [--skip-local-review] [--review-rounds <n>]'
+argument-hint: '[base branch | PR number | PR URL] [--skip-local-review] [--review-rounds <n>] [--skip-qa] [--qa-lines <n>]'
 ---
 
 Take the work on this branch from the working tree to a pull request that a person can merge. The person merges. You never do.
@@ -31,7 +31,7 @@ It prints JSON with the `phase` to do now, the `reason`, and the facts that the 
 
 Do the phase that it names, then run `next` again. Never pick a phase yourself. Between phases, tell the user in one line what changed and what you did.
 
-Pass the base branch from `$ARGUMENTS` until the pull request exists. After that the pull request gives the base. Pass the options in `$ARGUMENTS` to every `next` and `watch`. `--skip-local-review` takes out the review phase, so the pull request's checks and reviewers are its only review. `--review-rounds <n>` sets how many review rounds run without a clean result before the loop parks (default 3); on an open pull request, at most 2 run before it pushes.
+Pass the base branch from `$ARGUMENTS` until the pull request exists. After that the pull request gives the base. Pass the options in `$ARGUMENTS` to every `next` and `watch`. `--skip-local-review` takes out the review phase, so the pull request's checks and reviewers are its only review. `--review-rounds <n>` sets how many review rounds run without a clean result before the loop parks (default 3); on an open pull request, at most 2 run before it pushes. `--skip-qa` takes out the qa phase, and `--qa-lines <n>` sets how many changed lines, lockfiles left out, make a change big enough for QA (default 200).
 
 ## Phases
 
@@ -72,7 +72,16 @@ Both record `HEAD` as the commit that the next review starts from.
 
 **address**: run `sfix` on the pull request. `reason` says what it is for: a conflict, failing checks, or comments and threads with no reply from you. Commit the fixes and stop before you push them: `next` reviews them locally, pushes them, then comes back here to post the replies. When the fixes are already pushed, post the replies.
 
-**watch**: checks are still running. Run `ship.ts watch` in the background, so that the session stays free and you get notified when it exits. Run one for each pull request: stop an earlier one before you start another. It exits 0 for every phase, so read the phase from its JSON. It polls GitHub each minute and prints the same JSON as `next` once the phase changes. A workflow run that GitHub has queued but not started counts as a running check. Just after a push, before any check has run, it waits up to 10 minutes for checks to start, so a push that CI has not picked up yet does not read as passing; a repository with no CI reaches `ready` after that. It gives up 3 hours after the last push. It waits only on checks: once they finish and only a reviewer's answer is left, it exits with `ready` at once, because a review can take days. It reads only GitHub, so the worktree can go while it runs. When a later phase needs a change, check out the branch again first. If it fails, fix a local cause such as an expired `gh` sign-in and start it again. When you run as a subagent, wait for `watch` inside your run instead of in the background: a subagent's run ends when it stops working, and nothing reaches it after that.
+**watch**: checks are still running. Run `ship.ts watch` in the background, so that the session stays free and you get notified when it exits. Run one for each pull request: stop an earlier one before you start another. It exits 0 for every phase, so read the phase from its JSON. It polls GitHub each minute and prints the same JSON as `next` once the phase changes. A workflow run that GitHub has queued but not started counts as a running check. Just after a push, before any check has run, it waits up to 10 minutes for checks to start, so a push that CI has not picked up yet does not read as passing; a repository with no CI reaches `ready` after that. It gives up 3 hours after the last push. It waits only on checks: once they finish and only a reviewer's answer is left, it exits at once, with `qa` or `ready`, because a review can take days. It reads only GitHub, so the worktree can go while it runs. When a later phase needs a change, check out the branch again first. If it fails, fix a local cause such as an expired `gh` sign-in and start it again. When you run as a subagent, wait for `watch` inside your run instead of in the background: a subagent's run ends when it stops working, and nothing reaches it after that.
+
+**qa**: the review is clean, the checks pass, and the branch changes at least `--qa-lines` lines (`changedLines`). QA it in a new session, so it starts from the pull request with none of this session's context. Run `ship.ts qa` first: it records that QA started, so a later run of the loop, the QA session's own included, does not start another. When the diff changes nothing that a running app shows, such as a script, a library or docs, run `ship.ts qa` and start no session.
+
+```bash
+node <skill-folder>/scripts/ship.ts qa
+claude --bg -n qa-<number> 'Run /sqa on <url>. When a scenario fails, run /sfix with the QA report as the feedback, then /sship <url>.'
+```
+
+Run the second command from the checkout. Without a harness that starts a session, give the user that command to run.
 
 **park**: before the pull request exists, the review has run `reviewRounds` times without a clean result. Show the user the findings that keep coming back and ask how to go on. To accept the change as it is, run `ship.ts review`, then `ship.ts review --clean`.
 
@@ -93,5 +102,6 @@ Tell the user:
 
 - The pull request link, and its state: ready, merged, closed, checks still running at the deadline, or parked.
 - What each review found and what happened to each finding, in the table that `sfix` gives.
+- The QA session's name, or why the change got no QA.
 - Each phase after the first push: what changed and what you did, in one line each.
 - What still needs their call: a question to a reviewer that no one answered, with the link from `pr.unresolved`, a check that also fails on the base, or files that you left out of a commit.
