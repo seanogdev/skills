@@ -18,7 +18,7 @@ Write the body for a reviewer who was not in the session. It describes the pull 
 
 ## 1. Gather
 
-- The PR in the arguments, or the current branch's: `gh pr view <number or URL> --json title,body,baseRefName,url`. With no PR yet, the base is the default branch.
+- The PR in the arguments, or the current branch's: `gh pr view <number or URL> --json title,body,baseRefName,url 2>/dev/null`, so a gh hint on stderr stays out of the body you read. With no PR yet, the base is the default branch.
 - The whole change: `git diff <base>...HEAD` (lockfiles and generated files only by name), the commit messages, and every linked issue or ticket for the why.
 - The repository's PR template (`.github/pull_request_template.md`, `.github/PULL_REQUEST_TEMPLATE/`, `docs/`), and `GLOSSARY.md` for its domain words.
 
@@ -159,7 +159,7 @@ The blast radius is the potential impact or scope of the changes introduced by t
 
 ## 3. Update
 
-An update rewrites the body to describe the PR as it now stands, as if it were the first version. Keep what a person added that still holds, such as a note to reviewers or a ticket link. Retake a screenshot whose state the new commits change, and publish again each artifact whose report changed: the same name replaces it with a new version tied to the head commit.
+An update rewrites the body to describe the PR as it now stands, as if it were the first version. Keep what a person added that still holds, such as a note to reviewers or a ticket link. Check each note about the base, the stack or a linked PR against its current state. Retake a screenshot whose state the new commits change, and publish again each artifact whose report changed: the same name replaces it with a new version tied to the head commit.
 
 ## 4. Send
 
@@ -177,4 +177,4 @@ gh pr-artifact publish <number> '<report.md>#<name>' [--attach '<file>#<caption>
 
 Read their links with `gh pr-artifact list <number> --json name,url`, put them in the Evidence section, and send the body again with `gh pr edit <number> --body-file <file>`.
 
-Read the body back with `gh pr view <number> --json body`, and check that each image is an uploaded URL with no `./` path left.
+Read the body back with `gh pr view <number> --json body 2>/dev/null`, and check that each image is an uploaded URL with no `./` path left, and that no line of gh output, such as a `hint:`, got into it.
