@@ -725,6 +725,10 @@ test('ship.ts review --clean --nits records the nit fixes after a clean review, 
     assert.equal(nits.status, 0, nits.stderr);
     const next = JSON.parse(ship('next').stdout) as { phase: string };
     assert.notEqual(next.phase, 'review');
+    assert.equal(ship('review').status, 0);
+    assert.equal(ship('review', '--found', '1').status, 0);
+    s.commit('b.txt', 'b, defect fixed\n');
+    assert.match(ship('review', '--clean', '--nits').stderr, /not sent to a reviewer/u);
   } finally {
     gh.cleanup();
     rmSync(cache, { force: true, recursive: true });

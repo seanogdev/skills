@@ -316,8 +316,14 @@ export function addReview(
   { clean, diffId, head }: { clean: boolean; diffId: string; head: string },
 ): ReviewRecord {
   if (clean)
-    return { ...record, lastReviewedCommit: head, reviewed: [...new Set([...record.reviewed, diffId])], rounds: 0 };
-  return { ...record, lastReviewedCommit: head, rounds: record.rounds + 1 };
+    return {
+      ...record,
+      lastReviewedCommit: head,
+      pending: null,
+      reviewed: [...new Set([...record.reviewed, diffId])],
+      rounds: 0,
+    };
+  return { ...record, lastReviewedCommit: head, pending: null, rounds: record.rounds + 1 };
 }
 
 async function mergeTree(ours: string, theirs: string): Promise<string> {
