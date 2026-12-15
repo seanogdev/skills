@@ -137,7 +137,19 @@ Local paths render nowhere but your machine, so upload each image with the body.
 
 **Execution** is the evidence when nothing shows on screen: the test that fails before and passes after, in pseudocode, or the command output that changed.
 
-**Artifacts** hold the reports written about this change that are too long for the body: a QA report, a performance report, a test or coverage report. When `gh extension list` shows `pr-artifact`, publish each one on the PR (step 4) and link it from this section in one line that says what it shows; the body keeps only the screenshots and lines a reviewer needs at a glance. Each report is for the same reviewer as the body, so the road there stays out of it too. Without the extension, put a short summary of each report here instead.
+**Artifacts** hold the reports written about this change that are too long for the body. When `gh extension list` shows `pr-artifact`, publish each one on the PR (step 4) and link it from this section in one line that says what it shows; the body keeps only the screenshots and lines a reviewer needs at a glance. Each report is for the same reviewer as the body, so the road there stays out of it too. Without the extension, put a short summary of each report here instead.
+
+An artifact is a Markdown document, with images attached, or an HTML page:
+
+| Artifact                                               | Type     | Publish it when                                                     |
+| ------------------------------------------------------ | -------- | ------------------------------------------------------------------- |
+| QA report with its screenshots and videos              | Markdown | a QA run tested this change in a browser                            |
+| Performance report with its baseline and final numbers | Markdown | a performance pass measured this change                             |
+| Test results, or a benchmark run                       | Markdown | the output is longer than the few lines Evidence shows              |
+| Coverage, Lighthouse or bundle-size report             | HTML     | a tool wrote it as a page, so publish the page it wrote             |
+| Interactive prototype or diagram                       | HTML     | the reviewer needs to click through a flow a screenshot cannot show |
+
+The plan, review findings and session notes stay out: they are the road there.
 
 ### Merge Danger
 
