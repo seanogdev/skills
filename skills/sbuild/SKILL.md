@@ -4,6 +4,11 @@ description: Build a change from an agreed plan, a ticket or a prompt, test-firs
 license: MIT
 disable-model-invocation: true
 argument-hint: '[ticket, issue or task link | what to build]'
+metadata:
+  credits:
+    - skill: implement
+      author: Matt Pocock
+      url: 'https://github.com/mattpocock/skills/blob/main/skills/engineering/implement/SKILL.md'
 ---
 
 Build the change, test-first, then hand it on: `ssimplify` cleans it up and `sship` takes it to a pull request. Load each with your harness's skill tool. If either is not installed, stop before you change any code and tell the user.

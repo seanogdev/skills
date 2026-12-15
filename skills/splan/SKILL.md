@@ -3,6 +3,11 @@ name: splan
 description: Agree what to build and how before changing any code, through rounds of numbered proposals the user accepts or swaps for an alternative.
 license: MIT
 disable-model-invocation: true
+metadata:
+  credits:
+    - skill: grilling
+      author: Matt Pocock
+      url: 'https://github.com/mattpocock/skills/blob/main/skills/productivity/grilling/SKILL.md'
 ---
 
 Agree a plan with the user before you change any code. Build that agreement by writing answers, not by asking questions: every question you would ask becomes a **proposal** that carries your recommended answer.

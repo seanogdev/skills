@@ -3,6 +3,11 @@ name: ssimplify
 description: Review your complete body of work for reuse, simplification, efficiency, altitude, leftovers and shortcuts, then apply the fixes that fit the codebase's architecture, or with `--review` post them as comments on the PR instead. Use when the user asks to simplify or clean up finished work, or another skill hands over its finished work for a cleanup pass. Quality only, not a bug hunt.
 license: MIT
 argument-hint: '[PR, branch, or path to review instead of the current branch] [--review, to post the findings on the PR instead of applying them]'
+metadata:
+  credits:
+    - skill: simplify
+      author: Anthropic
+      organisation: Claude Code
 ---
 
 Review your complete body of work, find the missed opportunities for simplicity, and apply them. Code that made sense halfway through may not anymore. Judge every piece against the design you ended on, never the path that got you there.

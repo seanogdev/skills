@@ -3,6 +3,17 @@ name: sqa
 description: QA a change or an area of a running app by driving it in a browser against a written test plan, and report what passed, failed or could not be checked, with captioned screenshots as evidence. Use when the user asks to test it in the browser, QA something, check it works, take before and after screenshots, reproduce a bug, or smoke test an area. Not for writing automated tests or reviewing code.
 license: MIT
 argument-hint: '[branch | PR number or URL | bug report | area of the app] [focus]'
+metadata:
+  credits:
+    - skill: verify-atlas
+      author: Lauren Tan
+      url: 'https://github.com/poteto/verification-skill-example'
+    - skill: dogfood
+      organisation: Vercel Labs
+      url: 'https://github.com/vercel-labs/agent-browser/tree/main/skill-data/dogfood'
+    - skill: browser-testing-with-devtools
+      author: Addy Osmani
+      url: 'https://github.com/addyosmani/agent-skills/tree/main/skills/browser-testing-with-devtools'
 ---
 
 QA proves behaviour by observing the running app. Tests passing, a clean typecheck and a page that opens are not proof: a scenario passes only on an observed result.
