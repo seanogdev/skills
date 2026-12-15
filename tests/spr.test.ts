@@ -1,0 +1,117 @@
+/* eslint-disable import/no-relative-parent-imports -- tests live outside the skill folder */
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { test } from 'node:test';
+
+import { bodyProblems, fillArtifactLinks, ghOutput, localRefs, newestByName } from '../skills/spr/scripts/lib.ts';
+
+import { fakeGh } from './fake-gh.ts';
+import type { Reply } from './fake-gh.ts';
+
+const SEND = path.join(import.meta.dirname, '../skills/spr/scripts/send.ts');
+
+test('localRefs finds local links and image sources, not URLs, anchors or code', () => {
+  const body = [
+    '![Before](./before.png) <img src="shots/after.png"> [docs](https://x.y/z) [top](#top)',
+    '`![example](./in-code.png)`',
+    '```md',
+    '![block](./in-block.png)',
+    '```',
+  ].join('\n');
+  assert.deepEqual(localRefs(body), ['./before.png', 'shots/after.png']);
+});
+
+test('fillArtifactLinks puts in each artifact URL and names the ones it cannot find', () => {
+  const links = new Map([['QA report', 'https://github.com/o/r/pull/1/artifacts/1']]);
+  assert.deepEqual(fillArtifactLinks('[QA](artifact:QA report) and [perf](artifact:Perf)', links), {
+    body: '[QA](https://github.com/o/r/pull/1/artifacts/1) and [perf](artifact:Perf)',
+    missing: ['Perf'],
+  });
+});
+
+test('newestByName keeps the newest artifact for each name', () => {
+  const links = newestByName([
+    { name: 'QA', updatedAt: '2026-12-02', url: 'new' },
+    { name: 'QA', updatedAt: '2026-12-01', url: 'old' },
+  ]);
+  assert.equal(links.get('QA'), 'new');
+});
+
+test('bodyProblems flags a ./ path, gh output and an unfilled artifact link', () => {
+  const body = 'Text ![shot](./a.png)\nhint: run gh event listen\n[r](artifact:QA)\n![up](https://x/y.png)';
+  assert.equal(bodyProblems(body).length, 3);
+  assert.deepEqual(ghOutput(body), ['hint: run gh event listen']);
+  assert.deepEqual(bodyProblems('![up](https://x/y.png) and shots/a.png'), []);
+});
+
+function send(replies: Reply[], body: string, args: string[] = []) {
+  const dir = mkdtempSync(path.join(tmpdir(), 'spr-'));
+  const gh = fakeGh(replies);
+  try {
+    writeFileSync(path.join(dir, 'shot.png'), '');
+    writeFileSync(path.join(dir, 'qa.md'), '![step](./shot.png)');
+    writeFileSync(path.join(dir, 'body.md'), body);
+    const run = spawnSync('node', [SEND, '1', '--body-file', path.join(dir, 'body.md'), ...args], {
+      cwd: dir,
+      encoding: 'utf8',
+      env: gh.env,
+    });
+    return { calls: gh.calls().map((call) => call.args), run };
+  } finally {
+    gh.cleanup();
+    rmSync(dir, { force: true, recursive: true });
+  }
+}
+
+const ARTIFACT_URL = 'https://github.com/o/r/pull/1/artifacts/3';
+
+test('send.ts publishes the artifacts with their images, links them, and attaches the body images', () => {
+  const { calls, run } = send(
+    [
+      { match: ['extension', 'list'], stdout: 'gh pr-artifact\tgithub/gh-pr-artifact\tv0.5.1' },
+      { match: ['pr-artifact', 'publish'] },
+      {
+        match: ['pr-artifact', 'list'],
+        stdout: JSON.stringify([{ name: 'QA report', updatedAt: '2026-12-01', url: ARTIFACT_URL }]),
+      },
+      { match: ['pr', 'edit'] },
+      {
+        match: ['pr', 'view'],
+        stdout: JSON.stringify({ body: `![shot](https://u/1.png) [QA](${ARTIFACT_URL})`, url: 'u' }),
+      },
+    ],
+    '![shot](./shot.png) [QA](artifact:QA report)',
+    ['--artifact', 'qa.md#QA report'],
+  );
+  assert.equal(run.status, 0, run.stderr);
+  const publish = calls.find((args) => args[1] === 'publish')!;
+  assert.ok(publish.some((arg) => arg.endsWith('/shot.png')));
+  const edit = calls.find((args) => args[1] === 'edit')!;
+  assert.ok(edit.some((arg) => arg.endsWith('/shot.png')));
+  assert.deepEqual(JSON.parse(run.stdout), { artifacts: { 'QA report': ARTIFACT_URL }, problems: [], url: 'u' });
+});
+
+test('send.ts fails when the body on GitHub still has a ./ path', () => {
+  const { run } = send(
+    [
+      { match: ['pr', 'edit'] },
+      { match: ['pr', 'view'], stdout: JSON.stringify({ body: '![shot](./shot.png)', url: 'u' }) },
+    ],
+    '![shot](./shot.png)',
+  );
+  assert.equal(run.status, 1);
+  assert.match(run.stdout, /local path/u);
+});
+
+test('send.ts refuses artifacts without gh pr-artifact, and a body with gh output', () => {
+  const noExtension = send([{ match: ['extension', 'list'], stdout: '' }], 'Body', ['--artifact', 'qa.md#QA']);
+  assert.equal(noExtension.run.status, 1);
+  assert.match(noExtension.run.stderr, /not installed/u);
+  const hint = send([], 'hint: something\nBody');
+  assert.equal(hint.run.status, 1);
+  assert.match(hint.run.stderr, /gh output/u);
+  assert.equal(hint.calls.length, 0);
+});

@@ -1,0 +1,77 @@
+#!/usr/bin/env node
+// Read what a PR body needs before it is written: the PR, its base, the repository's PR template and glossary,
+// and whether gh can publish PR artifacts.
+// Usage: gather.ts [PR number or URL]   (defaults to the current branch's PR)
+
+import { existsSync, readdirSync, realpathSync } from 'node:fs';
+import path from 'node:path';
+
+import { attempt, errText, gh, git, GLOSSARIES, TEMPLATE_DIRS, TEMPLATES } from './lib.ts';
+
+interface Pr {
+  baseRefName: string;
+  body: string;
+  number: number;
+  title: string;
+  url: string;
+}
+
+async function readPr(target: string | undefined): Promise<Pr | null> {
+  try {
+    return JSON.parse(
+      await gh(['pr', 'view', ...(target ? [target] : []), '--json', 'baseRefName,body,number,title,url']),
+    ) as Pr;
+  } catch (error) {
+    if (!target && /no pull requests found/iu.test(errText(error))) return null;
+    throw error;
+  }
+}
+
+async function defaultBranch(): Promise<string> {
+  const originHead = await attempt(async () => git(['symbolic-ref', '--short', 'refs/remotes/origin/HEAD']));
+  if (originHead) return originHead.replace(/^origin\//u, '');
+  return gh(['repo', 'view', '--json', 'defaultBranchRef', '--jq', '.defaultBranchRef.name']);
+}
+
+function templates(top: string): string[] {
+  const files = TEMPLATES.filter((file) => existsSync(path.join(top, file)));
+  const inDirs = TEMPLATE_DIRS.filter((dir) => existsSync(path.join(top, dir))).flatMap((dir) =>
+    readdirSync(path.join(top, dir)).map((file) => path.join(dir, file)),
+  );
+  // On a case-insensitive disk two names in TEMPLATES can be one file, so each is named as the disk has it.
+  const root = realpathSync.native(top);
+  const named = [...files, ...inDirs].map((file) => path.relative(root, realpathSync.native(path.join(top, file))));
+  return [...new Set(named)];
+}
+
+try {
+  const target = process.argv.at(2);
+  if (target === '-h' || target === '--help') {
+    console.log('Usage: gather.ts [PR number or URL]');
+    process.exit(0);
+  }
+  const [pr, top, extensions] = await Promise.all([
+    readPr(target),
+    git(['rev-parse', '--show-toplevel']),
+    gh(['extension', 'list']),
+  ]);
+  const base = pr?.baseRefName ?? (await defaultBranch());
+  const remoteBase = await attempt(async () => git(['rev-parse', '--verify', '--quiet', `origin/${base}`]));
+  console.log(
+    JSON.stringify(
+      {
+        artifacts: /\bpr-artifact\b/u.test(extensions),
+        base,
+        glossary: GLOSSARIES.find((file) => existsSync(path.join(top, file))) ?? null,
+        pr,
+        range: `${remoteBase ? 'origin/' : ''}${base}...HEAD`,
+        templates: templates(top),
+      },
+      undefined,
+      2,
+    ),
+  );
+} catch (error) {
+  console.error(`gather.ts: ${errText(error)}`);
+  process.exit(1);
+}

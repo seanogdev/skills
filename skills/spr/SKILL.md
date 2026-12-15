@@ -16,11 +16,13 @@ metadata:
 
 Write the body for a reviewer who was not in the session. It describes the pull request as it stands, so that nothing in the diff surprises them: every sentence is about the code that merges and what it does for users, callers or whoever deploys it. The road there stays out: dead ends, side quests, review rounds and their findings, local setup or tool trouble, and how the session ran.
 
+Each `scripts/` path below is relative to the directory that holds this file. Expand it to a full path before you use it.
+
 ## 1. Gather
 
-- The PR in the arguments, or the current branch's: `gh pr view <number or URL> --json title,body,baseRefName,url 2>/dev/null`, so a gh hint on stderr stays out of the body you read. With no PR yet, the base is the default branch.
-- The whole change: `git diff <base>...HEAD` (lockfiles and generated files only by name), the commit messages, and every linked issue or ticket for the why.
-- The repository's PR template (`.github/pull_request_template.md`, `.github/PULL_REQUEST_TEMPLATE/`, `docs/`), and `GLOSSARY.md` for its domain words.
+- Run `node scripts/gather.ts [<number or URL>]` for the PR in the arguments, or the current branch's. It prints the `pr` (its `title`, `body`, `number` and `url`, or `null` before one exists), the `base` and the `range` to diff, the repository's PR `templates` and `glossary`, and whether gh can publish `artifacts`.
+- The whole change: `git diff <range>` (lockfiles and generated files only by name), the commit messages, and every linked issue or ticket for the why.
+- The template it names, and the glossary for the repository's domain words.
 
 Done when you can name each group of files in the diff and the reason it changed.
 
@@ -133,11 +135,11 @@ Concrete evidence that the change works, before and after.
 
 Lay them out as a table, one row for each state, with the columns caption, before and after, or caption and screenshot when there is no before. Each caption says what the image shows and what to look at, and is also its alt text.
 
-Local paths render nowhere but your machine, so upload each image with the body. Save the body file in the folder that holds the screenshots, write each image as `![caption](./<name>.png)`, and pass each one as `--attach '<file>#<caption>'` to the `gh pr create` or `gh pr edit` that sends the body. gh replaces each reference with its upload and appends an attachment the body does not reference to the end, so every attachment needs its reference.
+Local paths render nowhere but your machine, so each image is uploaded with the body. Save the body file in the folder that holds the screenshots and write each image as `![caption](./<name>.png)`.
 
 **Execution** is the evidence when nothing shows on screen: the test that fails before and passes after, in pseudocode, or the command output that changed.
 
-**Artifacts** hold the reports written about this change that are too long for the body. When `gh extension list` shows `pr-artifact`, publish each one on the PR (step 4) and link it from this section in one line that says what it shows; the body keeps only the screenshots and lines a reviewer needs at a glance. Each report is for the same reviewer as the body, so the road there stays out of it too. Without the extension, put a short summary of each report here instead.
+**Artifacts** hold the reports written about this change that are too long for the body. When `gather.ts` reports `artifacts`, publish each one on the PR (step 4) and link it from this section as `[<what it shows>](artifact:<name>)`; the body keeps only the screenshots and lines a reviewer needs at a glance. Each report is for the same reviewer as the body, so the road there stays out of it too. Without the extension, put a short summary of each report here instead.
 
 An artifact is a Markdown document, with images attached, or an HTML page:
 
@@ -163,18 +165,10 @@ An update rewrites the body to describe the PR as it now stands, as if it were t
 
 ## 4. Send
 
-When another skill opens the PR, hand it the title, the body file and the attachments. Otherwise send it yourself:
+When another skill opens the PR, hand it the title, the body file, and each image the body references as `--attach '<file>#<caption>'`; once the PR exists, send the artifacts as below. Otherwise send it all yourself:
 
 ```bash
-gh pr edit <number> --title <title> --body-file <file> [--attach '<file>#<caption>']...
+node scripts/send.ts <number> --body-file <file> [--title <title>] [--artifact '<report>#<name>']...
 ```
 
-Publish the artifacts once the PR exists, each under a name that says what it is, with its images attached the same way as the body's:
-
-```bash
-gh pr-artifact publish <number> '<report.md>#<name>' [--attach '<file>#<caption>']...
-```
-
-Read their links with `gh pr-artifact list <number> --json name,url`, put them in the Evidence section, and send the body again with `gh pr edit <number> --body-file <file>`.
-
-Read the body back with `gh pr view <number> --json body 2>/dev/null`, and check that each image is an uploaded URL with no `./` path left, and that no line of gh output, such as a `hint:`, got into it.
+It publishes each artifact with the images its report references, fills in each `artifact:<name>` link, uploads every image the body references, and reads the body back. When a `./` path, a line of gh output or an unfilled link is left in it, it lists them as `problems` and exits 1: fix the body file and send it again.
