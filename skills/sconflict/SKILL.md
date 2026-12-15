@@ -113,8 +113,7 @@ If the branch has an open PR, run `node scripts/state.ts <branch> --wait-mergeab
 
 ## 6. Report
 
-The summary goes to the user. Write it after the push, so the shas in it are real. Read every sha back with `git log`.
-
+The summary goes to the user. Write it after the push, so the shas in it are real.
 Lead with a table of the conflicts, one row per conflicted file:
 
 | File                | Resolution                                                               |
