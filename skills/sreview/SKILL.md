@@ -54,7 +54,7 @@ Phase 1 is done when you hold the full diff, the intent, the settled points, the
 
 There are five lenses, each defined in its own file: `references/design.md`, `references/tests.md`, `references/correctness.md`, `references/intent.md` and `references/safety.md`. Skip the tests lens only when the change touches no tests and adds no behaviour. Run the safety lens only when the change touches a trust boundary or stored data: input from outside the process, permission checks, secrets, deletes and other irreversible operations, migrations, stored or wire formats, or dependencies.
 
-Read every lens file you run and work through each lens yourself, one after another, giving each its full pass. Launch subagents only when the change is large enough that each lens's search is a sizeable job of its own (many files across several modules) and you have a tool for launching them: then launch one per lens in a single message so they run together, and give each the diff commands and refs, the intent, the settled points, the architecture brief, the path of its lens file to read in full, and the **Finding** section below verbatim.
+Read every lens file you run and work through each lens yourself, one after another, giving each its full pass, and test each finding by Phase 3's steps 1 to 4 before you write it down. Launch subagents only when the change is large enough that each lens's search is a sizeable job of its own (many files across several modules) and you have a tool for launching them: then launch one per lens in a single message so they run together, and give each the diff commands and refs, the intent, the settled points, the architecture brief, the path of its lens file to read in full, and the **Finding** section below verbatim.
 
 ### Finding
 
@@ -73,7 +73,7 @@ Zero findings is a valid result.
 
 ## Phase 3: Challenge
 
-When you ran the lenses yourself, test each finding this way as you write it down, and do only step 5 and the severities here. Otherwise wait for every lens, then test each finding yourself, against the source and not the lens's account of it:
+When you ran the lenses yourself, you tested each finding as you wrote it: do only step 5 and the severities here. Otherwise wait for every lens, then test each finding yourself, against the source and not the lens's account of it:
 
 1. Read the whole file and the callers, and find the mechanism. Drop a finding whose mechanism you cannot trace.
 2. Look for what disproves it: a guard, a type, a test, a settled point, a repo doc that chose this on purpose. Drop it when one holds.
