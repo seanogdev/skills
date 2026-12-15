@@ -45,6 +45,7 @@ export const WATCH_HOURS = 3;
 export const CI_START_MINUTES = 10;
 export const MAX_ROUNDS = 3;
 export const PR_ROUNDS = 2;
+export const QA_LINES = 200;
 
 export const TEMPLATES = [
   '.github/pull_request_template.md',
@@ -111,6 +112,19 @@ export function parseStatus(output: string): Change[] {
     out.push(hold ? { hold, path, status } : { path, status });
   }
   return out;
+}
+
+const LOCKFILE =
+  /(?:^|\/)(?:package-lock\.json|npm-shrinkwrap\.json|pnpm-lock\.yaml|yarn\.lock|bun\.lockb?|Cargo\.lock|Gemfile\.lock|composer\.lock|poetry\.lock|uv\.lock|go\.sum)$/u;
+
+// Lines added and removed, from `git diff --numstat`, leaving out lockfiles and binary files.
+export function changedLines(numstat: string): number {
+  let total = 0;
+  for (const line of numstat.split('\n')) {
+    const [added = '', removed = '', ...file] = line.split('\t');
+    if (added !== '-' && !LOCKFILE.test(file.join('\t'))) total += (Number(added) || 0) + (Number(removed) || 0);
+  }
+  return total;
 }
 
 export interface PrRef {
@@ -279,9 +293,11 @@ export interface ReviewRecord {
   // The diffId that `ship.ts review` last printed: a result is recorded only for the diff that a reviewer saw.
   pending: string | null;
   rounds: number;
+  // The commit a QA session was started on: a pull request gets one.
+  qa: string | null;
 }
 
-export const NO_REVIEWS: ReviewRecord = { lastReviewedCommit: null, pending: null, reviewed: [], rounds: 0 };
+export const NO_REVIEWS: ReviewRecord = { lastReviewedCommit: null, pending: null, qa: null, reviewed: [], rounds: 0 };
 
 export function parseReviewRecord(json: unknown): ReviewRecord {
   if (typeof json !== 'object' || json === null) return NO_REVIEWS;
@@ -289,6 +305,7 @@ export function parseReviewRecord(json: unknown): ReviewRecord {
   return {
     lastReviewedCommit: typeof r.lastReviewedCommit === 'string' ? r.lastReviewedCommit : null,
     pending: typeof r.pending === 'string' ? r.pending : null,
+    qa: typeof r.qa === 'string' ? r.qa : null,
     reviewed: Array.isArray(r.reviewed) ? r.reviewed.filter((entry) => typeof entry === 'string') : [],
     rounds: typeof r.rounds === 'number' ? r.rounds : 0,
   };
@@ -359,11 +376,14 @@ export interface Facts {
   // HEAD contains the newest base.
   baseMerged: boolean;
   diffId: string;
+  changedLines: number;
   now: number;
   pr: PrFacts | null;
   review: ReviewRecord;
   skipReview?: boolean;
   maxRounds?: number;
+  skipQa?: boolean;
+  qaLines?: number;
 }
 
 export type Phase =
@@ -376,6 +396,7 @@ export type Phase =
   | 'address'
   | 'review'
   | 'park'
+  | 'qa'
   | 'ready'
   | 'watch';
 
@@ -448,6 +469,10 @@ const PR_RULES: Rule<PrFacts>[] = [
   (facts, pr) =>
     facts.now < pr.startBy
       ? wait(`no check has run on the head yet: waiting up to ${CI_START_MINUTES} minutes after the push`)
+      : undefined,
+  (facts) =>
+    !facts.skipQa && facts.review.qa === null && facts.changedLines >= (facts.qaLines ?? QA_LINES)
+      ? act('qa', `${facts.changedLines} changed lines and no QA yet: QA it in a new session`)
       : undefined,
 ];
 

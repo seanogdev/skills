@@ -1,19 +1,21 @@
 /* eslint-disable import/no-relative-parent-imports -- tests live outside the skill folder */
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 
 import {
   addReview,
+  changedLines,
   CI_START_MINUTES,
   decide,
   holdReason,
   MAX_ROUNDS,
   NO_REVIEWS,
   PR_ROUNDS,
+  QA_LINES,
   isPrRef,
   parsePrUrl,
   parseReviewRecord,
@@ -73,11 +75,12 @@ function facts(overrides: Partial<Facts> = {}): Facts {
     aheadOfRemote: 0,
     baseMerged: false,
     behindRemote: 0,
+    changedLines: 0,
     diffId: 'd1',
     now: 1_900_000_000,
     onBase: false,
     pr: prFacts(),
-    review: { lastReviewedCommit: 'abc', pending: null, reviewed: ['d1'], rounds: 0 },
+    review: { lastReviewedCommit: 'abc', pending: null, qa: null, reviewed: ['d1'], rounds: 0 },
     unheld: 0,
     ...overrides,
   };
@@ -196,10 +199,11 @@ test('toPrFacts counts feedback from people newer than my last reply, and thread
 
 test('addReview records a clean diff and resets the rounds, and counts a round with findings, each from its commit', () => {
   const once = addReview(NO_REVIEWS, { clean: false, diffId: 'd1', head: 'h1' });
-  assert.deepEqual(once, { lastReviewedCommit: 'h1', pending: null, reviewed: [], rounds: 1 });
+  assert.deepEqual(once, { lastReviewedCommit: 'h1', pending: null, qa: null, reviewed: [], rounds: 1 });
   assert.deepEqual(addReview(once, { clean: true, diffId: 'd2', head: 'h2' }), {
     lastReviewedCommit: 'h2',
     pending: null,
+    qa: null,
     reviewed: ['d2'],
     rounds: 0,
   });
@@ -207,12 +211,36 @@ test('addReview records a clean diff and resets the rounds, and counts a round w
 
 test('parseReviewRecord falls back to no reviews on a bad file', () => {
   assert.deepEqual(parseReviewRecord('nope'), NO_REVIEWS);
-  assert.deepEqual(parseReviewRecord({ pending: 4, reviewed: ['d1', 3], rounds: 'x' }), {
+  assert.deepEqual(parseReviewRecord({ pending: 4, qa: 1, reviewed: ['d1', 3], rounds: 'x' }), {
     lastReviewedCommit: null,
     pending: null,
+    qa: null,
     reviewed: ['d1'],
     rounds: 0,
   });
+});
+
+test('changedLines counts the lines added and removed, leaving out lockfiles and binary files', () => {
+  const numstat = [
+    '10\t5\tsrc/a.ts',
+    '300\t200\tpnpm-lock.yaml',
+    '-\t-\tlogo.png',
+    '1\t0\tapps/web/yarn.lock',
+    '2\t2\tb.ts',
+  ];
+  assert.equal(changedLines(numstat.join('\n')), 19);
+  assert.equal(changedLines(''), 0);
+});
+
+test('decide asks for QA once the checks pass on a big enough change, then ends ready once QA started', () => {
+  const big = { changedLines: QA_LINES };
+  assert.equal(decide(facts(big)).phase, 'qa');
+  assert.equal(decide(facts({ changedLines: QA_LINES - 1 })).phase, 'ready');
+  assert.equal(decide(facts({ ...big, review: { ...facts().review, qa: 'abc' } })).phase, 'ready');
+  assert.equal(decide(facts({ ...big, skipQa: true })).phase, 'ready');
+  assert.equal(decide(facts({ changedLines: 50, qaLines: 50 })).phase, 'qa');
+  assert.equal(decide(facts({ ...big, pr: prFacts({ pending: ['ci'] }) })).phase, 'watch');
+  assert.equal(decide(facts({ ...big, pr: null })).phase, 'publish');
 });
 
 test('decide ends when the pull request is merged or closed, or there is nothing to ship', () => {
@@ -528,6 +556,35 @@ test('ship.ts next reads the PR in four gh calls, and fetches the base when the 
     assert.ok(!calls.some((c) => c.startsWith('api user')));
   } finally {
     gh.cleanup();
+    s.done();
+  }
+});
+
+test('ship.ts qa records the commit that QA started on, so next ends ready', () => {
+  const s = sandbox();
+  const url = 'https://github.com/o/r/pull/1';
+  const gh = fakeGh([
+    { match: ['pr', 'view'], stdout: JSON.stringify({ author: me, baseRefName: 'main', number: 1, url }) },
+    { match: ['graphql'], stdout: JSON.stringify({ data: { repository: { pullRequest: gql() }, viewer: me } }) },
+    { match: ['actions/runs'], stdout: '[]' },
+    { match: ['activity'], stdout: '' },
+  ]);
+  const cache = mkdtempSync(path.join(tmpdir(), 'ship-cache-'));
+  const env = { ...gh.env, XDG_CACHE_HOME: cache };
+  try {
+    writeFileSync('.git/info/exclude', 'origin.git\n');
+    const head = s.commit('b.txt', 'b\n');
+    s.sh('push', '-q', 'origin', 'feature');
+    const run = spawnSync('node', [SHIP, 'qa'], { encoding: 'utf8', env });
+    assert.equal(run.status, 0, run.stderr);
+    assert.deepEqual(JSON.parse(run.stdout), { head, url });
+    const record = JSON.parse(readFileSync(path.join(cache, 'sship/o/r/1.json'), 'utf8')) as { qa: string };
+    assert.equal(record.qa, head);
+    const next = spawnSync('node', [SHIP, 'next', '--skip-local-review', '--qa-lines', '1'], { encoding: 'utf8', env });
+    assert.equal((JSON.parse(next.stdout) as { phase: string }).phase, 'ready', next.stderr);
+  } finally {
+    gh.cleanup();
+    rmSync(cache, { force: true, recursive: true });
     s.done();
   }
 });
