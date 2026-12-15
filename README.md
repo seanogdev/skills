@@ -25,6 +25,7 @@ flowchart LR
   subgraph SHIP[" SHIP "]
     direction TB
     sship(["🚀 sship"])
+    spr(["📝 spr"])
     sfix(["🔧 ↻ sfix"])
   end
   subgraph TIDY[" TIDY "]
@@ -46,7 +47,7 @@ flowchart LR
   class sqa test
   style TEST fill:#10b98114,stroke:#10b981,stroke-width:2px,stroke-dasharray:6 4,color:#10b981,font-weight:bold
   classDef ship fill:#d97706,stroke:#d97706,color:#fff,font-weight:bold
-  class sship,sfix ship
+  class sship,spr,sfix ship
   style SHIP fill:#d9770614,stroke:#d97706,stroke-width:2px,stroke-dasharray:6 4,color:#d97706,font-weight:bold
   classDef tidy fill:#e11d48,stroke:#e11d48,color:#fff,font-weight:bold
   class stidy tidy
@@ -59,6 +60,7 @@ flowchart LR
   click sperf href "https://github.com/seanogdev/skills/blob/main/skills/sperf/SKILL.md" "sperf" _blank
   click sqa href "https://github.com/seanogdev/skills/blob/main/skills/sqa/SKILL.md" "sqa" _blank
   click sship href "https://github.com/seanogdev/skills/blob/main/skills/sship/SKILL.md" "sship" _blank
+  click spr href "https://github.com/seanogdev/skills/blob/main/skills/spr/SKILL.md" "spr" _blank
   click sfix href "https://github.com/seanogdev/skills/blob/main/skills/sfix/SKILL.md" "sfix" _blank
   click stidy href "https://github.com/seanogdev/skills/blob/main/skills/stidy/SKILL.md" "stidy" _blank
 ```
@@ -123,6 +125,7 @@ Most of the skills run small TypeScript scripts, so they need Node 22.18 or late
 | 🧪 [`sqa`](#-sqa)                      | Test it in a real browser                 |
 | 🔧 [`sfix`](#-sfix)                    | Answer feedback that's already landed     |
 | 🚀 [`sship`](#-sship)                  | Take a branch all the way to a ready PR   |
+| 📝 [`spr`](#-spr)                      | Write a PR body a reviewer can follow     |
 | 🔀 [`sconflict`](#-sconflict)          | Resolve conflicts without breaking things |
 | 🧹 [`stidy`](#-stidy)                  | Delete merged branches and worktrees      |
 | 📋 [`scopy`](#-scopy)                  | Copy replies that paste cleanly into chat |
@@ -174,6 +177,12 @@ Reviewers left comments, CI went red and QA filed a report. `sfix` makes one pas
 The code is done but the PR isn't. `sship` commits, reviews, pushes and opens it, then stays and runs `sfix` each time a check fails, a conflict appears or a comment lands. It stops once only a person's review is left, and never merges.
 
 **Try:** `/sship`
+
+### 📝 [spr](skills/spr/SKILL.md)
+
+A PR body that retells the session tells the reviewer everything except what merges. `spr` writes it for someone who was not there: what the change does and why, a picture of its shape, screenshots before and after for anything on screen, and how hard the merge is to walk back. `sship` uses it to open the PR, and on an update it rewrites the body to match the branch as it stands.
+
+**Try:** "Write the PR description"
 
 ### 🔀 [sconflict](skills/sconflict/SKILL.md)
 

@@ -1,0 +1,149 @@
+---
+name: spr
+description: Write or update a pull request's title and body for the person who reviews it, covering everything the diff does, with screenshots of anything that shows on screen. Use when writing or updating a PR body, or when another skill needs one.
+license: MIT
+argument-hint: '[PR number or URL]'
+---
+
+Write the body for a reviewer who was not in the session. It describes the pull request as it stands, so that nothing in the diff surprises them: every sentence is about the code that merges and what it does for users, callers or whoever deploys it. The road there stays out: dead ends, side quests, review rounds and their findings, local setup or tool trouble, and how the session ran.
+
+## 1. Gather
+
+- The PR in the arguments, or the current branch's: `gh pr view <number or URL> --json title,body,baseRefName,url`. With no PR yet, the base is the default branch.
+- The whole change: `git diff <base>...HEAD` (lockfiles and generated files only by name), the commit messages, and every linked issue or ticket for the why.
+- The repository's PR template (`.github/pull_request_template.md`, `.github/PULL_REQUEST_TEMPLATE/`, `docs/`), and `GLOSSARY.md` for its domain words.
+
+Done when you can name each group of files in the diff and the reason it changed.
+
+## 2. Write
+
+When the repository has a template, fill its headings and put the sections below under the ones that match. Otherwise use this:
+
+```markdown
+## Summary
+
+<what changes and why, in one or two sentences>
+
+<diagram, diff-sketch, or tree>
+
+## Evidence
+
+<screenshots, or before and after output>
+
+## Merge Danger
+
+**Door:** <one-way or two-way>
+
+<optional: description>
+
+**Blast Radius:** <one-word description>
+
+<optional: potential ramifications of merge>
+```
+
+Skip preambles and keep prose brief. The title says what the change does, in the imperative.
+
+Done when each group of files from step 1 shows up in the body, as a behaviour change, or in a line that names it as mechanical (a rename, a move, a dependency bump).
+
+### Summary
+
+Lead with what changes for the user or the caller and why, then pick the smallest view that makes the key point clear.
+
+- Show logic or an algorithm as pseudocode:
+
+```text
+on(save)
+  if content is unchanged
+    return cached result
+  write new content
+  return fresh result
+```
+
+- Show runtime control flow as a call tree:
+
+```text
+submitForm
+  createSession
+    persistPrompt
+    launchAgent
+  navigateToSession
+```
+
+- Show UI structure as a component tree, including state and module boundaries that matter:
+
+```text
+<SessionPage> (apps/example/src/routes/session.tsx)
+  useSessionEvents()
+  <SessionToolbar>
+    <RunSkillButton> (packages/ui)
+```
+
+- Show file responsibility or a broad refactor as a shallow file tree:
+
+```text
+src/
+├── commands/       # parses user actions
+├── sessions/       # owns session state
+└── transport/      # sends API requests
+```
+
+- Show component interaction, control flow, or data flow with Mermaid:
+
+```mermaid
+sequenceDiagram
+    participant User
+    participant UI
+    participant Daemon
+    User->>UI: choose command
+    UI->>Daemon: send expanded prompt
+    Daemon-->>UI: stream result
+```
+
+- Use `diff` when the point is what changes and the surrounding shape already exists. Match the diff shape to the topic, such as a component tree, a file layout, a call tree or a control flow:
+
+```diff
+ submitForm
+   createSession
+     persistPrompt
++    expandSkillMention
+     launchAgent
+-  navigateToSession
++  navigateToSession
++    subscribeToEvents
+```
+
+- Show the whole block when most of it is new, when omitted context would hide ownership or order, or when the reader needs a copyable target shape.
+
+Place each visual next to the short text it supports, and keep only the calls, files, props, states and boundaries the point needs. One view is usual, several are fine, all of them is too many.
+
+### Evidence
+
+Concrete evidence that the change works, before and after.
+
+**Screenshots** come first whenever the change shows on a screen. Use the captioned screenshots a QA run of this change already took. Otherwise take them: run the app from the branch for the after, and from a worktree at the base for the before, with whatever browser tool you have. Take each pair at one viewport, one crop and one theme, with the same kind of data. When no app or browser tool can run, say so in this section.
+
+Lay them out as a table, one row for each state, with the columns caption, before and after, or caption and screenshot when there is no before. Each caption says what the image shows and what to look at, and is also its alt text.
+
+Local paths render nowhere but your machine, so upload each image with the body. Save the body file in the folder that holds the screenshots, write each image as `![caption](./<name>.png)`, and pass each one as `--attach '<file>#<caption>'` to the `gh pr create` or `gh pr edit` that sends the body. gh replaces each reference with its upload and appends an attachment the body does not reference to the end, so every attachment needs its reference.
+
+**Execution** is the evidence when nothing shows on screen: the test that fails before and passes after, in pseudocode, or the command output that changed.
+
+### Merge Danger
+
+Describe whether it's a one-way or two-way door. You can walk back through two-way doors, but not one-way doors. A PR that is cheap to roll back is lower risk. Changes that involve destructive actions or hard-to-reverse decisions are one-way doors.
+
+The blast radius is the potential impact or scope of the changes introduced by this PR. Consider all possibilities. Examples are layout shift, breakages for consumers, mobile responsiveness, etc.
+
+## 3. Update
+
+An update rewrites the body to describe the PR as it now stands, as if it were the first version. Keep what a person added that still holds, such as a note to reviewers or a ticket link. Retake a screenshot whose state the new commits change.
+
+## 4. Send
+
+When another skill opens the PR, hand it the title, the body file and the attachments. Otherwise send it yourself:
+
+```bash
+gh pr edit <number> --title <title> --body-file <file> [--attach '<file>#<caption>']...
+```
+
+Read the body back with `gh pr view <number> --json body`, and check that each image is an uploaded URL with no `./` path left.
