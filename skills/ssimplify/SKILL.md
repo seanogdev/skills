@@ -1,6 +1,6 @@
 ---
 name: ssimplify
-description: Review your complete body of work for reuse, simplification, efficiency, altitude, leftovers and shortcuts, then apply the fixes that fit the codebase's architecture, or with `--review` post them as comments on the PR instead. Use when the user asks to simplify or clean up finished work, or another skill hands over its finished work for a cleanup pass. Quality only, not a bug hunt.
+description: Review your complete body of work for reuse, simplification, subtraction, efficiency, altitude, leftovers and shortcuts, then apply the fixes that fit the codebase's architecture, or with `--review` post them as comments on the PR instead. Use when the user asks to simplify or clean up finished work, or another skill hands over its finished work for a cleanup pass. Quality only, not a bug hunt.
 license: MIT
 argument-hint: '[PR, branch, or path to review instead of the current branch] [--review, to post the findings on the PR instead of applying them]'
 metadata:
@@ -26,9 +26,9 @@ The **body of work** is everything you changed toward this task, whether committ
 
 Phase 0 is done when you hold the full diff, the contents of every untracked file, the history, and the architecture brief.
 
-## Phase 1: Review (6 angles)
+## Phase 1: Review (7 angles)
 
-Work through the six angles below yourself, one after another, giving every angle its full pass. Each review agent re-reads the whole package and you then re-read its report, so launch agents only when the body of work is large enough that each angle's search is a sizeable job of its own (many files across several modules) and you have a tool for launching subagents: then launch one per angle, all in a single message so they run concurrently, and give each one the full diff, the untracked files, the history, the architecture brief, its angle verbatim, and the Architectural fit section below verbatim. Every angle returns findings with `file`, `line`, a one-line `summary`, the concrete cost (what is duplicated, wasted, harder to maintain, or left half-done), the fix, and the existing code the fix is modelled on.
+Work through the seven angles below yourself, one after another, giving every angle its full pass. Each review agent re-reads the whole package and you then re-read its report, so launch agents only when the body of work is large enough that each angle's search is a sizeable job of its own (many files across several modules) and you have a tool for launching subagents: then launch one per angle, all in a single message so they run concurrently, and give each one the full diff, the untracked files, the history, the architecture brief, its angle verbatim, and the Architectural fit section below verbatim. Every angle returns findings with `file`, `line`, a one-line `summary`, the concrete cost (what is duplicated, wasted, harder to maintain, or left half-done), the fix, and the existing code the fix is modelled on.
 
 ### Reuse
 
@@ -39,6 +39,10 @@ Flag code in the body of work that re-implements something the codebase already 
 Flag complexity the body of work adds: redundant or derivable state, deep nesting, needless indirection, an abstraction with one caller, a parameter or option nothing passes, a parameter wider than the function uses, such as a whole context object passed for one member of it. Look hardest at code written early, before the design settled: a structure that hedged against a direction the work never took. Name the simpler form that does the same job.
 
 Apply the same cut to the text the body of work writes: code comments, docs, prompts and skill text, commit and log messages, and user-facing copy. Flag every sentence the reader can infer from the code or its context, and every point said again in another place, and name the whole sentence to delete.
+
+### Subtraction
+
+Hunt what the body of work makes removable in the code it touches, past its own lines: the old path that a new one replaces, a helper the change left with one caller, an option that every caller now passes the same, a branch or type the change made unreachable, a special case that the new mechanism covers. Then ask whether the change could have been smaller by reshaping the code that was there, not adding beside it, and name that smaller change. Each finding names the lines it deletes. A deletion is a finding only when the code left behind reads simpler to this codebase and passes Architectural fit; removing lines is never the goal by itself.
 
 ### Efficiency
 
@@ -70,13 +74,13 @@ Every fix, from every angle, must fit the codebase as it is built. A change is s
 Before you apply anything, run the project's own checks (tests, type check, lint, build, whichever it has) once and note what already fails. Wait for every agent you launched. Dedupe findings that point at the same line or mechanism. Check each remaining fix against Architectural fit and the architecture brief, then apply the ones that pass directly.
 
 - Remove dead code fully, with no comment saying it was there.
-- A shortcut done properly may reach past the touched lines; follow it as far as the task's own scope goes.
+- A shortcut done properly may reach past the touched lines; follow it as far as the task's own scope goes. A subtraction reaches as far as the modules the body of work touches.
 - When doing a shortcut properly needs a decision only the user can make (a new dependency, a public API change, a product behaviour, a new pattern or structure), leave it and put the decision in the summary.
 - Skip a finding whose fix would change intended behaviour, reach well outside the task's scope, or that you judge a false positive. Keep each skip to one line.
 
 Then run the checks again and fix what your changes broke. Phase 2 is done when every finding is fixed or listed as skipped, and every check passes or failed in the first run too (say which).
 
-Finish with a short summary in four groups: fixed, skipped with the reason, decisions for the user, and bugs noticed. If the body of work was already clean, say so in one line.
+Finish with a short summary. Open it with the lines your fixes removed and added, from `git diff --shortstat` over them. Then four groups: fixed, skipped with the reason, decisions for the user, and bugs noticed. If the body of work was already clean, say so in one line.
 
 ## Review only
 
