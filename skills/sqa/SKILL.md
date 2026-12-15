@@ -41,7 +41,7 @@ Write the test plan before driving anything. Each scenario has:
 - **Setup**: the data, account, flag and viewport it needs, concrete enough that a stranger could run it.
 - **Steps**: the user's path, through the UI the user touches.
 - **Expected**: the observable result, and the side effect that proves it stuck.
-- **Calls**: how the browser drives it, as the `batch` calls you will send. Take selectors from the source, such as visible text, labels, roles and test ids, so a step needs no snapshot to find its target. Mark the points where the next step depends on what the page shows; only those get a `snapshot`.
+- **Calls**: how the browser drives it, as the fewest calls your browser tool allows: a `batch` with `agent-browser`, one script with a tool that runs code. Take selectors from the source, such as visible text, labels, roles and test ids, so a step needs no snapshot to find its target. Mark the points where the next step depends on what the page shows; only those get a page read of their own.
 
 Cover the success, cancel, error, empty and persistence paths the surface can reach, and every variant behind a flag, setting or other gate. Low-risk areas get the happy path and one edge; high-risk areas get every path.
 
@@ -64,7 +64,7 @@ Phase 2 is done when every part of the surface maps to a scenario or a named rea
 
 Use the first browser tool you have: the `agent-browser` CLI (read `references/agent-browser.md` first), then any browser tool your harness offers (a Playwright or Chrome DevTools MCP). With none, skip the browser and say so in the report: the browser check did not run, and installing a browser tool would let it.
 
-Every browser call is a turn that re-reads the whole context, and every image you view stays in it. Drive each scenario in as few calls as you can: one `batch` for its steps, checks and screenshots, with a lone `snapshot` only where the next step depends on what the page shows. Check a step through text (a snapshot, `get text`, `eval`) and leave the screenshots unviewed while you drive. Crop each screenshot to the element under test.
+Every browser call is a turn that re-reads the whole context, and every image you view stays in it. Drive each scenario in as few calls as you can: one call for its steps, checks and screenshots, with a lone page read only where the next step depends on what the page shows. Check a step through text (a snapshot, the page text, a script) and leave the screenshots unviewed while you drive. Crop each screenshot to the element under test.
 
 For more than a few steps, drive in subagents: group the scenarios by area, one subagent per group, each with its own browser session named `sqa-<group>`, the saved login and the server URLs. Start the servers yourself, once, before the subagents, and tell them to leave servers, worktrees and code alone: a scenario that needs a code change comes back blocked with the change named, for you to make. The brief carries the setup rule and the meaning of blocked from Phase 2 word for word, with the setup each scenario needs. Each subagent returns, for every scenario, its result, its evidence files, and one line on what the evidence shows that matches the expected result. With more than a couple of groups, report progress to the user as groups done of total.
 
