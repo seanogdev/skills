@@ -8,7 +8,17 @@ import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 
-import { bodyProblems, errText, fillArtifactLinks, gh, ghOutput, isRelative, localRefs, newestByName } from './lib.ts';
+import {
+  bodyProblems,
+  canPublishArtifacts,
+  errText,
+  fillArtifactLinks,
+  gh,
+  ghOutput,
+  isRelative,
+  localRefs,
+  newestByName,
+} from './lib.ts';
 import type { Listed } from './lib.ts';
 
 const USAGE = "usage: send.ts <PR> --body-file <file> [--title <title>] [--artifact '<report>#<name>']...";
@@ -32,7 +42,7 @@ function attachments(file: string, text: string): string[] {
 
 async function publishArtifacts(pr: string, artifacts: string[]): Promise<Map<string, string>> {
   if (artifacts.length === 0) return new Map();
-  if (!/\bpr-artifact\b/u.test(await gh(['extension', 'list']))) {
+  if (!(await canPublishArtifacts())) {
     die('gh pr-artifact is not installed: summarise each report in the body instead');
   }
   await Promise.all(

@@ -6,7 +6,7 @@
 import { existsSync, readdirSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 
-import { attempt, errText, gh, git, GLOSSARIES, TEMPLATE_DIRS, TEMPLATES } from './lib.ts';
+import { attempt, canPublishArtifacts, errText, gh, git, GLOSSARIES, TEMPLATE_DIRS, TEMPLATES } from './lib.ts';
 
 interface Pr {
   baseRefName: string;
@@ -50,17 +50,17 @@ try {
     console.log('Usage: gather.ts [PR number or URL]');
     process.exit(0);
   }
-  const [pr, top, extensions] = await Promise.all([
+  const [pr, top, artifacts] = await Promise.all([
     readPr(target),
     git(['rev-parse', '--show-toplevel']),
-    gh(['extension', 'list']),
+    canPublishArtifacts(),
   ]);
   const base = pr?.baseRefName ?? (await defaultBranch());
   const remoteBase = await attempt(async () => git(['rev-parse', '--verify', '--quiet', `origin/${base}`]));
   console.log(
     JSON.stringify(
       {
-        artifacts: /\bpr-artifact\b/u.test(extensions),
+        artifacts,
         base,
         glossary: GLOSSARIES.find((file) => existsSync(path.join(top, file))) ?? null,
         pr,

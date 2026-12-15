@@ -28,6 +28,10 @@ export function errText(error: unknown): string {
   return (x.stderr || x.stdout || x.message || String(error)).trim().split('\n')[0];
 }
 
+export async function canPublishArtifacts(): Promise<boolean> {
+  return /\bpr-artifact\b/u.test(await gh(['extension', 'list']));
+}
+
 export const TEMPLATES = [
   '.github/pull_request_template.md',
   '.github/PULL_REQUEST_TEMPLATE.md',
