@@ -131,7 +131,7 @@ Place each visual next to the short text it supports, and keep only the calls, f
 
 Concrete evidence that the change works, before and after.
 
-**Screenshots** come first whenever the change shows on a screen. Use the captioned screenshots a QA run of this change already took. Otherwise take them: run the app from the branch for the after, and from a worktree at the base for the before, with whatever browser tool you have. Take each pair at one viewport, one crop and one theme, with the same kind of data. When no app or browser tool can run, say so in this section.
+**Screenshots** come first whenever the change shows on a screen. Use the captioned screenshots a QA run of this change already took. When your caller says a QA run will follow, take none: the update after it adds QA's. Otherwise take them: run the app from the branch for the after, and from a worktree at the base for the before, with whatever browser tool you have. Take each pair at one viewport, one crop and one theme, with the same kind of data. When no app or browser tool can run, say so in this section.
 
 Show each state the change alters. When the change means to leave the screen as it was, such as a refactor or a migration, show at most two pairs, of the screens most likely to break, and say the rest matched; every other screenshot goes in the QA report artifact. Lay them out as a table, one row for each state, with the columns caption, before and after, or caption and screenshot when there is no before. Each caption says what the image shows and what to look at, and is also its alt text.
 

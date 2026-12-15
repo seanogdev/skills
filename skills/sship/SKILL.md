@@ -41,7 +41,7 @@ Pass the base branch from `$ARGUMENTS` until the pull request exists. After that
 
 **pull**: someone pushed to the branch. Run `git pull --no-rebase`.
 
-**publish**: when `pr` is `null`, write the title and the body first. When the repository or your harness has a skill whose description says that it writes a pull request body, write the body with it in a subagent on a mid-tier model when your harness lets you pick its model, and give it the brief for the body, `base`, `template` and the paths of any QA report and screenshots; otherwise load it here. A repository skill comes before a harness skill. Fill `template` when it has one, and put that skill's content under the template's headings. Write the body for a reader who was not in this session. Say what the change does and why before you say how. Put the body in a file. `pr.mine` is `false`: ask before you push to someone else's pull request. Before `publish` opens a pull request, run each check that the repository's `AGENTS.md`, `CLAUDE.md` or contributing guide says must pass before one opens, such as a `verify` command, unless it already passed at `HEAD`: `publish` runs `gh pr create` itself, so a hook on that command does not fire.
+**publish**: when `pr` is `null`, write the title and the body first. When the repository or your harness has a skill whose description says that it writes a pull request body, write the body with it in a subagent on a mid-tier model when your harness lets you pick its model, and give it the brief for the body, `base`, `template` and the paths of any QA report and screenshots. When the branch changes at least `--qa-lines` lines and shows in a running app, tell it QA will follow, so it takes no screenshots; otherwise load it here. A repository skill comes before a harness skill. Fill `template` when it has one, and put that skill's content under the template's headings. Write the body for a reader who was not in this session. Say what the change does and why before you say how. Put the body in a file. `pr.mine` is `false`: ask before you push to someone else's pull request. Before `publish` opens a pull request, run each check that the repository's `AGENTS.md`, `CLAUDE.md` or contributing guide says must pass before one opens, such as a `verify` command, unless it already passed at `HEAD`: `publish` runs `gh pr create` itself, so a hook on that command does not fire.
 
 ```bash
 node <skill-folder>/scripts/ship.ts publish <base> [--title <title> --body-file <file> [--attach '<file>#<alt text>']...]
@@ -78,7 +78,7 @@ Both record `HEAD` as the commit that the next review starts from.
 
 ```bash
 node <skill-folder>/scripts/ship.ts qa
-claude --bg -n qa-<number> 'Run /sqa on <url>. When a scenario fails, run /sfix with the QA report as the feedback, then /sship <url>.'
+claude --bg -n qa-<number> 'Run /sqa on <url>, then /spr <url> with its report and screenshots. When a scenario fails, run /sfix with the QA report as the feedback, then /sship <url>.'
 ```
 
 Run the second command from the checkout. Without a harness that starts a session, give the user that command to run.
