@@ -6,6 +6,7 @@
 //   ship.ts publish <base> [--title <t> --body-file <f> [--attach <file#alt>]...] push, open or edit the PR, wait for GitHub to show HEAD
 //   ship.ts review [base] [--clean | --found <n>]       the range to review; record the result
 //   ship.ts watch [base] [interval] [loop options]      poll GitHub until the phase is no longer watch; exit 0
+//   ship.ts worktree <PR> [--path <dir>]                the checkout of an open PR's branch, reused or added
 
 import { existsSync, readFileSync } from 'node:fs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
@@ -26,6 +27,7 @@ import {
   NO_REVIEWS,
   parsePrUrl,
   parseReviewRecord,
+  parseWorktrees,
   parseStatus,
   pickBase,
   QUERY,
@@ -33,6 +35,7 @@ import {
   TEMPLATES,
   toPrFacts,
   unplacedAttachments,
+  worktreePath,
 } from './lib.ts';
 import type { Facts, GqlPr, PrFacts, PrRef, ReviewRecord, WorkflowRun } from './lib.ts';
 
@@ -471,7 +474,49 @@ async function watch(args: string[]): Promise<void> {
   }
 }
 
-const commands: Record<string, (args: string[]) => Promise<void>> = { next, publish, review, watch };
+interface HeadPr {
+  headRefName: string;
+  isCrossRepository: boolean;
+  state: string;
+  url: string;
+}
+
+// publish pushes to origin, so only an open PR from a branch of this repository can be shipped.
+async function shippablePr(target: string): Promise<HeadPr> {
+  const [viewed, here] = await Promise.all([
+    ghOrDie(['pr', 'view', target, '--json', 'headRefName,isCrossRepository,state,url']),
+    ghOrDie(['repo', 'view', '--json', 'nameWithOwner', '--jq', '.nameWithOwner']),
+  ]);
+  const pr = JSON.parse(viewed) as HeadPr;
+  const ref = parsePrUrl(pr.url);
+  if (pr.state !== 'OPEN') die(`${pr.url} is ${pr.state.toLowerCase()}`);
+  if (pr.isCrossRepository) die(`${pr.url} comes from a fork, and publish pushes to origin`);
+  if (`${ref?.owner}/${ref?.repo}`.toLowerCase() !== here.toLowerCase()) die(`${pr.url} is not in ${here}`);
+  return pr;
+}
+
+async function worktree(args: string[]): Promise<void> {
+  const { values, positionals } = parseArgs({ allowPositionals: true, args, options: { path: { type: 'string' } } });
+  const [target] = positionals;
+  if (!target || !isPrRef(target)) die('usage: ship.ts worktree <PR number or URL> [--path <dir>]');
+  const { headRefName: branch, url } = await shippablePr(target);
+  const worktrees = parseWorktrees(await git(['worktree', 'list', '--porcelain']));
+  const existing = worktrees.find((tree) => tree.branch === branch);
+  if (existing) {
+    console.log(JSON.stringify({ branch, checkout: existing.path, created: false, url }));
+    return;
+  }
+  const checkout = values.path ?? worktreePath(worktrees[0].path, branch);
+  try {
+    await git(['fetch', '--quiet', 'origin', branch]);
+    await git(['worktree', 'add', '--quiet', checkout, branch]);
+  } catch (error) {
+    die(`no worktree for ${branch}: ${errText(error)}`);
+  }
+  console.log(JSON.stringify({ branch, checkout, created: true, url }));
+}
+
+const commands: Record<string, (args: string[]) => Promise<void>> = { next, publish, review, watch, worktree };
 const [command = '', ...rest] = process.argv.slice(2);
 const handler = commands[command];
 if (!handler) die(`usage: ship.ts <${Object.keys(commands).join('|')}> ...`);

@@ -7,7 +7,7 @@ argument-hint: '[base branch | PR number | PR URL] [--skip-local-review] [--revi
 
 Take the work on this branch from the working tree to a pull request that a person can merge. The person merges. You never do.
 
-`scripts/ship.ts`, in the folder that holds this file, runs each phase. Run it with `node` and its full path. It reads git and GitHub. It writes nothing to the repository or to GitHub except the push and the pull request. On failure it prints an error on stderr and exits 1. When the error is from `gh` (no network, a VPN, an expired sign-in), tell the user and stop: only they can fix it.
+`scripts/ship.ts`, in the folder that holds this file, runs each phase. Run it with `node` and its full path. It reads git and GitHub. It writes nothing to the repository or to GitHub except the push, the pull request, and the worktree for a pull request named in the arguments. On failure it prints an error on stderr and exits 1. When the error is from `gh` (no network, a VPN, an expired sign-in), tell the user and stop: only they can fix it.
 
 Three sibling skills do the work this one hands out: in the `review` phase, `ssimplify` cleans up the change and `sreview` reviews it, and in the `review` and `address` phases, `sfix` takes findings, comments, conflicts and failing checks to a conclusion. Load each with your harness's skill tool. If one is not installed, stop and tell the user.
 
@@ -16,13 +16,10 @@ Three sibling skills do the work this one hands out: in the `review` phase, `ssi
 When the first argument of `$ARGUMENTS` is a pull request number (`123` or `#123`) or URL, ship that pull request, not the current branch. Take the argument out of `$ARGUMENTS`: the pull request gives the base.
 
 ```bash
-gh pr view <number or URL> --json url,headRefName,isCrossRepository,state
+node <skill-folder>/scripts/ship.ts worktree <number or URL> [--path <dir>]
 ```
 
-- When `state` is not `OPEN`, tell the user and stop.
-- When the URL names a repository other than the one you are in, or `isCrossRepository` is `true` (a fork), tell the user and stop: `publish` pushes to `origin`.
-- When the current branch is `headRefName`, run the loop here.
-- Otherwise, get a worktree on `headRefName`. Use the one that `git worktree list` shows for it, or make one with `git fetch origin <headRefName>` and `git worktree add <path> <headRefName>`, next to the main checkout unless the repository says where worktrees go. Run every command of the loop in that worktree. Leave the user's checkout as it is.
+It stops with an error when the pull request is not open, comes from a fork, or is in another repository: tell the user and stop. Otherwise it prints the `checkout` of its branch: the one `git worktree list` shows, this one included, or a new worktree it fetches and adds beside the main checkout. Pass `--path` when the repository says where worktrees go. Run every command of the loop in `checkout`, and leave the user's checkout as it is.
 
 ## The loop
 

@@ -18,10 +18,12 @@ import {
   parsePrUrl,
   parseReviewRecord,
   parseStatus,
+  parseWorktrees,
   pickBase,
   reviewRange,
   toPrFacts,
   unplacedAttachments,
+  worktreePath,
 } from '../skills/sship/scripts/lib.ts';
 import type { Facts, GqlPr, PrFacts } from '../skills/sship/scripts/lib.ts';
 
@@ -562,4 +564,84 @@ test('unplacedAttachments lists the attachments that the body does not reference
   ];
   assert.deepEqual(unplacedAttachments(body, ['/job', '/repo'], files), ['/elsewhere/before.png', '/job/missing.png']);
   assert.deepEqual(unplacedAttachments('![Shot](./shot.png)', ['/job', '/repo'], ['/repo/shot.png']), []);
+});
+
+test('parseWorktrees reads each worktree with its branch, and worktreePath puts a new one beside the main checkout', () => {
+  const porcelain = [
+    'worktree /src/app\nHEAD abc\nbranch refs/heads/main',
+    'worktree /src/app-fix\nHEAD def\nbranch refs/heads/fix/a',
+    'worktree /tmp/x\nHEAD 123\ndetached',
+  ].join('\n\n');
+  assert.deepEqual(parseWorktrees(`${porcelain}\n`), [
+    { branch: 'main', path: '/src/app' },
+    { branch: 'fix/a', path: '/src/app-fix' },
+    { branch: undefined, path: '/tmp/x' },
+  ]);
+  assert.equal(worktreePath('/src/app', 'fix/a'), '/src/app-fix-a');
+});
+
+function prView(overrides: Record<string, unknown> = {}) {
+  return JSON.stringify({
+    headRefName: 'feature',
+    isCrossRepository: false,
+    state: 'OPEN',
+    url: 'https://github.com/o/r/pull/1',
+    ...overrides,
+  });
+}
+
+function shipWorktree(env: NodeJS.ProcessEnv): { checkout: string; created: boolean } {
+  const run = spawnSync('node', [SHIP, 'worktree', '1'], { encoding: 'utf8', env });
+  assert.equal(run.status, 0, run.stderr);
+  return JSON.parse(run.stdout) as { checkout: string; created: boolean };
+}
+
+test('ship.ts worktree reuses the checkout of the branch, or fetches it and adds one', () => {
+  const s = sandbox();
+  const gh = fakeGh([
+    { match: ['pr', 'view'], stdout: prView() },
+    { match: ['repo', 'view'], stdout: 'o/r' },
+  ]);
+  try {
+    const here = s.sh('rev-parse', '--show-toplevel');
+    const current = shipWorktree(gh.env);
+    assert.equal(current.checkout, here);
+    assert.equal(current.created, false);
+
+    s.commit('b.txt', 'b\n');
+    s.sh('push', '-q', 'origin', 'feature');
+    s.sh('checkout', '-q', 'main');
+    s.sh('branch', '-qD', 'feature');
+    const added = shipWorktree(gh.env);
+    assert.equal(added.created, true);
+    assert.equal(added.checkout, `${here}-feature`);
+    assert.equal(git(added.checkout, 'branch', '--show-current'), 'feature');
+    assert.equal(shipWorktree(gh.env).created, false);
+    rmSync(added.checkout, { force: true, recursive: true });
+  } finally {
+    gh.cleanup();
+    s.done();
+  }
+});
+
+test('ship.ts worktree refuses a closed PR, a fork and a PR in another repository', () => {
+  const s = sandbox();
+  try {
+    for (const [view, message] of [
+      [prView({ state: 'MERGED' }), /is merged/u],
+      [prView({ isCrossRepository: true }), /fork/u],
+      [prView({ url: 'https://github.com/x/y/pull/1' }), /not in o\/r/u],
+    ] as const) {
+      const gh = fakeGh([
+        { match: ['pr', 'view'], stdout: view },
+        { match: ['repo', 'view'], stdout: 'o/r' },
+      ]);
+      const run = spawnSync('node', [SHIP, 'worktree', '1'], { encoding: 'utf8', env: gh.env });
+      gh.cleanup();
+      assert.equal(run.status, 1);
+      assert.match(run.stderr, message);
+    }
+  } finally {
+    s.done();
+  }
 });

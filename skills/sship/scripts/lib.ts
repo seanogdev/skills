@@ -129,6 +129,27 @@ export function isPrRef(arg: string): boolean {
   return /^#?\d+$/u.test(arg) || parsePrUrl(arg) !== undefined;
 }
 
+export interface Worktree {
+  branch?: string;
+  path: string;
+}
+
+export function parseWorktrees(porcelain: string): Worktree[] {
+  return porcelain
+    .split('\n\n')
+    .filter(Boolean)
+    .map((block) => {
+      const lines = block.split('\n');
+      const branch = lines.find((line) => line.startsWith('branch refs/heads/'))?.slice('branch refs/heads/'.length);
+      return { branch, path: lines[0].replace(/^worktree /u, '') };
+    });
+}
+
+// Beside the main checkout, named after it and the branch.
+export function worktreePath(main: string, branch: string): string {
+  return nodePath.join(nodePath.dirname(main), `${nodePath.basename(main)}-${branch.replaceAll('/', '-')}`);
+}
+
 export const QUERY = `query($o:String!,$r:String!,$n:Int!){viewer{login} repository(owner:$o,name:$r){pullRequest(number:$n){
   state mergeable headRefOid headRefName
   comments(last:100){nodes{author{__typename login} createdAt isMinimized}}
