@@ -18,7 +18,7 @@ metadata:
 
 QA proves behaviour by observing the running app. Tests passing, a clean typecheck and a page that opens are not proof: a scenario passes only on an observed result.
 
-Each `references/` and `scripts/` path below is relative to the directory that holds this file. Keep evidence in one directory from `mktemp -d`, called `$DIR` below, and keep it until the user is done with it.
+Each `references/` and `scripts/` path below is relative to the directory that holds this file. Write every file the run makes, such as screenshots, diff baselines, recordings, logs and the report, to one directory that gets cleaned up without you: under the temporary directory your harness gives the session when it gives one, otherwise from `mktemp -d`. It is called `$DIR` below. Give every file an absolute path inside `$DIR`: a relative path lands in the checkout the command runs from. Keep `$DIR` until the user is done with it.
 
 ## Phase 1: Target
 
@@ -64,9 +64,9 @@ Phase 2 is done when every part of the surface maps to a scenario or a named rea
 
 Use the first browser tool you have: the `agent-browser` CLI (read `references/agent-browser.md` first), then any browser tool your harness offers (a Playwright or Chrome DevTools MCP). With none, skip the browser and say so in the report: the browser check did not run, and installing a browser tool would let it.
 
-Every browser call is a turn that re-reads the whole context, and every image you view stays in it. Drive each scenario in as few calls as you can: one call for its steps, checks and screenshots, with a lone page read only where the next step depends on what the page shows. Check a step through text (a snapshot, the page text, a script) while you drive. Crop each screenshot to the element under test. Once a scenario's call returns, view each of its screenshots once and write one line on what it shows.
+Every browser call is a turn that re-reads the whole context, and every image you view stays in it. Drive each scenario in as few calls as you can: one call for its steps, checks and screenshots, with a lone page read only where the next step depends on what the page shows. Check a step through text (a snapshot, the page text, a script) while you drive. Crop each screenshot to the element under test. Once a scenario's call returns, view each of its screenshots once and write one line on what it shows. After each call or driver, run `git status --short` in the checkout, and move into `$DIR` any file the run left there.
 
-For more than a few steps, drive in subagents on a mid-tier model when your harness lets you pick their model: group the scenarios by area, one subagent per group, each with its own browser session named `sqa-<group>`, the saved login and the server URLs. Start the servers yourself, once, before the subagents, and tell them to leave servers, worktrees and code alone: a scenario that needs a code change comes back blocked with the change named, for you to make. The brief carries the setup rule and the meaning of blocked from Phase 2 word for word, with the setup each scenario needs. Each subagent returns, for every scenario, its result, its evidence files and its line on each screenshot. With more than a couple of groups, report progress to the user as groups done of total.
+For more than a few steps, drive in subagents on a mid-tier model when your harness lets you pick their model: group the scenarios by area, one subagent per group, each with its own browser session named `sqa-<group>`, the saved login, the server URLs and `$DIR`'s absolute path for every file it writes. Start the servers yourself, once, before the subagents, and tell them to leave servers, worktrees and code alone: a scenario that needs a code change comes back blocked with the change named, for you to make. The brief carries the setup rule and the meaning of blocked from Phase 2 word for word, with the setup each scenario needs. Each subagent returns, for every scenario, its result, its evidence files and its line on each screenshot. With more than a couple of groups, report progress to the user as groups done of total.
 
 For each scenario:
 

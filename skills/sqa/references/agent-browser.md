@@ -6,6 +6,7 @@
 
 - Give each run, and each subagent, its own `--session sqa-<name>`: cleanup closes every session with that prefix.
 - To share one login, sign in once with `--restore <name>`, then pass the same `--restore <name>` to every other session: each starts with that login's cookies and local storage. A test of a logged-out user or another role needs its own name.
+- Give `screenshot`, `diff screenshot --baseline` and `record start` an absolute path inside `$DIR`: the CLI resolves a relative path from its working directory, which is often the checkout.
 - Put each scenario's sequence in one `batch "cmd" "cmd" ...` call, ending with its `errors`, `console` and `screenshot`; a single command per call only for the `snapshot` that picks the next ref. `batch` strips single quotes, so quote JavaScript strings inside it with backticks: `"eval document.getElementById(\`x\`).scrollIntoView()"`.
 - `open` returns before a client-rendered app paints. Wait for text that shows the page is ready (`wait --text "<text>"`), not for a time.
 - Read the page with `snapshot -i -c`. Refs go stale when a menu or dialog opens: snapshot again before the next click.
@@ -25,9 +26,9 @@ Pick one viewport and one crop selector for every pair before the first shot, so
 
 ```sh
 agent-browser --session sqa-shots batch "set viewport 1440 900" \
-  "open <before-url>" "storage local clear" "reload" "wait --text <text>" "screenshot <selector> <dir>/before.png" \
-  "open <after-url>" "storage local clear" "reload" "wait --text <text>" "screenshot <selector> <dir>/after.png"
-agent-browser --session sqa-shots diff screenshot --baseline <dir>/before.png
+  "open <before-url>" "storage local clear" "reload" "wait --text <text>" "screenshot <selector> $DIR/before.png" \
+  "open <after-url>" "storage local clear" "reload" "wait --text <text>" "screenshot <selector> $DIR/after.png"
+agent-browser --session sqa-shots diff screenshot --baseline $DIR/before.png
 ```
 
 When a pair tests a destructive action, use a different item in each build.
@@ -37,7 +38,7 @@ When a pair tests a destructive action, use a different item in each build.
 Start the recording before the trigger, and keep the stable end state in it:
 
 ```sh
-agent-browser --session sqa-<name> record start <dir>/<bug>.webm
+agent-browser --session sqa-<name> record start $DIR/<bug>.webm
 ```
 
 Then drive the steps with a one-second wait between actions and two seconds before the end state, so a person can follow. While recording, use `type`, which shows each key, rather than `fill`. Finish with `record stop`.
