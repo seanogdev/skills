@@ -1,6 +1,6 @@
 ---
 name: spr
-description: Write or update a pull request's title and body for the person who reviews it, covering everything the diff does, with screenshots of anything that shows on screen. Use when writing or updating a PR body, or when another skill needs one.
+description: Write or update a pull request's title and body for the person who reviews it, covering everything the diff does, with screenshots of anything that shows on screen and the reports written about it attached as PR artifacts. Use when writing or updating a PR body, or when another skill needs one.
 license: MIT
 argument-hint: '[PR number or URL]'
 metadata:
@@ -137,6 +137,8 @@ Local paths render nowhere but your machine, so upload each image with the body.
 
 **Execution** is the evidence when nothing shows on screen: the test that fails before and passes after, in pseudocode, or the command output that changed.
 
+**Artifacts** hold the reports written about this change that are too long for the body: a QA report, a performance report, a test or coverage report. When `gh extension list` shows `pr-artifact`, publish each one on the PR (step 4) and link it from this section in one line that says what it shows; the body keeps only the screenshots and lines a reviewer needs at a glance. Each report is for the same reviewer as the body, so the road there stays out of it too. Without the extension, put a short summary of each report here instead.
+
 ### Merge Danger
 
 Describe whether it's a one-way or two-way door. You can walk back through two-way doors, but not one-way doors. A PR that is cheap to roll back is lower risk. Changes that involve destructive actions or hard-to-reverse decisions are one-way doors.
@@ -145,7 +147,7 @@ The blast radius is the potential impact or scope of the changes introduced by t
 
 ## 3. Update
 
-An update rewrites the body to describe the PR as it now stands, as if it were the first version. Keep what a person added that still holds, such as a note to reviewers or a ticket link. Retake a screenshot whose state the new commits change.
+An update rewrites the body to describe the PR as it now stands, as if it were the first version. Keep what a person added that still holds, such as a note to reviewers or a ticket link. Retake a screenshot whose state the new commits change, and publish again each artifact whose report changed: the same name replaces it with a new version tied to the head commit.
 
 ## 4. Send
 
@@ -154,5 +156,13 @@ When another skill opens the PR, hand it the title, the body file and the attach
 ```bash
 gh pr edit <number> --title <title> --body-file <file> [--attach '<file>#<caption>']...
 ```
+
+Publish the artifacts once the PR exists, each under a name that says what it is, with its images attached the same way as the body's:
+
+```bash
+gh pr-artifact publish <number> '<report.md>#<name>' [--attach '<file>#<caption>']...
+```
+
+Read their links with `gh pr-artifact list <number> --json name,url`, put them in the Evidence section, and send the body again with `gh pr edit <number> --body-file <file>`.
 
 Read the body back with `gh pr view <number> --json body`, and check that each image is an uploaded URL with no `./` path left.
