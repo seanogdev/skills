@@ -86,13 +86,13 @@ Replies are one or two sentences, outcome first. Fixed: what changed plus the li
 
 ## CI
 
-GitHub mode, when `checks` is true — after any fixes are pushed, or right away if there were none. Run `node scripts/checks.ts N` in the background. It waits up to an hour for the checks on the head, printing progress to stderr, then returns `state` (`passed`, `failed`, `pending` or `none`) and each failing check with its `runId`, `jobId` and `base`: the last runs of its workflow on the base branch. `pending` and `none` are a Pending row. For each failing check, read `gh run view --job JOB_ID --log-failed` and find the first error, not the last line. Fix the cause and push. Out of scope when `base` shows the same failure; open a failing base run to confirm it is the same error. When `base` is `{ error }`, the base runs could not be read: check them with `gh run list --branch <base> --workflow <name>` before you decide. If the error names infrastructure, not code, rerun once with `gh run rerun RUN_ID --failed`; a second failure is the branch's.
+GitHub mode, when `checks` is true and your caller does not wait on the checks itself — after any fixes are pushed, or right away if there were none. Run `node scripts/checks.ts N` in the background. It waits up to an hour for the checks on the head, printing progress to stderr, then returns `state` (`passed`, `failed`, `pending` or `none`) and each failing check with its `runId`, `jobId` and `base`: the last runs of its workflow on the base branch. `pending` and `none` are a Pending row. For each failing check, read `gh run view --job JOB_ID --log-failed` and find the first error, not the last line. Fix the cause and push. Out of scope when `base` shows the same failure; open a failing base run to confirm it is the same error. When `base` is `{ error }`, the base runs could not be read: check them with `gh run list --branch <base> --workflow <name>` before you decide. If the error names infrastructure, not code, rerun once with `gh run rerun RUN_ID --failed`; a second failure is the branch's.
 
 ## Finish
 
 In GitHub mode, run `fetch.ts` again and loop on anything new.
 
-If there is a PR, compare its description with `git diff <base>...HEAD` and update it where the branch no longer matches; no revision history, no "no longer applies" notes. Add each decision a decline rested on that the next review would raise again, since a reviewer that runs again reads the description, not the resolved threads.
+If there is a PR and your caller does not update its description itself, compare its description with `git diff <base>...HEAD` and update it where the branch no longer matches; no revision history, no "no longer applies" notes. Add each decision a decline rested on that the next review would raise again, since a reviewer that runs again reads the description, not the resolved threads.
 
 Then summarise to the user, one row per item, linked to its `url` (a thread's is on its first comment):
 
