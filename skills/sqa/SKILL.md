@@ -100,7 +100,7 @@ A driver's summary says what it meant to do, not what happened. Check the eviden
 
 Write what you observed: "I did X and saw Y". Keep what you tested apart from what is left for a person to test.
 
-When the target is a PR, or a branch with an open PR, the screenshots belong in its description. Update it with a skill whose description says it writes a pull request body, when you have one, and give it each screenshot's path and caption.
+When the target is a PR, or a branch with an open PR, the screenshots belong in its description. Update it with a skill whose description says it writes a pull request body, when you have one, and give it each screenshot's path and caption, and this report, saved as `report.md` in the evidence directory with each image as a `./` path.
 
 For any other target, offer to post the report where the user says: an issue, a chat message. Upload the images with it. Post only once the user names the place.
 
