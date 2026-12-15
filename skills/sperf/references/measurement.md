@@ -14,20 +14,6 @@ Watch the resource meters during the slow operation. The shape tells you the cla
 
 Classify the bottleneck before you pick a technique. CPU-bound, memory-bound, I/O-bound, and waiting each need different fixes. A fix for the wrong class does nothing.
 
-## Pick the tool by the question
-
-| Question                        | Tools                                                                                                                                              |
-| ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Where does CPU time go?         | A sampling profiler and a flame graph: `perf`, `py-spy`, `pprof`, `cargo flamegraph`, Instruments, Chrome DevTools, async-profiler                 |
-| Why is the CPU stalling?        | Hardware counters: `perf stat` (IPC, branch misses, cache misses), `cachegrind`. Same instruction count at lower IPC means stalls, not extra work. |
-| Where does the waiting happen?  | Off-CPU tools: eBPF (`offcputime`, `runqlat`), `strace -c`, ETW/WPA on Windows                                                                     |
-| Is the cost in another process? | A system-wide trace. The cost can be in a broker, a service, or the kernel.                                                                        |
-| Where does memory go?           | A heap profiler, allocation counts per item, the real `sizeof` of each struct                                                                      |
-| Does it scale?                  | Throughput vs thread count, on the target hardware                                                                                                 |
-| Is it O(n²)?                    | Time per operation across a whole run. A rising line means cost grows with size.                                                                   |
-| Which cache level limits it?    | A sweep of input size from KB to GB. Steps in the curve show L1, L2, L3, and RAM.                                                                  |
-| What does the machine run?      | The disassembly, the JIT's optimized code, VM builtin names in the profile                                                                         |
-
 ## Read a profile
 
 - **Read total time first, then self time.** A function with high total time and low self time is a caller. Go down into its callees.

@@ -66,7 +66,7 @@ Apply `references/measurement.md` → Check each number to the baseline. If the 
 
 Estimate the floor for the work that the result needs. Use one of these:
 
-- **Rough costs.** L1 read ~1 ns. RAM read ~100 ns. Syscall ~0.1–1 µs. Context switch a few µs. SSD random read ~20–100 µs. Round trip in one data center ~0.5 ms. Round trip within a continent ~30–80 ms, between continents ~70–250 ms. Memory bandwidth ~10–20 GB/s per core, several hundred GB/s per server socket. SSD sequential read ~1–14 GB/s.
+- **Rough costs.** The latency and bandwidth of each memory, disk and network level the work touches.
 - **A naive reference.** `cat file > /dev/null` for read speed. `dir /s` or `find` for a directory walk. A simple loop over the same data. The same operation in another tool.
 - **A comparable case.** The same operation on similar hardware, or a sibling feature in the same app that is fast.
 
