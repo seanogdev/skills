@@ -998,7 +998,8 @@ interface Heading {
   icon: string;
   title: string;
   extras?: RenderChildren;
-  right?: RenderChildren;
+  // Shown under the heading row, even when the section is collapsed.
+  status?: RenderChildren;
 }
 
 async function readView($: Api, pane: { ui: Ui; viewed: string | undefined; columns: number }): Promise<PaneView> {
@@ -1070,7 +1071,7 @@ function header($: Api, view: PaneView, heading: Heading) {
   const { panel } = heading;
   const isShown = isOpen(view, panel);
   return (
-    <Box gap={1} justifyContent="space-between">
+    <Box flexDirection="column">
       <Box gap={1}>
         <Button
           key={`fold:${panel}`}
@@ -1080,13 +1081,13 @@ function header($: Api, view: PaneView, heading: Heading) {
         >
           <Text dimColor>{isShown ? '▾ ' : '▸ '}</Text>
           <Text color={ACCENT}>{`${heading.icon} `}</Text>
-          <Text bold color={ACCENT}>
+          <Text bold color={ACCENT} wrap="truncate-end">
             {heading.title}
           </Text>
         </Button>
         {heading.extras}
       </Box>
-      {heading.right}
+      {heading.status && <Box paddingLeft={2}>{heading.status}</Box>}
     </Box>
   );
 }
@@ -1314,12 +1315,14 @@ function prDetails(view: PaneView, open: Pr) {
   );
 }
 
-function prBadge(view: PaneView, open: Pr | null) {
+function prStatus(view: PaneView, open: Pr | null) {
   const { Box, Text } = view.ui;
+  const review = open && REVIEWS[open.review];
   return open ? (
     <Box gap={1}>
       <Text bold color="black" backgroundColor={stateColour(open.state)}>{` ${stateLabel(open.state)} `}</Text>
       <Text bold>{`#${open.number}`}</Text>
+      {review && <Text color={review.colour}>{review.text}</Text>}
     </Box>
   ) : (
     <Text dimColor>No PR for this branch.</Text>
@@ -1327,16 +1330,13 @@ function prBadge(view: PaneView, open: Pr | null) {
 }
 
 function branchSection($: Api, view: RepoView) {
-  const { Text } = view.ui;
   const { current, open } = view;
-  const review = open && REVIEWS[open.review];
   return section($, view, {
     body: () => [open && prDetails(view, open)],
-    extras: prBadge(view, open),
     icon: '󰘬',
     name: 'branch',
     panel: 'pr',
-    right: review && <Text color={review.colour}>{review.text}</Text>,
+    status: prStatus(view, open),
     title: current.branch || current.root.split('/').at(-1) || 'Detached',
   });
 }

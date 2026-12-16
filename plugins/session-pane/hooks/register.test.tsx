@@ -1146,7 +1146,7 @@ test('a collapsed branch section keeps the branch and PR state in its heading', 
     files: 1,
     merge: '',
     number: 7,
-    review: '',
+    review: 'APPROVED',
     state: 'OPEN',
     title: 'Add a pane',
     url: 'https://github.com/o/r/pull/7',
@@ -1157,6 +1157,7 @@ test('a collapsed branch section keeps the branch and PR state in its heading', 
   expect(await ui.find({ text: /^x$/u })).toBeTruthy();
   expect(await ui.find({ text: / Open /u })).toBeTruthy();
   expect(await ui.find({ text: /^#7$/u })).toBeTruthy();
+  expect(await ui.find({ text: /Approved/u })).toBeTruthy();
   expect(await ui.find({ text: /Add a pane/u })).toBeUndefined();
 });
 
