@@ -1,9 +1,11 @@
 #!/bin/bash
 # Adapted from vercel/eve's ui-demo script (Apache-2.0): bash 3.2, an ElevenLabs voice, and no captions.
 # Records the tab agent-browser has open, narrated by ElevenLabs, as an mp4 that cuts the time between lines.
-#   sdemo start                      start recording the open tab
-#   sdemo say [--hold <s>] "<line>"  voice the line; returns as it starts playing, so act straight after
-#   sdemo stop <out.mp4>             stop, cut the idle time, lay the voice in, and fit the mp4 under 10 MB
+#   sdemo voice <lines.txt> [<n> ...]  make a clip of each line (or of lines n), and print what speech-to-text hears
+#   sdemo start                        start recording the open tab
+#   sdemo say <n>                      play line n; returns as it starts, so act straight after
+#   sdemo stop <out.mp4>               stop recording, then cut it
+#   sdemo cut <out.mp4> [<n>=<s> ...]  cut the take again, with new clips or line n held s seconds
 # Runs on macOS's /bin/bash 3.2. AGENT_BROWSER_SESSION picks the browser session.
 set -euo pipefail
 DIR="${SDEMO_DIR:-${TMPDIR:-/tmp}/sdemo}"
@@ -12,93 +14,130 @@ VOICE="${SDEMO_VOICE:-cjVigY5qzO86Huf0OWal}"
 HOLD="${SDEMO_HOLD:-1.5}"
 LIMIT=$((10 * 1000 * 1000))
 
-since_start() { awk -v a="$(cat "$DIR/start")" -v b="$(date +%s.%N)" 'BEGIN { printf "%.3f", b - a }'; }
+since_start() { awk -v a="$(cat "$DIR/take/start")" -v b="$(date +%s.%N)" 'BEGIN { printf "%.3f", b - a }'; }
 duration() { ffprobe -v error -show_entries format=duration -of csv=p=0 "$1"; }
+# The key stays in the environment, off every command line.
+elevenlabs() {
+  ELEVENLABS_API_KEY="${ELEVENLABS_API_KEY:-$(security find-generic-password -a "$USER" -s ELEVENLABS_API_KEY -w)}" \
+    pnpm dlx @elevenlabs/cli@1.19.0 "$@"
+}
 # Sleeps until the last line has been said, plus $1 seconds.
 wait_said() {
-  [ -s "$DIR/steps.tsv" ] || return 0
-  local at len
-  IFS=$'\t' read -r at len _ < <(tail -n 1 "$DIR/steps.tsv")
-  sleep "$(awk -v e="$at" -v l="$len" -v x="$1" -v n="$(since_start)" 'BEGIN { w = e + l + x - n; printf "%.3f", (w > 0 ? w : 0) }')"
+  [ -s "$DIR/take/steps.tsv" ] || return 0
+  local at n
+  IFS=$'\t' read -r at n < <(tail -n 1 "$DIR/take/steps.tsv")
+  sleep "$(awk -v e="$at" -v l="$(duration "$DIR/voice/$n.mp3")" -v x="$1" -v t="$(since_start)" \
+    'BEGIN { w = e + l + x - t; printf "%.3f", (w > 0 ? w : 0) }')"
+}
+
+# Cuts the recording to each line's stretch: from when it starts until it has been said plus its hold, or the
+# next line starts. The rest is the agent thinking, and goes. Each clip plays where its stretch lands.
+cut_take() {
+  local out="$1" end i n from to len hold said cut=0 keep="" mix="" ends="" size
+  shift
+  end=$(cat "$DIR/take/end")
+  starts=(); lines=(); holds=(); audio=()
+  while IFS=$'\t' read -r from n; do
+    hold="$HOLD"
+    for o in "$@"; do [ "${o%%=*}" = "$n" ] && hold="${o#*=}"; done
+    starts+=("$from"); lines+=("$n"); holds+=("$hold")
+  done < "$DIR/take/steps.tsv"
+  starts+=("$end")
+  i=0
+  while [ "$i" -lt "${#lines[@]}" ]; do
+    n="${lines[$i]}" from="${starts[$i]}"
+    said=$(duration "$DIR/voice/$n.mp3")
+    to=$(awk -v a="$from" -v b="${starts[$((i + 1))]}" -v l="$said" -v h="${holds[$i]}" \
+      'BEGIN { e = a + l + h; printf "%.3f", (b < e ? b : e) }')
+    len=$(awk -v a="$from" -v b="$to" 'BEGIN { printf "%.3f", b - a }')
+    i=$((i + 1))
+    audio+=(-i "$DIR/voice/$n.mp3")
+    mix+="[$i:a]adelay=$(awk -v t="$cut" 'BEGIN { printf "%d", t * 1000 }'):all=1[v$i];"
+    keep="${keep:+$keep+}between(t\,$from\,$to)"
+    printf 'line %s at %5.1fs: kept %4.1fs, said %4.1fs\n' "$n" "$cut" "$len" "$said"
+    cut=$(awk -v c="$cut" -v l="$len" 'BEGIN { printf "%.3f", c + l }')
+    ends="$ends $cut"
+  done
+  for v in $(seq 1 "$i"); do mix+="[v$v]"; done
+  # ElevenLabs clips come out near -23 LUFS, too quiet to hear in a browser player: level them to -14.
+  mix+="amix=inputs=$i:normalize=0:duration=longest,loudnorm=I=-14:TP=-1:LRA=11[a]"
+  # Smaller each try until it fits GitHub's 10 MB attachment limit.
+  for try in "1440 24" "1280 28" "960 32" "720 36"; do
+    set -- $try
+    ffmpeg -nostdin -loglevel error -y -i "$DIR/take/raw.mp4" "${audio[@]}" -filter_complex "$mix" \
+      -vf "select=$keep,setpts=N/FRAME_RATE/TB,scale='min($1,iw)':-2,tpad=stop_mode=clone:stop_duration=1" \
+      -map 0:v -map "[a]" -c:v libx264 -preset medium -crf "$2" -pix_fmt yuv420p -c:a aac -b:a 96k -ac 1 \
+      -movflags +faststart "$out"
+    size=$(stat -f %z "$out")
+    [ "$size" -le "$LIMIT" ] && break
+  done
+  # A contact sheet of the frame that ends each line's stretch.
+  rm -f "$DIR"/take/frame-*.png
+  i=0
+  for t in $ends; do
+    i=$((i + 1))
+    ffmpeg -nostdin -loglevel error -y -ss "$(awk -v t="$t" 'BEGIN { print t - 0.2 }')" -i "$out" \
+      -frames:v 1 -vf scale=480:-2 "$DIR/take/frame-$i.png"
+  done
+  ffmpeg -nostdin -loglevel error -y -i "$DIR/take/frame-%d.png" -vf "tile=4x$(((i + 3) / 4))" -frames:v 1 "${out%.*}.png"
+  [ "$size" -le "$LIMIT" ] || { echo "$out is still over 10 MB ($((size / 1000)) KB): record a shorter take" >&2; exit 1; }
+  echo "$out: $((size / 1000)) KB, $i lines, ${cut%.*}s (of ${end%.*}s recorded); the last frame of each line is in ${out%.*}.png"
 }
 
 case "${1:-}" in
+  voice)
+    src="${2:?usage: sdemo voice <lines.txt> [<n> ...]}"
+    shift 2
+    mkdir -p "$DIR/voice"
+    n=0
+    while IFS= read -r line; do
+      n=$((n + 1))
+      if [ $# -gt 0 ]; then case " $* " in *" $n "*) ;; *) continue ;; esac; fi
+      elevenlabs text-to-speech convert --voice-id "$VOICE" --model-id eleven_flash_v2_5 \
+        --voice-settings.speed 1.15 --text "$line" -o "$DIR/voice/$n.mp3" --quiet >> "$DIR/voice.log" 2>&1 \
+        || { echo "ElevenLabs made no clip for line $n: $(tail -n 5 "$DIR/voice.log")" >&2; exit 1; }
+      heard=$(elevenlabs speech-to-text convert --model-id scribe_v1 --file "$DIR/voice/$n.mp3" --format json 2>/dev/null \
+        | plutil -extract text raw -o - - 2>/dev/null) || heard="(no transcript)"
+      printf '%s\t%.1fs\theard: %s\n' "$n" "$(duration "$DIR/voice/$n.mp3")" "$heard"
+    done < "$src"
+    ;;
   start)
-    [ -f "$DIR/recording" ] && agent-browser record stop >/dev/null 2>&1 || true
-    rm -rf "$DIR" && mkdir -p "$DIR"
-    agent-browser record start "$DIR/raw.mp4" --cursor > "$DIR/record.log" 2>&1 \
-      || { echo "the recording didn't start (open the page first): $(cat "$DIR/record.log")" >&2; exit 1; }
-    date +%s.%N > "$DIR/start"
-    : > "$DIR/steps.tsv"
-    touch "$DIR/recording"
-    echo "recording; run say before each action"
+    [ -f "$DIR/take/recording" ] && agent-browser record stop >/dev/null 2>&1 || true
+    ls "$DIR"/voice/*.mp3 >/dev/null 2>&1 || { echo "no clips: run sdemo voice <lines.txt> first" >&2; exit 1; }
+    rm -rf "$DIR/take" && mkdir -p "$DIR/take"
+    agent-browser record start "$DIR/take/raw.mp4" --cursor > "$DIR/take/record.log" 2>&1 \
+      || { echo "the recording didn't start (open the page first): $(cat "$DIR/take/record.log")" >&2; exit 1; }
+    date +%s.%N > "$DIR/take/start"
+    : > "$DIR/take/steps.tsv"
+    touch "$DIR/take/recording"
+    echo "recording; run say <n> before each action"
     ;;
   say)
-    [ -f "$DIR/recording" ] || { echo "not recording: run sdemo start first" >&2; exit 1; }
-    shift
-    hold="$HOLD"
-    [ "${1:-}" = --hold ] && { hold="$2"; shift 2; }
-    line="${*:?usage: sdemo say [--hold <s>] \"<line>\"}"
-    n=$(($(wc -l < "$DIR/steps.tsv") + 1))
-    clip="$DIR/voice-$n.mp3"
-    # The key stays in the environment, off every command line.
-    ELEVENLABS_API_KEY="${ELEVENLABS_API_KEY:-$(security find-generic-password -a "$USER" -s ELEVENLABS_API_KEY -w)}" \
-      pnpm dlx @elevenlabs/cli@1.19.0 text-to-speech convert --voice-id "$VOICE" --model-id eleven_flash_v2_5 \
-      --voice-settings.speed 1.15 --text "$line" -o "$clip" --quiet >> "$DIR/voice.log" 2>&1 \
-      || { echo "ElevenLabs made no clip for \"$line\": $(tail -n 5 "$DIR/voice.log")" >&2; exit 1; }
-    len=$(duration "$clip")
+    [ -f "$DIR/take/recording" ] || { echo "not recording: run sdemo start first" >&2; exit 1; }
+    n="${2:?usage: sdemo say <n>}"
+    [ -s "$DIR/voice/$n.mp3" ] || { echo "no clip for line $n: run sdemo voice first" >&2; exit 1; }
     wait_said 0
-    printf '%s\t%s\t%s\t%s\n' "$(since_start)" "$len" "$hold" "$clip" >> "$DIR/steps.tsv"
+    printf '%s\t%s\n' "$(since_start)" "$n" >> "$DIR/take/steps.tsv"
     ;;
   stop)
     out="${2:?usage: sdemo stop <out.mp4>}"
-    [ -f "$DIR/recording" ] || { echo "not recording: run sdemo start first" >&2; exit 1; }
-    [ -s "$DIR/steps.tsv" ] || { echo "no lines said: run sdemo say before each action" >&2; exit 1; }
-    hold=$(tail -n 1 "$DIR/steps.tsv" | cut -f 3)
-    wait_said "$hold"
-    end=$(since_start)
-    rm -f "$DIR/recording"
-    agent-browser record stop >> "$DIR/record.log" 2>&1 || true
-    [ -s "$DIR/raw.mp4" ] || { echo "the recording failed: $(cat "$DIR/record.log")" >&2; exit 1; }
-    # Each line keeps its stretch from when it starts until it has been said plus its hold, or the next line
-    # starts; the rest is the agent thinking, and goes. Each clip plays where its stretch lands in the cut take.
-    starts=(); lens=(); holds=(); clips=()
-    while IFS=$'\t' read -r at len hold clip; do
-      starts+=("$at"); lens+=("$len"); holds+=("$hold"); clips+=("$clip")
-    done < "$DIR/steps.tsv"
-    starts+=("$end")
-    cut=0; keep=""; audio=(); mix=""; i=0
-    while [ "$i" -lt "${#clips[@]}" ]; do
-      from="${starts[$i]}"
-      to=$(awk -v a="$from" -v b="${starts[$((i + 1))]}" -v l="${lens[$i]}" -v h="${holds[$i]}" \
-        'BEGIN { e = a + l + h; printf "%.3f", (b < e ? b : e) }')
-      i=$((i + 1))
-      audio+=(-i "${clips[$((i - 1))]}")
-      mix+="[$i:a]adelay=$(awk -v t="$cut" 'BEGIN { printf "%d", t * 1000 }'):all=1[v$i];"
-      keep="${keep:+$keep+}between(t\,$from\,$to)"
-      cut=$(awk -v c="$cut" -v a="$from" -v b="$to" 'BEGIN { printf "%.3f", c + b - a }')
-    done
-    for v in $(seq 1 "$i"); do mix+="[v$v]"; done
-    # ElevenLabs clips come out near -23 LUFS, too quiet to hear in a browser player: level them to -14.
-    mix+="amix=inputs=$i:normalize=0:duration=longest,loudnorm=I=-14:TP=-1:LRA=11[a]"
-    # Smaller each try until it fits GitHub's 10 MB attachment limit.
-    for try in "1440 24" "1280 28" "960 32" "720 36"; do
-      set -- $try
-      ffmpeg -nostdin -loglevel error -y -i "$DIR/raw.mp4" "${audio[@]}" -filter_complex "$mix" \
-        -vf "select=$keep,setpts=N/FRAME_RATE/TB,scale='min($1,iw)':-2,tpad=stop_mode=clone:stop_duration=1" \
-        -map 0:v -map "[a]" -c:v libx264 -preset medium -crf "$2" -pix_fmt yuv420p -c:a aac -b:a 96k -ac 1 \
-        -movflags +faststart "$out"
-      size=$(stat -f %z "$out")
-      if [ "$size" -le "$LIMIT" ]; then
-        echo "$out: $((size / 1000)) KB, $i lines, ${cut%.*}s (of ${end%.*}s recorded)"
-        exit 0
-      fi
-    done
-    echo "$out is still over 10 MB ($((size / 1000)) KB): record a shorter take" >&2
-    exit 1
+    [ -f "$DIR/take/recording" ] || { echo "not recording: run sdemo start first" >&2; exit 1; }
+    [ -s "$DIR/take/steps.tsv" ] || { echo "no lines said: run sdemo say <n> before each action" >&2; exit 1; }
+    wait_said "$HOLD"
+    since_start > "$DIR/take/end"
+    rm -f "$DIR/take/recording"
+    agent-browser record stop >> "$DIR/take/record.log" 2>&1 || true
+    [ -s "$DIR/take/raw.mp4" ] || { echo "the recording failed: $(cat "$DIR/take/record.log")" >&2; exit 1; }
+    cut_take "$out"
+    ;;
+  cut)
+    out="${2:?usage: sdemo cut <out.mp4> [<n>=<s> ...]}"
+    [ -s "$DIR/take/end" ] || { echo "no finished take: run sdemo stop first" >&2; exit 1; }
+    shift 2
+    cut_take "$out" "$@"
     ;;
   *)
-    sed -n '3,7p' "$0" | sed 's/^# \{0,1\}//'
+    sed -n '3,9p' "$0" | sed 's/^# \{0,1\}//'
     exit 1
     ;;
 esac
