@@ -200,7 +200,7 @@ The code is done but the PR isn't. `sship` commits it, cleans it up with `ssimpl
 
 ### 📝 [spr](skills/spr/SKILL.md)
 
-A PR body that retells the session tells the reviewer everything except what merges. `spr` writes it for someone who was not there: what the change does and why, a picture of its shape, screenshots before and after for anything on screen, and how hard the merge is to walk back. `sship` uses it to open the PR, and on an update it rewrites the body to match the branch as it stands.
+A PR body that retells the session tells the reviewer everything except what merges. `spr` writes it for someone who was not there: what the change does and why, a picture of its shape, screenshots before and after for anything on screen, and how hard the merge is to walk back, with how far it reaches and what the tests prove when it's handed a risk rating. `sship` uses it to open the PR, and on an update it rewrites the body to match the branch as it stands.
 
 **Try:** "Write the PR description"
 

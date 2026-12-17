@@ -76,12 +76,12 @@ Both record `HEAD` as the commit that the next review starts from.
 
 **qa**: the review is clean and the checks pass. Run `node <skill-folder>/scripts/ship.ts qa` first: it records that QA was decided, so a later run of the loop does not decide again. Then run `srisk` in a subagent on the smallest model your harness lets you pick, with the checkout's absolute path, the base and the brief, and have it return its report; without a subagent, run it here. Its verdict sets what follows:
 
-- **skip**: run no QA, give its reach and proof in the report, and run `ship.ts next`.
+- **skip**: run no QA. Update the body with the PR-body skill as **publish** does, giving it `srisk`'s report as the risk rating, then run `ship.ts next`.
 - **screenshot** or **QA**: run `sqa` with the screens or scenarios `srisk` named as its plan. For a screenshot, tell it to take one of each screen in the state named and drive nothing more.
 
 Run `sqa` on the pull request in a subagent with a fresh context, in the background when your harness allows, so its browser work stays out of this context, this session stays free, and you can stop it when the user asks for more changes. Give it the checkout's absolute path and the pull request URL, and tell it to leave the code, commits, pushes and the PR description to you, and to return the verdict, the path of its `report.md`, and each screenshot's path and caption. When no subagent can run here, as when this loop itself runs in a subagent, run `sqa` here under the same rules: this context is already apart from the user's session.
 
-When every scenario passes, update the body with the PR-body skill as **publish** does, giving it the report and the screenshots. When one fails, run `sfix` with the QA report as the feedback. Then run `ship.ts next`.
+When every scenario passes, update the body with the PR-body skill as **publish** does, giving it the report, the screenshots and `srisk`'s report as the risk rating. When one fails, run `sfix` with the QA report as the feedback. Then run `ship.ts next`.
 
 **park**: before the pull request exists, the review has run `reviewRounds` times without a clean result. Show the user the findings that keep coming back and ask how to go on. To accept the change as it is, run `ship.ts review`, then `ship.ts review --clean`.
 
