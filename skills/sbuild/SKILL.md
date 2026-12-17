@@ -1,6 +1,6 @@
 ---
 name: sbuild
-description: Build a change from an agreed plan, a ticket or a prompt, test-first, in small commits, then ship it with sship, which simplifies and reviews it first. Use when the user replies go to a plan agreed with splan, or asks for sbuild.
+description: Build a change from an agreed plan, a ticket or a prompt, test-first, simplify it, commit it in small commits, then ship it with sship, which reviews it first. Use when the user replies go to a plan agreed with splan, or asks for sbuild.
 license: MIT
 argument-hint: '[ticket, issue or task link | what to build]'
 metadata:
@@ -10,7 +10,7 @@ metadata:
       url: 'https://github.com/mattpocock/skills/blob/main/skills/engineering/implement/SKILL.md'
 ---
 
-Build the change, test-first, then hand it to `sship`, which simplifies and reviews it and takes it to a pull request. Load it with your harness's skill tool. If it is not installed, stop before you change any code and tell the user.
+Build the change, test-first, simplify it with `ssimplify`, then hand it to `sship`, which reviews it and takes it to a pull request. Load each with your harness's skill tool. If one is not installed, stop before you change any code and tell the user.
 
 ## 1. Settle the brief
 
@@ -34,12 +34,16 @@ Test behaviour through public interfaces, in the repo's existing test style, so 
 
 Run the typecheck and the test file you are working in after each green. The step is done when every behaviour in the brief has a passing test or a check you ran, and the full suite, typecheck and lint pass, or fail only where they also fail on the base branch.
 
-## 3. Commit
+## 3. Simplify
+
+Run `ssimplify` on the uncommitted work here, where the history of the work is: each approach you tried and dropped, each workaround, each check you loosened and everything you deferred. Tell it the suite, typecheck and lint pass on the working tree, so it skips its first run of them. Running it before the commits folds its fixes into them, and `sship`'s review reads the simplified change. The step is done when `ssimplify` gives its summary and the checks still pass.
+
+## 4. Commit
 
 Commit to the current branch in small commits that each do one thing. If the current branch is the default branch, make a new branch first.
 
-## 4. Ship
+## 5. Ship
 
-Run `sship` in a subagent with a fresh context when your harness has one, so the build's context does not ride along through every later turn; without one, run it here. Give the subagent the absolute path of the checkout and the branch, since its working directory can reset between commands, and have it load `sship` itself. The subagent has none of this conversation, so its brief carries the brief from step 1, for the pull request body, and the history `ssimplify` asks for: each approach you tried and dropped, each workaround, each check you loosened and everything you deferred, and the commit at which the suite, typecheck and lint last passed. It stops at `ready`, `done`, `stop` or `park`, or at a question only the user can answer, and returns its report. Put a question to the user, then send the answer back to the same subagent.
+Run `sship` in a subagent with a fresh context when your harness has one, so the build's context does not ride along through every later turn; without one, run it here. Give the subagent the absolute path of the checkout and the branch, since its working directory can reset between commands, and have it load `sship` itself. The subagent has none of this conversation, so its brief carries the brief from step 1, for the pull request body, and says that `ssimplify` already ran, so `sship` skips it. It stops at `ready`, `done`, `stop` or `park`, or at a question only the user can answer, and returns its report. Put a question to the user, then send the answer back to the same subagent.
 
-Report the brief you built from, each seam and its tests, and `sship`'s report.
+Report the brief you built from, each seam and its tests, `ssimplify`'s summary, and `sship`'s report.
