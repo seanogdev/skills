@@ -8,14 +8,12 @@ import { test } from 'node:test';
 
 import {
   addReview,
-  changedLines,
   CI_START_MINUTES,
   decide,
   holdReason,
   MAX_ROUNDS,
   NO_REVIEWS,
   PR_ROUNDS,
-  QA_LINES,
   isPrRef,
   parsePrUrl,
   parseReviewRecord,
@@ -75,12 +73,11 @@ function facts(overrides: Partial<Facts> = {}): Facts {
     aheadOfRemote: 0,
     baseMerged: false,
     behindRemote: 0,
-    changedLines: 0,
     diffId: 'd1',
     now: 1_900_000_000,
     onBase: false,
     pr: prFacts(),
-    review: { lastReviewedCommit: 'abc', pending: null, qa: null, reviewed: ['d1'], rounds: 0 },
+    review: { lastReviewedCommit: 'abc', pending: null, qa: 'abc', reviewed: ['d1'], rounds: 0 },
     unheld: 0,
     ...overrides,
   };
@@ -220,27 +217,13 @@ test('parseReviewRecord falls back to no reviews on a bad file', () => {
   });
 });
 
-test('changedLines counts the lines added and removed, leaving out lockfiles and binary files', () => {
-  const numstat = [
-    '10\t5\tsrc/a.ts',
-    '300\t200\tpnpm-lock.yaml',
-    '-\t-\tlogo.png',
-    '1\t0\tapps/web/yarn.lock',
-    '2\t2\tb.ts',
-  ];
-  assert.equal(changedLines(numstat.join('\n')), 19);
-  assert.equal(changedLines(''), 0);
-});
-
-test('decide asks for QA once the checks pass on a big enough change, then ends ready once QA started', () => {
-  const big = { changedLines: QA_LINES };
-  assert.equal(decide(facts(big)).phase, 'qa');
-  assert.equal(decide(facts({ changedLines: QA_LINES - 1 })).phase, 'ready');
-  assert.equal(decide(facts({ ...big, review: { ...facts().review, qa: 'abc' } })).phase, 'ready');
-  assert.equal(decide(facts({ ...big, skipQa: true })).phase, 'ready');
-  assert.equal(decide(facts({ changedLines: 50, qaLines: 50 })).phase, 'qa');
-  assert.equal(decide(facts({ ...big, pr: prFacts({ pending: ['ci'] }) })).phase, 'watch');
-  assert.equal(decide(facts({ ...big, pr: null })).phase, 'publish');
+test('decide asks for a QA decision once the checks pass, whatever the size, then ends ready once it is made', () => {
+  const undecided = { review: { ...facts().review, qa: null } };
+  assert.equal(decide(facts(undecided)).phase, 'qa');
+  assert.equal(decide(facts()).phase, 'ready');
+  assert.equal(decide(facts({ ...undecided, skipQa: true })).phase, 'ready');
+  assert.equal(decide(facts({ ...undecided, pr: prFacts({ pending: ['ci'] }) })).phase, 'watch');
+  assert.equal(decide(facts({ ...undecided, pr: null })).phase, 'publish');
 });
 
 test('decide ends when the pull request is merged or closed, or there is nothing to ship', () => {
@@ -366,7 +349,10 @@ test('decide pushes fixes to an open pull request after two local review rounds,
 test('decide leaves a diff on the pull request to its checks and reviewers', () => {
   assert.equal(decide(facts({ diffId: 'd2', pr: prFacts({ unanswered: 1 }) })).phase, 'address');
   assert.equal(decide(facts({ diffId: 'd2', pr: prFacts({ pending: ['review'] }) })).phase, 'watch');
-  assert.equal(decide(facts({ diffId: 'd2', review: { ...NO_REVIEWS, rounds: MAX_ROUNDS } })).phase, 'ready');
+  assert.equal(
+    decide(facts({ diffId: 'd2', review: { ...NO_REVIEWS, qa: 'abc', rounds: MAX_ROUNDS } })).phase,
+    'ready',
+  );
 });
 
 test('decide parks after too many review rounds', () => {
@@ -376,7 +362,7 @@ test('decide parks after too many review rounds', () => {
 });
 
 test('decide skips review when the branch has no diff', () => {
-  assert.equal(decide(facts({ diffId: '', review: NO_REVIEWS })).phase, 'ready');
+  assert.equal(decide(facts({ diffId: '', review: { ...NO_REVIEWS, qa: 'abc' } })).phase, 'ready');
 });
 
 test('decide addresses failing checks and unanswered feedback, then waits', () => {
@@ -560,7 +546,7 @@ test('ship.ts next reads the PR in four gh calls, and fetches the base when the 
   }
 });
 
-test('ship.ts qa records the commit that QA started on, so next ends ready', () => {
+test('ship.ts qa records the commit that QA was decided on, so next ends ready', () => {
   const s = sandbox();
   const url = 'https://github.com/o/r/pull/1';
   const gh = fakeGh([
@@ -580,7 +566,7 @@ test('ship.ts qa records the commit that QA started on, so next ends ready', () 
     assert.deepEqual(JSON.parse(run.stdout), { head, url });
     const record = JSON.parse(readFileSync(path.join(cache, 'sship/o/r/1.json'), 'utf8')) as { qa: string };
     assert.equal(record.qa, head);
-    const next = spawnSync('node', [SHIP, 'next', '--skip-local-review', '--qa-lines', '1'], { encoding: 'utf8', env });
+    const next = spawnSync('node', [SHIP, 'next', '--skip-local-review'], { encoding: 'utf8', env });
     assert.equal((JSON.parse(next.stdout) as { phase: string }).phase, 'ready', next.stderr);
   } finally {
     gh.cleanup();

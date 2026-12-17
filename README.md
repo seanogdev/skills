@@ -20,6 +20,7 @@ flowchart LR
   end
   subgraph TEST[" TEST "]
     direction TB
+    srisk(["🎯 srisk"])
     sqa(["🧪 sqa"])
     sdemo(["🎬 sdemo"])
   end
@@ -45,7 +46,7 @@ flowchart LR
   class sreview,ssimplify,sperf review
   style REVIEW fill:#0ea5e914,stroke:#0ea5e9,stroke-width:2px,stroke-dasharray:6 4,color:#0ea5e9,font-weight:bold
   classDef test fill:#10b981,stroke:#10b981,color:#fff,font-weight:bold
-  class sqa,sdemo test
+  class srisk,sqa,sdemo test
   style TEST fill:#10b98114,stroke:#10b981,stroke-width:2px,stroke-dasharray:6 4,color:#10b981,font-weight:bold
   classDef ship fill:#d97706,stroke:#d97706,color:#fff,font-weight:bold
   class sship,spr,sfix ship
@@ -59,6 +60,7 @@ flowchart LR
   click sreview href "https://github.com/seanogdev/skills/blob/main/skills/sreview/SKILL.md" "sreview" _blank
   click ssimplify href "https://github.com/seanogdev/skills/blob/main/skills/ssimplify/SKILL.md" "ssimplify" _blank
   click sperf href "https://github.com/seanogdev/skills/blob/main/skills/sperf/SKILL.md" "sperf" _blank
+  click srisk href "https://github.com/seanogdev/skills/blob/main/skills/srisk/SKILL.md" "srisk" _blank
   click sqa href "https://github.com/seanogdev/skills/blob/main/skills/sqa/SKILL.md" "sqa" _blank
   click sdemo href "https://github.com/seanogdev/skills/blob/main/skills/sdemo/SKILL.md" "sdemo" _blank
   click sship href "https://github.com/seanogdev/skills/blob/main/skills/sship/SKILL.md" "sship" _blank
@@ -126,6 +128,7 @@ Most of the skills run small TypeScript scripts, so they need Node 22.18 or late
 | 🔍 [`sreview`](#-sreview)              | Review design, tests, correctness, intent |
 | ✂️ [`ssimplify`](#%EF%B8%8F-ssimplify) | Clear out what the agent left behind      |
 | ⚡ [`sperf`](#-sperf)                  | Find the real speed wins                  |
+| 🎯 [`srisk`](#-srisk)                  | Decide how much proof a change needs      |
 | 🧪 [`sqa`](#-sqa)                      | Test it in a real browser                 |
 | 🎬 [`sdemo`](#-sdemo)                  | Show it working in a narrated video       |
 | 🔧 [`sfix`](#-sfix)                    | Answer feedback that's already landed     |
@@ -165,6 +168,12 @@ Agents leave things behind: a duplicate helper, a dead branch, a workaround noth
 
 **Try:** "Why is the dashboard so slow to load?"
 
+### 🎯 [srisk](skills/srisk/SKILL.md)
+
+Line count says nothing about risk: two lines in a shared button can break every screen that uses it. `srisk` finds what uses each changed file, checks what the tests already prove, and says whether a change needs no QA, a screenshot, or a browser QA pass on the screens it names. `sship` runs it on a small model to decide whether to spend tokens on QA.
+
+**Try:** "Does this need QA?"
+
 ### 🧪 [sqa](skills/sqa/SKILL.md)
 
 Green tests don't mean the button works. `sqa` drives the running app in a browser against a written test plan and reports what passed and what failed, with captioned screenshots as proof.
@@ -185,7 +194,7 @@ Reviewers left comments, CI went red and QA filed a report. `sfix` makes one pas
 
 ### 🚀 [sship](skills/sship/SKILL.md)
 
-The code is done but the PR isn't. `sship` commits it, cleans it up with `ssimplify` unless `sbuild` already did, reviews it with `sreview`, pushes and opens the PR, then stays and runs `sfix` each time a check fails, a conflict appears or a comment lands. It stops once only a person's review is left, and never merges.
+The code is done but the PR isn't. `sship` commits it, cleans it up with `ssimplify` unless `sbuild` already did, reviews it with `sreview`, pushes and opens the PR, QAs it when `srisk` says it needs it, then stays and runs `sfix` each time a check fails, a conflict appears or a comment lands. It stops once only a person's review is left, and never merges.
 
 **Try:** `/sship`
 

@@ -2,11 +2,11 @@
 // One command for each phase of /sship. Reads git and GitHub. The only state is the review record, in the
 // user's cache folder: each diff that passed a local review, so that each new diff gets one.
 // Usage:
-//   ship.ts next [base] [--skip-local-review] [--review-rounds <n>] [--skip-qa] [--qa-lines <n>]
+//   ship.ts next [base] [--skip-local-review] [--review-rounds <n>] [--skip-qa]
 //                                                       the phase to do now, as JSON; exit 10 act, 20 wait, 0 end
 //   ship.ts publish <base> [--title <t> --body-file <f> [--attach <file#alt>]...] push, open or edit the PR, wait for GitHub to show HEAD
 //   ship.ts review [base] [--clean [--nits] | --found <n>]  the range to review; record the result
-//   ship.ts qa [base]                                   record that QA started on HEAD
+//   ship.ts qa [base]                                   record that QA was decided on HEAD
 //   ship.ts watch [base] [interval] [loop options]      poll GitHub until the phase is no longer watch; exit 0
 //   ship.ts worktree <PR> [--path <dir>]                the checkout of an open PR's branch, reused or added
 
@@ -20,7 +20,6 @@ import { parseArgs } from 'node:util';
 import {
   addReview,
   attempt,
-  changedLines,
   decide,
   errText,
   gh,
@@ -191,12 +190,11 @@ async function fetchRefs(base: string, branch: string | undefined): Promise<void
 }
 
 async function localFacts(base: string, branch: string) {
-  const [status, fromBase, [behindRemote, aheadOfRemote], id, numstat] = await Promise.all([
+  const [status, fromBase, [behindRemote, aheadOfRemote], id] = await Promise.all([
     git(['status', '--porcelain=v1', '-z', '-uall'], { raw: true }),
     attempt(async () => git(['rev-list', '--left-right', '--count', `origin/${base}...HEAD`])),
     remoteCounts(branch),
     diffId(base),
-    attempt(async () => git(['diff', '--numstat', `origin/${base}...HEAD`])),
   ]);
   const changes = parseStatus(status);
   const [behindBase = 1, ahead = 0] = fromBase?.split(/\s+/u).map(Number) ?? [];
@@ -205,7 +203,6 @@ async function localFacts(base: string, branch: string) {
     aheadOfRemote,
     baseMerged: behindBase === 0,
     behindRemote,
-    changedLines: changedLines(numstat ?? ''),
     changes,
     diffId: id,
     unheld: changes.filter((change) => change.hold === undefined).length,
@@ -263,7 +260,6 @@ function report(gathered: Gathered, facts = gathered.facts): number {
     ahead: facts.ahead,
     base: gathered.base,
     branch: gathered.branch,
-    changedLines: facts.changedLines,
     changes: gathered.changes,
     diffId: facts.diffId,
     pr: prSummary(gathered, facts.pr),
@@ -274,7 +270,7 @@ function report(gathered: Gathered, facts = gathered.facts): number {
   return decision.exit;
 }
 
-type LoopOptions = Pick<Facts, 'skipReview' | 'maxRounds' | 'skipQa' | 'qaLines'>;
+type LoopOptions = Pick<Facts, 'skipReview' | 'maxRounds' | 'skipQa'>;
 
 function wholeNumber(value: string | undefined, option: string): number | undefined {
   const n = value === undefined ? undefined : Number(value);
@@ -287,7 +283,6 @@ function loopArgs(args: string[]): { positionals: string[]; loop: LoopOptions } 
     allowPositionals: true,
     args,
     options: {
-      'qa-lines': { type: 'string' },
       'review-rounds': { type: 'string' },
       'skip-local-review': { type: 'boolean' },
       'skip-qa': { type: 'boolean' },
@@ -296,7 +291,6 @@ function loopArgs(args: string[]): { positionals: string[]; loop: LoopOptions } 
   return {
     loop: {
       maxRounds: wholeNumber(values['review-rounds'], '--review-rounds'),
-      qaLines: wholeNumber(values['qa-lines'], '--qa-lines'),
       skipQa: values['skip-qa'] ?? false,
       skipReview: values['skip-local-review'] ?? false,
     },
