@@ -21,6 +21,7 @@ flowchart LR
   subgraph TEST[" TEST "]
     direction TB
     sqa(["🧪 sqa"])
+    sdemo(["🎬 sdemo"])
   end
   subgraph SHIP[" SHIP "]
     direction TB
@@ -44,7 +45,7 @@ flowchart LR
   class sreview,ssimplify,sperf review
   style REVIEW fill:#0ea5e914,stroke:#0ea5e9,stroke-width:2px,stroke-dasharray:6 4,color:#0ea5e9,font-weight:bold
   classDef test fill:#10b981,stroke:#10b981,color:#fff,font-weight:bold
-  class sqa test
+  class sqa,sdemo test
   style TEST fill:#10b98114,stroke:#10b981,stroke-width:2px,stroke-dasharray:6 4,color:#10b981,font-weight:bold
   classDef ship fill:#d97706,stroke:#d97706,color:#fff,font-weight:bold
   class sship,spr,sfix ship
@@ -59,6 +60,7 @@ flowchart LR
   click ssimplify href "https://github.com/seanogdev/skills/blob/main/skills/ssimplify/SKILL.md" "ssimplify" _blank
   click sperf href "https://github.com/seanogdev/skills/blob/main/skills/sperf/SKILL.md" "sperf" _blank
   click sqa href "https://github.com/seanogdev/skills/blob/main/skills/sqa/SKILL.md" "sqa" _blank
+  click sdemo href "https://github.com/seanogdev/skills/blob/main/skills/sdemo/SKILL.md" "sdemo" _blank
   click sship href "https://github.com/seanogdev/skills/blob/main/skills/sship/SKILL.md" "sship" _blank
   click spr href "https://github.com/seanogdev/skills/blob/main/skills/spr/SKILL.md" "spr" _blank
   click sfix href "https://github.com/seanogdev/skills/blob/main/skills/sfix/SKILL.md" "sfix" _blank
@@ -111,6 +113,8 @@ Most of the skills run small TypeScript scripts, so they need Node 22.18 or late
 
 `sqa` drives a browser through the `agent-browser` CLI or a Playwright or Chrome DevTools MCP, and says so in its report when it has none.
 
+`sdemo` records with `agent-browser` and `ffmpeg` and voices with the ElevenLabs CLI through `pnpm dlx`, so it needs an ElevenLabs API key. It runs on macOS only.
+
 `scopy` copies with `pbcopy`, so it only works on macOS.
 
 ## 🎁 What's in the box
@@ -123,6 +127,7 @@ Most of the skills run small TypeScript scripts, so they need Node 22.18 or late
 | ✂️ [`ssimplify`](#%EF%B8%8F-ssimplify) | Clear out what the agent left behind      |
 | ⚡ [`sperf`](#-sperf)                  | Find the real speed wins                  |
 | 🧪 [`sqa`](#-sqa)                      | Test it in a real browser                 |
+| 🎬 [`sdemo`](#-sdemo)                  | Show it working in a narrated video       |
 | 🔧 [`sfix`](#-sfix)                    | Answer feedback that's already landed     |
 | 🚀 [`sship`](#-sship)                  | Take a branch all the way to a ready PR   |
 | 📝 [`spr`](#-spr)                      | Write a PR body a reviewer can follow     |
@@ -165,6 +170,12 @@ Agents leave things behind: a duplicate helper, a dead branch, a workaround noth
 Green tests don't mean the button works. `sqa` drives the running app in a browser against a written test plan and reports what passed and what failed, with captioned screenshots as proof.
 
 **Try:** "QA this branch in the browser"
+
+### 🎬 [sdemo](skills/sdemo/SKILL.md)
+
+A reviewer believes a change they can watch. `sdemo` records the browser as it clicks through the change, narrates each step out loud, cuts the pauses while the agent thinks, and attaches the video to the PR. It runs on macOS.
+
+**Try:** "Record a demo of this for the PR"
 
 ### 🔧 [sfix](skills/sfix/SKILL.md)
 
