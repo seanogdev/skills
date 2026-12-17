@@ -22,16 +22,17 @@ The voice needs an ElevenLabs API key in `ELEVENLABS_API_KEY`, or in the login k
 
 ## 2. Rehearse, then record
 
-Do the flow once without recording, so the take has no dead ends: `agent-browser --input-mode smooth --smooth-scrolling true open <url>`, so the pointer glides and the page scrolls on camera instead of jumping, then `agent-browser snapshot -i`, and act on its refs. Check each step with `snapshot -i` or `get text`, and keep screenshots for the contact sheet at the end. When the flow changes data, write the commands that put it back, and run them before every take.
+Do the flow once without recording, so the take has no dead ends: `agent-browser --input-mode smooth --smooth-scrolling true open <url>`, so the pointer glides and the page scrolls on camera instead of jumping. Set the size the video will have before anything else, with `agent-browser set viewport <width> <height>` (1440 900 by default, wider when what the change shows doesn't fit), and collapse a sidebar that takes the room it needs. Then `agent-browser snapshot -i`, and act on its refs. Check each step with `snapshot -i` or `get text`, and keep screenshots for the contact sheet at the end. When the flow changes data, write the commands that put it back, and run them before every take.
 
 Write the narration to a file, one line for each step. Lines are short first-person sentences people can hear in about 2 seconds, written to be said (words, not symbols or paths): "Opening the settings page", "Turning on dark mode", "The page switches to dark: it works". Then:
 
 1. `export SDEMO_DIR=<an absolute path in your session's temp folder>/sdemo`, then `bash scripts/sdemo voice <lines.txt>`. It prints each clip's length and what speech-to-text hears in it. Rewrite a line it mishears, and make that clip again with `voice <lines.txt> <n>`.
-2. Write the take as one script: `bash scripts/sdemo start`, with the page already open; for each step `bash scripts/sdemo say <n>` and then its `agent-browser` commands; and `bash scripts/sdemo stop <temp folder>/<flow>.mp4` at the end. Go back to where the flow starts and run it. A retake is the same command.
+2. Write the take as one script: `bash scripts/sdemo start`, with the page already open; for each step `bash scripts/sdemo say <n>` and then its actions, with `bash scripts/sdemo click <@ref|selector>` for each click, which glides the pointer to it where `agent-browser click` jumps; and `bash scripts/sdemo stop <temp folder>/<flow>.mp4` at the end. Go back to where the flow starts and run it. A retake is the same command.
 
 - Narrate a result ("it works", "the message is posted") only once a snapshot or `get text` shows it. When the flow fails, record the failure and say so. A video claims only what its screen shows.
 - The take keeps each line from when it starts until it has been said plus 1.5 seconds, or until the next line starts, and cuts the rest, so take your time between steps. `stop` prints how long each line was kept and said.
 - Change the cut without recording again: `bash scripts/sdemo cut <flow>.mp4 <n>=<seconds> ...` holds line n longer or shorter, such as for a page that is still loading, and picks up clips made again with `voice`.
+- For music under the voice, run `bash scripts/sdemo beats <track>` for its tempo and where its beat first drops, then `cut <flow>.mp4 --music <track> --drop <seconds>@<n> --bpm <bpm>`: the drop lands as line n starts, and each line starts on a beat where its pause leaves room. `--music` alone lays the track from its start. The music dips while a line plays; `SDEMO_MUSIC_DB` sets its level, -8 by default.
 - `AGENT_BROWSER_SESSION` picks the browser session, for both the script and `agent-browser`.
 - When `stop` says the video is over 10 MB, record a shorter take.
 
