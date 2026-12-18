@@ -158,7 +158,7 @@ When you ran the lenses yourself, you tested each finding as you wrote it: do on
 
 1. Read the whole file and the callers, and find the mechanism. Drop a finding whose mechanism you cannot trace.
 2. Look for what disproves it: a guard, a type, a test, a settled point, a repo doc that chose this on purpose. Drop it when one holds.
-3. Run the same check on the base. A defect the base already has is **pre-existing**, unless the change makes it newly reachable or worse.
+3. Run the same check on the base. A defect the base already has is **pre-existing**, unless the change makes it newly reachable or worse. Trace it no further: it needs only its `path:line` and its effect.
 4. Check the fix against the real signatures and call sites of what it uses and changes. When you cannot confirm the fix, keep the finding and drop the fix.
 5. Merge findings that share one cause, in any words or on any line.
 
@@ -178,7 +178,8 @@ One report per PR or branch:
 2. **Verdict**: one paragraph answering whether this is the simplest, most idiomatic solution for this codebase. When one structural change matters more than the rest, lead with it: that is the review.
 3. On a re-review, **Earlier points**: each of the user's earlier points as fixed, answered (with the author's reason), or still open.
 4. An index table: number, severity, lens, `path:line`, summary.
-5. The findings, numbered, blocking first and pre-existing last. Each is headed `N. severity · lens: summary`, gives `path:line`, then the effect in one sentence, the cause, and the fix.
+5. The findings, numbered, blocking first. Each is headed `N. severity · lens: summary`, gives `path:line`, then the effect in one sentence, the cause, and the fix.
+6. **Pre-existing**: one line each, `path:line` and the effect. These stay out of the index table and the numbering.
 
 Write in plain language at the level the reader needs. Name concrete inputs and sizes: "a 500-row list fires 500 requests", not "N+1 in the render path". State each point once, as a statement; ask a question only when the answer is genuinely the author's to give. Every line either states a finding or supports one.
 
@@ -192,13 +193,13 @@ Write `$DIR/draft.json`:
 
 ```json
 {
-  "body": "@author, then the verdict, then any finding that has no line",
+  "body": "@author, then the verdict, then any finding that has no line, then the pre-existing list",
   "comments": [{ "path": "src/a.ts", "line": 42, "startLine": 40, "side": "RIGHT", "body": "the finding" }]
 }
 ```
 
-- One comment per finding, anchored on the line it names. `startLine` and `side` are optional; `side` is `LEFT` only for a removed line.
-- Open a blocking finding's comment with **Blocking:** and a pre-existing one's with **Pre-existing:**. Then give the effect, the cause and the fix.
+- One comment per numbered finding, anchored on the line it names. `startLine` and `side` are optional; `side` is `LEFT` only for a removed line.
+- Open a blocking finding's comment with **Blocking:**. Then give the effect, the cause and the fix.
 - Add a `suggestion` block only when its content replaces exactly the anchored lines, from `startLine` to `line`, and applying it resolves the finding completely. Otherwise describe the fix in prose.
 
 Run `node scripts/post.ts --dry-run "$DIR/fetch.json" < "$DIR/draft.json"` and read what it prints: comments on lines outside the diff move into the body. Then post with `node scripts/post.ts "$DIR/fetch.json" < "$DIR/draft.json"`. It refuses when the PR has new commits since `fetch.ts` read it; review those commits first, then fetch again. Give the user the review's URL.
