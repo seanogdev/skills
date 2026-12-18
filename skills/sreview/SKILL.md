@@ -86,7 +86,7 @@ The bar:
 
 ### Behaviour lens
 
-Find where the change gives someone a wrong result, does not do what it set out to do, or lets someone do what they should not. Compare what the code did on the base with what it does now, for every changed path, also when the change claims to alter nothing: a change that only moves, renames, retypes or converts code claims no behaviour change. Every wrong result names the concrete input or sequence of events that produces it, traced from a real caller or entry point.
+Find where the change gives someone a wrong result, does not do what it set out to do, lets someone do what they should not, or shuts out someone who uses a keyboard or assistive technology. Compare what the code did on the base with what it does now, for every changed path, also when the change claims to alter nothing: a change that only moves, renames, retypes or converts code claims no behaviour change. Every wrong result names the concrete input or sequence of events that produces it, traced from a real caller or entry point.
 
 **Correctness.** Look for:
 
@@ -111,6 +111,14 @@ Find where the change gives someone a wrong result, does not do what it set out 
 - **Irreversible operations.** Deletes, overwrites, sends and payments that can run on the wrong target, run twice, or run without the confirmation or soft-delete the repo uses for the same kind of action.
 - **Stored data.** Migrations that cannot run on existing rows, or lock or rewrite a large table; changes to a stored or wire format that existing readers, older clients or queued jobs cannot handle; no way back if the deploy is rolled back.
 - **Dependencies.** A new or upgraded dependency: what it pulls in, whether it runs install scripts, whether the lockfile change matches the manifest change, and whether the repo already has a dependency that does the job.
+
+**Accessibility.** Check these when the change touches what people see or interact with. Name who is stopped or misled (a keyboard, screen reader, zoom or low-vision user) and at which step, and read what the repo's shared components already handle before you report. Look for:
+
+- **Keyboard.** An action that works only by pointer, hover or drag; a custom control that Tab, Enter, Space, Escape or the arrow keys do not drive as its role promises; a focus order that does not follow the screen; a focus trap, or no visible focus.
+- **Focus moves.** Focus lost to the page when the focused element is removed, disabled or replaced; a dialog or menu that does not take focus when it opens or give it back when it closes.
+- **Name, role and state.** A control, field or image with no accessible name, or one that does not match its visible label; a clickable element with no role; expanded, selected, checked, invalid or busy state shown only visually; a native element replaced by a generic one.
+- **Announcements.** An error, a result or a loading state that appears without being announced or tied to its field.
+- **Perception.** Meaning carried by colour alone; text or icon contrast below WCAG AA; content cut off at 200% zoom; motion that ignores the reduced motion setting.
 
 Skip what a linter, type checker or test run in the repo's CI already reports.
 
@@ -164,7 +172,7 @@ When you ran the lenses yourself, you tested each finding as you wrote it: do on
 
 Then give each finding a severity:
 
-- **Blocking**: the change gives a user or caller a wrong result, loses or corrupts data, or opens a security hole.
+- **Blocking**: the change gives a user or caller a wrong result, loses or corrupts data, opens a security hole, or stops someone who uses a keyboard or assistive technology from completing an action.
 - **Suggestion**: everything else that survived, including every design finding.
 - **Pre-existing**: on the base already.
 
