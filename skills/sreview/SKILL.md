@@ -1,6 +1,6 @@
 ---
 name: sreview
-description: Review a change for design, tests, correctness, intent and safety, leading with whether it is the simplest, most idiomatic solution for its codebase. The change can be uncommitted work, a branch, a diff, or a link the user pastes. Use when the user asks to review something or to review it again, asks whether it is overengineered or idiomatic, or wants a review posted on a PR. Not for answering review feedback already given, or for changing code.
+description: Review a change for design, behaviour and tests, leading with whether it is the simplest, most idiomatic solution for its codebase. The change can be uncommitted work, a branch, a diff, or a link the user pastes. Use when the user asks to review something or to review it again, asks whether it is overengineered or idiomatic, or wants a review posted on a PR. Not for answering review feedback already given, or for changing code.
 license: MIT
 argument-hint: '[nothing for the current changes, a branch, a PR number or URL, or several] [note about the author]'
 metadata:
@@ -21,7 +21,7 @@ metadata:
 
 The review is the deliverable: read and report, and leave every file as you found it.
 
-Each `scripts/` and `references/` path below is relative to the directory that holds this file. Expand it to a full path before you use it. Keep working files in one directory from `mktemp -d`, called `$DIR` below.
+Each `scripts/` path below is relative to the directory that holds this file. Expand it to a full path before you use it. Keep working files in one directory from `mktemp -d`, called `$DIR` below.
 
 ## Phase 0: Target
 
@@ -52,9 +52,90 @@ Phase 1 is done when you hold the full diff, the intent, the settled points, the
 
 ## Phase 2: Lenses
 
-There are five lenses, each defined in its own file: `references/design.md`, `references/tests.md`, `references/correctness.md`, `references/intent.md` and `references/safety.md`. Skip the tests lens only when the change touches no tests and adds no behaviour. Run the safety lens only when the change touches a trust boundary or stored data: input from outside the process, permission checks, secrets, deletes and other irreversible operations, migrations, stored or wire formats, or dependencies.
+There are three lenses: **design**, **behaviour** and **tests**. Skip the tests lens only when the change touches no tests and adds no behaviour. On a round your caller limits to one lens, run that one alone.
 
-Read every lens file you run and work through each lens yourself, one after another, giving each its full pass, and test each finding by Phase 3's steps 1 to 4 before you write it down. Launch subagents only when the change is large enough that each lens's search is a sizeable job of its own (many files across several modules) and you have a tool for launching them: then launch one per lens in a single message so they run together, and give each the diff commands and refs, the intent, the settled points, the architecture brief, the path of its lens file to read in full, and the **Finding** section below verbatim.
+Work through each lens yourself, one after another, giving each its full pass, and test each finding by Phase 3's steps 1 to 4 before you write it down. Launch subagents only when the change is large enough that each lens's search is a sizeable job of its own (many files across several modules) and you have a tool for launching them: then launch one per lens in a single message so they run together, and give each the diff commands and refs, the intent, the settled points, the architecture brief, and the full path of this file, to read its own lens's section and the **Finding** section.
+
+Phase 2 is done when every bullet of every lens you run has been checked against the whole diff.
+
+### Design lens
+
+Answer one question: is this the simplest, most idiomatic way to make this change in this codebase? Judge against the codebase as the architecture brief describes it, never against your general preferences.
+
+A finding needs the diff to have created the problem, or to fix a bug that the problem caused: code the change only sits next to is out of scope. Look for:
+
+- **Already exists.** The diff writes something the codebase already has: a helper, component, type, hook, constant, query or pattern. Search the shared modules and the siblings of every changed file, and read the base branch to confirm it was there first. Name the existing thing to use.
+- **Parallel values.** The diff creates two things that must be kept in agreement by hand: a copied constant, a list mirrored in two places, state that can be derived from other state, a type restated instead of referenced. Name the single source the other should come from.
+- **Speculative generality.** Options, parameters, layers, config or extension points for needs the change does not have: an abstraction with one caller, a wrapper that only forwards, a parameter wider than the function uses (a whole context object passed to make one call on it), an interface with one implementation, a flag nothing sets.
+- **Misplaced.** Logic in a layer or module the architecture brief says it does not belong in: feature logic in a shared module, data access in a view, a domain rule in a transport handler. Name where its siblings live.
+- **Altitude.** A special case bolted onto shared code instead of a change to the mechanism underneath, or the same conditional on the same shape repeated in several places, which points to a missing model or dispatcher. Also a caller that rewrites what a shared function returns, so two callers get different values for one field. Name the deeper change.
+- **Off-idiom.** The change does something the codebase already has an established way of doing (error handling, state, data fetching, naming, dependencies, file layout) and does it differently. Cite two or more places that show the established way. A pattern new to the codebase is a finding when an existing one fits; when none fits, it is a question for the author.
+- **A simpler approach.** A different approach that reaches the same result with fewer concepts for a reader to hold. Count them: modules, types, states, branches, values to keep in agreement. Sketch the alternative in enough detail that the author could start on it.
+- **Leftovers.** Code the change makes unreachable or never reaches: unused exports, parameters, branches, types, dependencies, debug output, commented-out code, compatibility shims for callers that do not exist. Search for every reference, including string and dynamic lookups, before you call it dead.
+- **Removable.** Code past the diff's own lines that the change makes removable: the old path a new one replaces, a helper left with one caller, an option every caller now passes the same, a special case the new mechanism covers. Also a change that adds beside existing code where reshaping that code would be smaller. Name the lines to delete.
+- **Shortcuts.** The quick way where the codebase has a proper one: a new `TODO`, `FIXME` or `HACK`, a hardcoded value the codebase keeps in config or constants, a type escape (`any`, a cast, `@ts-ignore`), a lint or check suppression, a sleep or retry covering an ordering problem. Name what doing it properly looks like.
+- **Wasted work.** Computation or I/O repeated where one result would do, independent operations run one after another, blocking work added to startup or a hot path. Work that grows with input belongs to the behaviour lens.
+- **Wordy text.** A comment, doc, prompt or message sentence the reader can infer from the code or its context, or that says again what another place says. Name the sentence to delete.
+
+The bar:
+
+- The alternative must remove more than it adds. Weigh code, concepts and values to keep in agreement on both sides, in the same units.
+- Name the existing code the fix follows, by file and line.
+- Where the codebase itself does it both ways, either way is fine: that is taste, not a finding.
+- Skip what a linter, formatter or type checker in this repo already enforces.
+
+### Behaviour lens
+
+Find where the change gives someone a wrong result, does not do what it set out to do, or lets someone do what they should not. Compare what the code did on the base with what it does now, for every changed path, also when the change claims to alter nothing: a change that only moves, renames, retypes or converts code claims no behaviour change. Every wrong result names the concrete input or sequence of events that produces it, traced from a real caller or entry point.
+
+**Correctness.** Look for:
+
+- **Regressions.** Behaviour the base had that the diff removes or changes: a caller of a changed function that now gets something different, a renamed field still read under its old name, a removed branch some path still needs. This includes an edit made only to satisfy a type checker, such as a coercion, a fallback, a filter or a guard, when the consumer acts differently on the new value.
+- **Logic.** Wrong conditions, off-by-one, inverted checks, wrong operator, wrong order of operations, state updated in one place but not another.
+- **Edges.** Empty, null, missing, zero, duplicate and very large inputs; the error, loading and partial states; first run and repeat run; concurrent or out-of-order events.
+- **Errors.** Failures swallowed, logged and ignored, or turned into a silent default; an error path that leaves state half-written.
+- **Performance with a size.** Work that grows with input in a way users will feel: name the event, the input size and the cost, such as "a 500-row list fires 500 requests".
+
+**Intent.** Hold the change to the intent from Phase 1, never to requirements you would have written, and quote the line each finding rests on. When no source states the intent, infer it from the code and title, and say it is inferred. Look for:
+
+- **Missing.** A requirement the intent states that the diff does not meet, or meets only in part.
+- **Contradicted.** Behaviour that works against the stated intent, or a claim in the description ("handles X", "no behaviour change") that the code does not back.
+- **Unasked.** Behaviour the intent did not ask for: a feature, an option, a changed default, a refactor of code the change did not need to touch. It is a finding when it changes behaviour or makes the change harder to review or revert.
+- **Dropped from earlier.** A point raised and agreed on a related or superseded PR that this change was meant to carry and does not.
+
+**Safety.** Check these when the change touches a trust boundary or stored data: input from outside the process, permission checks, secrets, deletes and other irreversible operations, migrations, stored or wire formats, or dependencies. Name who can trigger the harm and what they get or what is lost, and read the guards on the way, including middleware, framework defaults and the repo's own helpers. Look for:
+
+- **Untrusted input.** Input from outside the process (a request, a file, a URL, a message, a model's output, an environment value set by someone else) that reaches a query, shell, file path, template, HTML, redirect, deserializer or eval without the escaping or validation the repo uses elsewhere.
+- **Permissions.** A check on who may read or do something that is missing, checked only on the client, checked against the wrong object, or skipped on one path to the same action.
+- **Secrets and private data.** Keys, tokens or personal data in code, logs, error messages, responses, analytics or client bundles; secrets compared in a way that leaks them.
+- **Irreversible operations.** Deletes, overwrites, sends and payments that can run on the wrong target, run twice, or run without the confirmation or soft-delete the repo uses for the same kind of action.
+- **Stored data.** Migrations that cannot run on existing rows, or lock or rewrite a large table; changes to a stored or wire format that existing readers, older clients or queued jobs cannot handle; no way back if the deploy is rolled back.
+- **Dependencies.** A new or upgraded dependency: what it pulls in, whether it runs install scripts, whether the lockfile change matches the manifest change, and whether the repo already has a dependency that does the job.
+
+Skip what a linter, type checker or test run in the repo's CI already reports.
+
+### Tests lens
+
+A test earns its place when it goes red if the behaviour it names breaks, and stays green when only the implementation changes. Review every test the diff adds or changes against that, then check the behaviour the diff adds for tests that are missing.
+
+Start from the repo's own rules: testing sections in `AGENTS.md`, `CLAUDE.md`, `CONTRIBUTING` or a testing guide, and the helpers, fixtures and factories its existing tests use. Where the repo has a rule, apply it and cite it. The signs below apply on top.
+
+Signs of a test that does not earn its place:
+
+- **Tautological.** The expected value comes from the code under test, or from the same logic restated, so the test agrees with whatever the code does. Expected values come from the rule: a literal worked out by hand, or a fixture written independently of the code.
+- **Cannot go red.** It asserts what its own stub returns, asserts something true by construction, has no assertion, or asserts inside a callback that never runs. Ask: if the line this test covers were deleted or its condition inverted, would the test fail? Trace it through.
+- **Stubs the repo's own code.** It replaces a module the repo owns with a fake, so the real code path is never run and the fake drifts from it. Fakes belong at the boundaries the repo does not own (network, clock, randomness, third-party services), unless the repo's rules say otherwise.
+- **Changed to pass.** The diff edits an expected value to match new output, loosens an assertion, or skips or deletes a test, without the behaviour change that would justify it. Read the old and new versions side by side.
+- **Tests the wiring.** It asserts that one function called another with some arguments, rather than what the user or caller gets.
+- **Duplicate.** An existing test already covers the same behaviour at the same level. Name it.
+- **Unreadable.** A reader cannot tell from the name and body which rule it checks: long setup that hides the one value that matters, magic numbers, several behaviours in one test.
+
+Missing tests:
+
+- New behaviour with no test that would go red without it.
+- A bug fix with no test that reproduces the bug.
+
+Ask for the cheapest test a person can read: name the behaviour, the input and the expected result, and the existing test file and helpers it belongs with. Coverage numbers are not a finding on their own.
 
 ### Finding
 

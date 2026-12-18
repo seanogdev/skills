@@ -125,7 +125,7 @@ Most of the skills run small TypeScript scripts, so they need Node 22.18 or late
 | -------------------------------------- | ----------------------------------------- |
 | 🗺️ [`splan`](#%EF%B8%8F-splan)         | Agree the plan before any code            |
 | 🛠️ [`sbuild`](#%EF%B8%8F-sbuild)       | Build it test-first, then ship it         |
-| 🔍 [`sreview`](#-sreview)              | Review design, tests, correctness, intent |
+| 🔍 [`sreview`](#-sreview)              | Review design, behaviour and tests        |
 | ✂️ [`ssimplify`](#%EF%B8%8F-ssimplify) | Clear out what the agent left behind      |
 | ⚡ [`sperf`](#-sperf)                  | Find the real speed wins                  |
 | 🎯 [`srisk`](#-srisk)                  | Decide how much proof a change needs      |
@@ -152,7 +152,7 @@ The plan is agreed and now it needs building. `sbuild` builds from the plan, a t
 
 ### 🔍 [sreview](skills/sreview/SKILL.md)
 
-Most reviews catch the typos and miss the 200 lines that didn't need writing. `sreview` reads the linked issues, the earlier discussion and the code around the change, then reviews it for design, tests, correctness, intent and, where data or trust is at stake, safety. It traces every finding in the source before you see it, skips points the author has already answered, and marks old bugs as pre-existing. Its verdict leads with whether this is the simplest, most idiomatic fix, and once you approve, it posts the review as inline comments on the PR.
+Most reviews catch the typos and miss the 200 lines that didn't need writing. `sreview` reads the linked issues, the earlier discussion and the code around the change, then reviews its design, its behaviour (is it correct, does it do what was asked, is it safe) and its tests. It traces every finding in the source before you see it, skips points the author has already answered, and marks old bugs as pre-existing. Its verdict leads with whether this is the simplest, most idiomatic fix, and once you approve, it posts the review as inline comments on the PR.
 
 **Try:** "Review this. Is it overengineered?"
 
