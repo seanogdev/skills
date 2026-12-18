@@ -1,6 +1,6 @@
 ---
 name: ssimplify
-description: Review your complete body of work, or one area of a codebase, for reuse, simplification, subtraction, efficiency, altitude, leftovers and shortcuts, then apply the fixes that fit the codebase's architecture, or with `--review` post them as comments on the PR instead. Use when the user asks to simplify or clean up finished work, points at an area of the code to simplify or shrink, or another skill hands over its finished work for a cleanup pass. Quality only, not a bug hunt.
+description: Review your complete body of work, or one area of a codebase, for reuse, code to cut or simplify, efficiency, and fixes made at the wrong depth, then apply the fixes that fit the codebase's architecture, or with `--review` post them as comments on the PR instead. Use when the user asks to simplify or clean up finished work, points at an area of the code to simplify or shrink, or another skill hands over its finished work for a cleanup pass. Quality only, not a bug hunt.
 license: MIT
 argument-hint: '[PR, branch, or path to review instead of the current branch] [--area <path, module or feature>] [--review, to post the findings on the PR instead of applying them]'
 metadata:
@@ -28,39 +28,41 @@ The **body of work** is everything you changed toward this task, whether committ
 
 Phase 0 is done when you hold the full diff, the contents of every untracked file, the history, and the architecture brief.
 
-## Phase 1: Review (7 angles)
+## Phase 1: Review (4 angles)
 
-Work through the seven angles below yourself, one after another, giving every angle its full pass. Each review agent re-reads the whole package and you then re-read its report, so launch agents only when the body of work is large enough that each angle's search is a sizeable job of its own (many files across several modules) and you have a tool for launching subagents: then launch one per angle, all in a single message so they run concurrently, and give each one the full diff, the untracked files, the history, the architecture brief, its angle verbatim, and the Architectural fit section below verbatim. Every angle returns findings with `file`, `line`, a one-line `summary`, the concrete cost (what is duplicated, wasted, harder to maintain, or left half-done), the fix, and the existing code the fix is modelled on.
+Work through the four angles below yourself, one after another, giving every angle its full pass. Each review agent re-reads the whole package and you then re-read its report, so launch agents only when the body of work is large enough that each angle's search is a sizeable job of its own (many files across several modules) and you have a tool for launching subagents: then launch one per angle, all in a single message so they run concurrently, and give each one the full diff, the untracked files, the history, the architecture brief, its angle verbatim, and the Architectural fit section below verbatim. Every angle returns findings with `file`, `line`, a one-line `summary`, the concrete cost (what is duplicated, wasted, harder to maintain, or left half-done), the fix, and the existing code the fix is modelled on.
 
 ### Reuse
 
 Flag code in the body of work that re-implements something the codebase already has. Grep shared and utility modules and the files beside each change, and name the existing helper to call instead. Also flag logic the body of work itself repeats in two or more places, and name the shared helper it should become. Extract only when the copies mean the same thing; two blocks that merely look alike stay apart. A helper takes only what it uses: one that needs a whole context object to make a single call on it hides that call, so leave the call inline.
 
-### Simplification
+### Cut
 
-Flag complexity the body of work adds: redundant or derivable state, deep nesting, needless indirection, an abstraction with one caller, a parameter or option nothing passes, a parameter wider than the function uses, such as a whole context object passed for one member of it. Look hardest at code written early, before the design settled: a structure that hedged against a direction the work never took. Name the simpler form that does the same job.
+Ask of every piece: can it go, and if not, what simpler form does the same job? Report each piece once, with the largest cut that holds. Look in three places:
+
+- **What the work adds.** Redundant or derivable state, deep nesting, needless indirection, an abstraction with one caller, a parameter or option nothing passes, a parameter wider than the function uses, such as a whole context object passed for one member of it. Look hardest at code written early, before the design settled: a structure that hedged against a direction the work never took.
+- **What earlier attempts left**, using the history as the map. Code the final design no longer reaches: functions, branches, exports, flags, config keys, types and tests for paths that were removed or never shipped. Debug logging, commented-out code, temporary files, renamed copies, compatibility shims for something that never existed, and imports or dependencies nothing uses.
+- **What the work makes removable in the code it touches**, past its own lines. The old path that a new one replaces, a helper the change left with one caller, an option that every caller now passes the same, a branch or type the change made unreachable, a special case that the new mechanism covers. Then ask whether the change could have been smaller by reshaping the code that was there, not adding beside it, and name that smaller change.
+
+Before you name code as dead, prove it: Grep for every reference, including dynamic and string lookups. Each finding names the simpler form, if there is one, and the lines it deletes. A deletion is a finding only when the code left behind reads simpler to this codebase and passes Architectural fit; removing lines is never the goal by itself.
 
 Apply the same cut to the text the body of work writes: code comments, docs, prompts and skill text, commit and log messages, and user-facing copy. Flag every sentence the reader can infer from the code or its context, and every point said again in another place, and name the whole sentence to delete.
-
-### Subtraction
-
-Hunt what the body of work makes removable in the code it touches, past its own lines: the old path that a new one replaces, a helper the change left with one caller, an option that every caller now passes the same, a branch or type the change made unreachable, a special case that the new mechanism covers. Then ask whether the change could have been smaller by reshaping the code that was there, not adding beside it, and name that smaller change. Each finding names the lines it deletes. A deletion is a finding only when the code left behind reads simpler to this codebase and passes Architectural fit; removing lines is never the goal by itself.
 
 ### Efficiency
 
 Flag wasted work the body of work introduces: redundant computation or repeated I/O, independent operations run sequentially, blocking work added to startup or hot paths, and long-lived closures that keep a large enclosing scope alive. Name the cheaper alternative.
 
-### Altitude
+### Depth
 
-Check that each change fixes the root cause at the right depth instead of patching a symptom with a fragile bandaid. Special cases layered on shared infrastructure are a sign the fix is not deep enough. Prefer the simpler, more general change to the underlying mechanism over adding special cases, and name that change.
+Check that each change fixes the root cause at the right depth, done properly, instead of patching a symptom or taking the quick way. Use the history as the map. Flag:
 
-### Leftovers
+- special cases layered on shared infrastructure, and a narrow special case where the general one was needed: prefer the simpler, more general change to the underlying mechanism;
+- new `TODO`, `FIXME` and `HACK` markers, and hardcoded values that belong in config or constants;
+- type escapes (`any`, casts, `@ts-ignore`, `# type: ignore`) and lint or check suppressions;
+- skipped, weakened or deleted tests, and mocks standing in for the real thing;
+- swallowed errors, and sleeps and retries papering over ordering.
 
-Hunt the residue of earlier attempts, using the history as the map. Flag code the final design no longer reaches: functions, branches, exports, flags, config keys, types and tests for paths that were removed or never shipped. Flag debug logging, commented-out code, temporary files, renamed copies, compatibility shims for something that never existed, and imports or dependencies nothing uses. For each, prove it is dead (Grep for every reference, including dynamic and string lookups) before you name it for removal.
-
-### Shortcuts
-
-Hunt the places where the work took the quick way instead of the right one, using the history as the map. Flag new `TODO`, `FIXME` and `HACK` markers, hardcoded values that belong in config or constants, type escapes (`any`, casts, `@ts-ignore`, `# type: ignore`), lint or check suppressions, skipped, weakened or deleted tests, swallowed errors, sleeps and retries papering over ordering, mocks standing in for the real thing, and a narrow special case where the general one was needed. Name what doing it properly looks like.
+Name the deeper change, or what doing it properly looks like.
 
 ## Architectural fit
 
@@ -76,7 +78,7 @@ Every fix, from every angle, must fit the codebase as it is built. A change is s
 Before you apply anything, run the project's own checks (tests, type check, lint, build, whichever it has) once and note what already fails, unless your caller says they passed at `HEAD`. Wait for every agent you launched. Dedupe findings that point at the same line or mechanism. Check each remaining fix against Architectural fit and the architecture brief, then apply the ones that pass directly.
 
 - Remove dead code fully, with no comment saying it was there.
-- A shortcut done properly may reach past the touched lines; follow it as far as the task's own scope goes. A subtraction reaches as far as the modules the body of work touches.
+- A shortcut done properly may reach past the touched lines; follow it as far as the task's own scope goes. A cut reaches as far as the modules the body of work touches.
 - When doing a shortcut properly needs a decision only the user can make (a new dependency, a public API change, a product behaviour, a new pattern or structure), leave it and put the decision in the summary.
 - Skip a finding whose fix would change intended behaviour, reach well outside the task's scope, or that you judge a false positive. Keep each skip to one line.
 

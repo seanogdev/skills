@@ -14,7 +14,7 @@ Phase 0 is done when you hold every file of the area, its callers, the brief, th
 
 ## Phase 1: Review the area
 
-Run the angles on the code the area holds: where an angle reads "the body of work adds", read "the area holds". Skip Efficiency, which `sperf` covers. In an area, Subtraction hunts:
+Run the angles on the code the area holds: where an angle reads "the body of work adds", read "the area holds". Skip Efficiency, which `sperf` covers. In an area, Cut also hunts:
 
 - logic duplicated inside the area, or beside a shared helper that already does it;
 - an abstraction with one implementation, and a layer that only forwards;
