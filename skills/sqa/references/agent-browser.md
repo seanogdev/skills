@@ -25,14 +25,14 @@
 ## Checks
 
 - After each scenario: `errors`, then `console`.
-- `storage local clear` then `reload` resets saved UI state between scenarios and keeps the login. Delete server data through the app.
+- `storage local clear` then `reload` resets saved UI state between scenarios and keeps a login held in cookies, but not one held in local storage. Delete server data through the app.
 - `network requests --filter <pattern>` shows the requests a step sent, to check a side effect or the parameters of a filter.
 - `a11y --selector <css>` runs an axe audit on one region.
 - `set media dark` switches the browser's colour scheme. When the app has its own theme setting, set that instead, through the UI: a page can follow its setting and ignore the browser.
 
 ## Before and after
 
-Pick one viewport and one crop selector for every pair before the first shot, so the pairs line up without a retake. Take both shots in one call, with `storage local clear` and `reload` to reset saved UI state and keep the login. A selector before the path crops the shot to that element. Give the diff the same selector, or it compares the crop with the whole viewport:
+Pick one viewport and one crop selector for every pair before the first shot, so the pairs line up without a retake. Take both shots in one call, with `storage local clear` and `reload` to reset saved UI state and keep a login held in cookies. A selector before the path crops the shot to that element. Give the diff the same selector, or it compares the crop with the whole viewport:
 
 ```sh
 agent-browser --session sqa-<run>-shots batch "set viewport 1440 900" \
