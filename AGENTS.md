@@ -12,7 +12,7 @@ skill so it works on any machine:
   phase, hands findings, comments and failing checks to `sfix`, and runs `sqa` in its QA phase and `spr`
   for the body; `ssimplify`'s area mode hands its fixes to `sship` and leaves efficiency to `sperf`; `splan` hands its agreed plan to
   `sbuild`, and `sbuild` runs `ssimplify` and hands its finished work to `sship`. Each stops and tells
-  the user when a skill it hands to is missing.
+  the user when a skill it hands to is missing, except `splan`, which then builds the plan itself.
 - `license: MIT` in every `SKILL.md` frontmatter.
 - Credit the skill or author a skill draws on under `metadata.credits` in its frontmatter, as
   `skill`, `author`, optional `organisation` and `url`, a list when there is more than one. A
