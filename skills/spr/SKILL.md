@@ -122,8 +122,7 @@ sequenceDiagram
      persistPrompt
 +    expandSkillMention
      launchAgent
--  navigateToSession
-+  navigateToSession
+   navigateToSession
 +    subscribeToEvents
 ```
 
@@ -161,7 +160,7 @@ The plan, review findings and session notes stay out: they are the road there.
 
 Describe whether it's a one-way or two-way door. You can walk back through two-way doors, but not one-way doors. A PR that is cheap to roll back is lower risk. Changes that involve destructive actions or hard-to-reverse decisions are one-way doors.
 
-The blast radius is the potential impact or scope of the changes introduced by this PR. Consider all possibilities. Examples are layout shift, breakages for consumers, mobile responsiveness, etc.
+The blast radius is the potential impact or scope of the changes introduced by this PR, such as layout shift, breakages for consumers or problems with mobile responsiveness.
 
 When your caller gives you a risk rating, its reach (this screen, one feature or app-wide) is the blast radius, and the code that uses the change, from its reasons, goes under it. Add **Proof** with its proof rating and what the tests show and miss. Without a rating, leave **Proof** out.
 
@@ -177,4 +176,4 @@ When another skill opens the PR, hand it the title, the body file, and each imag
 node scripts/send.ts <PR URL> --body-file <file> [--title <title>] [--artifact '<report>#<name>']...
 ```
 
-The URL works from any folder, while a number only works inside the repository. The script publishes each artifact with the images its report references, fills in each `artifact:<name>` link, uploads every image the body references, and reads the body back. When a `./` path, a line of gh output or an unfilled link is left in it, it lists them as `problems` and exits 1: fix the body file and send it again.
+The URL works from any folder, while a number only works inside the repository. The script publishes each artifact (a Markdown report with the images it references), fills in each `artifact:<name>` link, uploads every image the body references, and reads the body back. When a `./` path, a line of gh output or an unfilled link is left in it, it lists them as `problems` and exits 1: fix the body file and send it again.
