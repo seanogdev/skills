@@ -6,10 +6,10 @@
 #   sdemo say <n>                      play line n; returns as it starts, so act straight after
 #   sdemo click <@ref|selector>        glide the pointer to an element and click it, on camera
 #   sdemo stop <out.mp4> [options]     stop recording, then cut it
-#   sdemo cut <out.mp4> [options]      cut the take again, such as with clips made again
+#   sdemo cut <out.mp4> [options]      cut the take again, such as after redoing clips
 #   sdemo beats <track>                print a music track's tempo and where its beat first drops
 # Options of stop and cut:
-#   <n>=<s>                 hold line n s seconds after it is said, in place of SDEMO_HOLD
+#   <n>=<s>                 hold line n s seconds after it is said, instead of SDEMO_HOLD
 #   --music <track>         lay a music bed under the voice, which dips while a line plays
 #   --drop <s>@<n>          start the track so its second s lands as line n starts
 #   --bpm <bpm>             with --drop, move each line's start onto the track's beat
