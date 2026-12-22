@@ -14,9 +14,9 @@ Review your complete body of work, find the missed opportunities for simplicity,
 
 You are improving quality, not hunting for bugs. A correctness bug you happen to see goes in the summary as a note; leave fixing it to a separate review.
 
-Each `scripts/` and `references/` path below is relative to the directory that holds this file. Expand it to a full path before you use it.
+The `scripts/` and `references/` paths below are relative to this file's directory, so expand each to a full path before using it.
 
-When the arguments include `--area`, simplify that area of the codebase as it stands: read `references/area.md` and follow it in place of Phase 0 and Phase 2.
+When the arguments include `--area`, simplify that area of the codebase as it stands: read `references/area.md` and follow it instead of Phase 0 and Phase 2.
 
 ## Phase 0: Gather the body of work
 
@@ -42,11 +42,11 @@ Ask of every piece: can it go, and if not, what simpler form does the same job? 
 
 - **What the work adds.** Redundant or derivable state, deep nesting, needless indirection, an abstraction with one caller, a parameter or option nothing passes, a parameter wider than the function uses, such as a whole context object passed for one member of it. Look hardest at code written early, before the design settled: a structure that hedged against a direction the work never took.
 - **What earlier attempts left**, using the history as the map. Code the final design no longer reaches: functions, branches, exports, flags, config keys, types and tests for paths that were removed or never shipped. Debug logging, commented-out code, temporary files, renamed copies, compatibility shims for something that never existed, and imports or dependencies nothing uses.
-- **What the work makes removable in the code it touches**, past its own lines. The old path that a new one replaces, a helper the change left with one caller, an option that every caller now passes the same, a branch or type the change made unreachable, a special case that the new mechanism covers. Then ask whether the change could have been smaller by reshaping the code that was there, not adding beside it, and name that smaller change.
+- **What the work makes removable in the code it touches**, past its own lines. The old path that a new one replaces, a helper the change left with one caller, an option that every caller now passes the same, a branch or type the change made unreachable, a special case that the new mechanism covers. Then ask whether the change could have been smaller by reshaping the code that was there instead of adding beside it, and name that smaller change.
 
-Before you name code as dead, prove it: Grep for every reference, including dynamic and string lookups. Each finding names the simpler form, if there is one, and the lines it deletes. A deletion is a finding only when the code left behind reads simpler to this codebase and passes Architectural fit; removing lines is never the goal by itself.
+Before calling code dead, prove it: Grep for every reference, including dynamic and string lookups. Each finding names the simpler form, if there is one, and the lines it deletes. A deletion is a finding only when the code left behind reads simpler to this codebase and passes Architectural fit; removing lines is never the goal by itself.
 
-Apply the same cut to the text the body of work writes: code comments, docs, prompts and skill text, commit and log messages, and user-facing copy. Flag every sentence the reader can infer from the code or its context, and every point said again in another place, and name the whole sentence to delete.
+Apply the same cut to the text the body of work writes: code comments, docs, prompts and skill text, commit and log messages, and user-facing copy. Flag every sentence the reader can infer from the code or its context, and every point repeated elsewhere, and name the whole sentence to delete.
 
 ### Efficiency
 
@@ -75,12 +75,12 @@ Every fix, from every angle, must fit the codebase as it is built. A change is s
 
 ## Phase 2: Apply the fixes
 
-Before you apply anything, run the project's own checks (tests, type check, lint, build, whichever it has) once and note what already fails, unless your caller says they passed at `HEAD`. Wait for every agent you launched. Dedupe findings that point at the same line or mechanism. Check each remaining fix against Architectural fit and the architecture brief, then apply the ones that pass directly.
+Before applying anything, run the project's own checks (tests, type check, lint, build, whichever it has) once and note what already fails, unless your caller says they passed at `HEAD`. Wait for every agent you launched. Dedupe findings that point at the same line or mechanism. Check each remaining fix against Architectural fit and the architecture brief, then apply the ones that pass directly.
 
 - Remove dead code fully, with no comment saying it was there.
 - A shortcut done properly may reach past the touched lines; follow it as far as the task's own scope goes. A cut reaches as far as the modules the body of work touches.
 - When doing a shortcut properly needs a decision only the user can make (a new dependency, a public API change, a product behaviour, a new pattern or structure), leave it and put the decision in the summary.
-- Skip a finding whose fix would change intended behaviour, reach well outside the task's scope, or that you judge a false positive. Keep each skip to one line.
+- Skip a finding if its fix would change intended behaviour or reach well outside the task's scope, or if you judge it a false positive. Keep each skip to one line.
 
 Then run the checks again and fix what your changes broke. Phase 2 is done when every finding is fixed or listed as skipped, and every check passes or failed in the first run too (say which).
 
