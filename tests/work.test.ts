@@ -62,14 +62,15 @@ test('ssimplify and sreview carry the same work.ts and post.ts', () => {
 });
 
 test('parseWorkArgs reads the directory, the target and the paths after --', () => {
-  assert.deepEqual(parseWorkArgs(['/d']), { dir: '/d', paths: [], target: undefined });
-  assert.deepEqual(parseWorkArgs(['/d', 'feature', '--', 'src', 'lib']), {
+  assert.deepEqual(parseWorkArgs(['/d']), { base: undefined, dir: '/d', paths: [], target: undefined });
+  assert.deepEqual(parseWorkArgs(['/d', 'feature', '--base', 'parent', '--', 'src', 'lib']), {
+    base: 'parent',
     dir: '/d',
     paths: ['src', 'lib'],
     target: 'feature',
   });
   assert.throws(() => parseWorkArgs([]), /usage/u);
-  assert.throws(() => parseWorkArgs(['/d', '--x']), /unknown option/u);
+  assert.throws(() => parseWorkArgs(['/d', '--x']), /unknown option/iu);
 });
 
 test('baseCandidates puts the remote default first and never offers the branch itself', () => {
@@ -128,6 +129,34 @@ test('work.ts prefers origin/HEAD, and leaves out uncommitted work for another b
     assert.equal(out.mine, false);
     assert.equal(out.uncommitted, null);
     assert.deepEqual(out.untracked, []);
+  } finally {
+    s.done();
+  }
+});
+
+test('work.ts --base takes a stacked branch from its parent, narrowed to a path', () => {
+  const s = sandbox();
+  try {
+    git(s.repo, 'checkout', '-qb', 'parent');
+    s.commit('b.txt', 'parent work\n');
+    git(s.repo, 'checkout', '-qb', 'child');
+    s.commit('c.txt', 'child work\n');
+    s.commit('d.txt', 'elsewhere\n');
+    const out = s.work('ssimplify', ['--base', 'parent', '--', 'c.txt']);
+    assert.equal(out.range, 'parent...HEAD');
+    assert.deepEqual(
+      out.commits.map((c) => c.split(' ')[1]),
+      ['c.txt'],
+    );
+    const diff = readFileSync(out.committed, 'utf8');
+    assert.match(diff, /child work/u);
+    assert.doesNotMatch(diff, /parent work|elsewhere/u);
+    const missing = spawnSync('node', [script('ssimplify', 'work.ts'), s.out, '--base', 'gone'], {
+      cwd: s.repo,
+      encoding: 'utf8',
+    });
+    assert.equal(missing.status, 2);
+    assert.match(missing.stderr, /'gone' for --base/u);
   } finally {
     s.done();
   }

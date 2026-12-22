@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Collect a body of work: the committed diff against the base, and for the current branch its uncommitted diff
 // and untracked files. For a PR, its diff and head.
-// Usage: work.ts <dir> [PR | branch] [-- <path>...]   (writes the diffs into dir and prints JSON)
+// Usage: work.ts <dir> [PR | branch] [--base <ref>] [-- <path>...]   (writes the diffs into dir and prints JSON)
 
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -38,8 +38,8 @@ interface Viewed {
   url: string;
 }
 
-async function prWork({ dir, paths, target }: WorkArgs & { target: string }) {
-  if (paths.length > 0) die('a path works with a branch, not a PR');
+async function prWork({ base, dir, paths, target }: WorkArgs & { target: string }) {
+  if (paths.length > 0 || base !== undefined) die('a path or --base works with a branch, not a PR');
   let viewed: Viewed;
   try {
     viewed = JSON.parse(
@@ -66,8 +66,8 @@ async function prWork({ dir, paths, target }: WorkArgs & { target: string }) {
 }
 
 // The base and the range to diff. Without a base branch, the last commit stands in for the work.
-async function baseOf(head: string, branch: string, originHead: string | undefined) {
-  const found = await firstResolving(baseCandidates(branch, originHead));
+async function baseOf(head: string, candidates: string[]) {
+  const found = await firstResolving(candidates);
   if (found) return { base: found, log: `${found}..${head}`, range: `${found}...${head}` };
   const parent = `${head}~1`;
   return (await resolves(parent))
@@ -115,16 +115,21 @@ async function committedWork(dir: string, span: Span, pathspec: string[]) {
   };
 }
 
-async function branchWork({ dir, paths, target }: WorkArgs) {
+async function checkRefs(head: string, base: string | undefined): Promise<void> {
+  if (!(await resolves(head))) die(`no branch or commit '${head}'`);
+  if (base !== undefined && !(await resolves(base))) die(`no branch or commit '${base}' for --base`);
+}
+
+async function branchWork({ base, dir, paths, target }: WorkArgs) {
   const [current, originHead] = await Promise.all([
     git(['branch', '--show-current']),
     attempt(['symbolic-ref', '--short', 'refs/remotes/origin/HEAD']),
   ]);
   const head = target ?? 'HEAD';
-  if (!(await resolves(head))) die(`no branch or commit '${head}'`);
+  await checkRefs(head, base);
   const pathspec = paths.length > 0 ? ['--', ...paths] : [];
   const here = target === undefined || target === current;
-  const span = await baseOf(head, target ?? current, originHead);
+  const span = await baseOf(head, base === undefined ? baseCandidates(target ?? current, originHead) : [base]);
   const [committed, local] = await Promise.all([
     committedWork(dir, span, pathspec),
     here ? uncommittedWork(dir, pathspec) : { uncommitted: null, untracked: [] },

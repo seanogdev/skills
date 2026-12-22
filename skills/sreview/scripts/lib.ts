@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process';
-import { promisify } from 'node:util';
+import { parseArgs, promisify } from 'node:util';
 
 // eslint-disable-next-line typescript/strict-void-return -- promisify resolves execFile's callback overload
 const run = promisify(execFile);
@@ -224,6 +224,7 @@ export function isPrRef(arg: string): boolean {
 }
 
 export interface WorkArgs {
+  base?: string;
   dir: string;
   paths: string[];
   target?: string;
@@ -231,14 +232,16 @@ export interface WorkArgs {
 
 export function parseWorkArgs(argv: string[]): WorkArgs {
   const split = argv.indexOf('--');
-  const positionals = split === -1 ? argv : argv.slice(0, split);
+  const { positionals, values } = parseArgs({
+    allowPositionals: true,
+    args: split === -1 ? argv : argv.slice(0, split),
+    options: { base: { type: 'string' } },
+  });
   const paths = split === -1 ? [] : argv.slice(split + 1);
-  const unknown = positionals.find((arg) => arg.startsWith('-'));
-  if (unknown) throw new Error(`unknown option: ${unknown}`);
   const [dir, target, ...extra] = positionals;
-  if (!dir) throw new Error('usage: work.ts <dir> [PR | branch] [-- <path>...]');
+  if (!dir) throw new Error('usage: work.ts <dir> [PR | branch] [--base <ref>] [-- <path>...]');
   if (extra.length > 0) throw new Error(`too many arguments: ${extra.join(' ')}`);
-  return { dir, paths, target };
+  return { base: values.base, dir, paths, target };
 }
 
 // The refs that can be the base, best first: the remote's default branch, then the usual local names.
