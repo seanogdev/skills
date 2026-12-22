@@ -1,6 +1,6 @@
 # Simplify an area
 
-In area mode the body of work is one area of the codebase as it stands, with no diff and no history. Find the code, branches, layers and options the area carries without needing them, and the simpler form this codebase would write in their place, while every caller sees the same behaviour. A change counts only when the area reads simpler to someone who knows this codebase and it passes Architectural fit: fewer lines in a style the repository does not use is not simpler.
+In area mode the body of work is one area of the codebase as it stands, with no diff and no conversation history. Find the code, branches, layers and options the area carries without needing them, and the simpler form this codebase would write in their place, while every caller sees the same behaviour. A change counts only when the area reads simpler to someone who knows this codebase and it passes Architectural fit: fewer lines in a style the repository does not use is not simpler.
 
 ## Phase 0: Gather the area
 
