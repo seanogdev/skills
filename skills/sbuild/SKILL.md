@@ -36,7 +36,7 @@ Run the typecheck and the test file you are working in after each green. The ste
 
 ## 3. Simplify
 
-Run `ssimplify` here, on the uncommitted work, because this conversation holds the history of that work: each approach you tried and dropped, each workaround, each check you loosened and everything you deferred. Tell it the suite, typecheck and lint pass on the working tree, so it skips its first run of them. Running it before the commits folds its fixes into them, and `sship`'s review reads the simplified change. The step is done when `ssimplify` gives its summary and the checks still pass.
+Run `ssimplify` here, on the uncommitted work, because this conversation holds the history of that work: each approach you tried and dropped, each workaround, each check you loosened and everything you deferred. Tell it the suite, typecheck and lint pass on the working tree, naming any failures the base branch also has, so it skips its first run of them. Running it before the commits folds its fixes into them, and `sship`'s review reads the simplified change. The step is done when `ssimplify` gives its summary and the checks still pass, apart from those same failures.
 
 ## 4. Commit
 

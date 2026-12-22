@@ -75,7 +75,7 @@ Every fix, from every angle, must fit the codebase as it is built. A change is s
 
 ## Phase 2: Apply the fixes
 
-Before applying anything, run the project's own checks (tests, type check, lint, build, whichever it has) once and note what already fails, unless your caller says they passed at `HEAD`. Wait for every agent you launched. Dedupe findings that point at the same line or mechanism. Check each remaining fix against Architectural fit and the architecture brief, then apply the ones that pass directly.
+Before applying anything, run the project's own checks (tests, type check, lint, build, whichever it has) once and note what already fails, unless your caller says they passed on the code as it stands, committed or not, and names any that already fail. Wait for every agent you launched. Dedupe findings that point at the same line or mechanism. Check each remaining fix against Architectural fit and the architecture brief, then apply the ones that pass directly.
 
 - Remove dead code fully, with no comment saying it was there.
 - A shortcut done properly may reach past the touched lines; follow it as far as the task's own scope goes. A cut reaches as far as the modules the body of work touches.
