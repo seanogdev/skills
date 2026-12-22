@@ -305,7 +305,7 @@ test('decide ends ready when the review is clean, checks pass and nothing waits 
   assert.deepEqual(decide(facts()), {
     exit: 0,
     phase: 'ready',
-    reason: 'reviewed, checks pass and every comment has a reply: the pull request waits on a person',
+    reason: 'checks pass and every comment has a reply: the pull request waits on a person',
   });
 });
 
@@ -343,8 +343,7 @@ test('decide names the threads with my reply last that are still open', () => {
   assert.deepEqual(decide(facts({ pr: prFacts({ unresolved: ['u1'] }) })), {
     exit: 0,
     phase: 'ready',
-    reason:
-      'reviewed, checks pass and every comment has a reply, but 1 thread(s) with your reply last are not resolved',
+    reason: 'checks pass and every comment has a reply, but 1 thread(s) with your reply last are not resolved',
   });
 });
 

@@ -510,8 +510,8 @@ export function decide(facts: Facts): Decision {
   if (pr.unresolved.length > 0) {
     return end(
       'ready',
-      `reviewed, checks pass and every comment has a reply, but ${pr.unresolved.length} thread(s) with your reply last are not resolved`,
+      `checks pass and every comment has a reply, but ${pr.unresolved.length} thread(s) with your reply last are not resolved`,
     );
   }
-  return end('ready', 'reviewed, checks pass and every comment has a reply: the pull request waits on a person');
+  return end('ready', 'checks pass and every comment has a reply: the pull request waits on a person');
 }

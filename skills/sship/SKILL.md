@@ -82,11 +82,11 @@ The next review starts from the commit this one covered, or from `HEAD` after `-
 
 Run `sqa` on the pull request in a subagent with a fresh context, in the background when your harness allows, so its browser work stays out of this context, this session stays free, and you can stop it when the user asks for more changes. Give it the checkout's absolute path and the pull request URL, and tell it to leave no code change behind, to leave commits, pushes and the PR description to you, and to return the verdict, the path of its `report.md`, and each screenshot's path and caption. When no subagent can run here, as when this loop itself runs in a subagent, run `sqa` here under the same rules: this context is already apart from the user's session.
 
-When every scenario passes, update the body with the PR-body skill as **publish** does, giving it the report and the screenshots. When one fails, run `sfix` with the QA report as the feedback. Then run `ship.ts next`.
+When every scenario passes, update the body with the PR-body skill as **publish** does, giving it the report and the screenshots. When one fails, run `sfix` with the QA report as the feedback. A flaky or blocked scenario is not a pass: say so in the body, and name it in your report as something for the user to check. Then run `ship.ts next`.
 
 **park**: there is no pull request yet, and the review has run `reviewRounds` times without a clean result. Show the user the findings that keep coming back and ask how to proceed. To accept the change as it is, run `ship.ts review`, then `ship.ts review --clean`.
 
-**ready**, **done** and **stop**: go to the report. `ready` means no local review is left to run, the checks pass and every comment has a reply or, when it asks for nothing, a 🎉, so the pull request is waiting on a person. `pr.unresolved` lists each open thread whose last comment is yours: a reply that settled it without resolving it, or a question waiting on a reviewer. When there are any, run `sfix` once on the pull request before the report: it resolves the settled threads and leaves the questions open. Run `/sship` again when a reviewer answers.
+**ready**, **done** and **stop**: go to the report. `ready` means no local review is left to run, the checks pass and every comment has a reply or, when it asks for nothing, a 🎉, so the pull request is waiting on a person. `pr.unresolved` lists each open thread whose last comment is yours: a reply that settled it without resolving it, or a question waiting on a reviewer. When there are any, run `sfix` once on the pull request before the report: it resolves the settled threads and leaves the questions open. Tell the user to run `/sship` again when a reviewer answers.
 
 ## Several pull requests
 
