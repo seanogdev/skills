@@ -4,7 +4,7 @@ In area mode the body of work is one area of the codebase as it stands, with no 
 
 ## Phase 0: Gather the area
 
-1. Find the area that `--area` names: a path, a module, a feature, a screen or an endpoint. Sweep only that area and the code that calls into it. When no area is clear, ask the user for one.
+1. Find the area the arguments name: a path, a module, a feature, a screen, an endpoint or the whole repo. Sweep only that area and the code that calls into it. When no area is clear, ask the user for one.
 2. Read every file in the area and its tests, and Grep for the callers of each thing it exports, dynamic and string lookups included.
 3. Write the architecture brief as Phase 0 step 3 describes, for the area.
 4. For the history, read `git log --oneline -- <area>`: it shows abandoned directions, flags that shipped, and code that was copied in.
