@@ -4,20 +4,20 @@ Read this file for code that runs in a browser. It adds to `signals.md` and `mea
 
 ## Measure
 
-- **Throttle to the users' devices.** Set CPU and network throttling. Record the throttling, viewport, and device pixel ratio with the number.
+- **Throttle to the users' devices.** Set CPU and network throttling, and record it with the number, along with the viewport and device pixel ratio.
 - **Use the project's budget.** If it has none, use the Core Web Vitals "good" lines at p75: LCP 2.5 s, INP 200 ms, CLS 0.1.
 
 ## Split the metric
 
 - **INP** is input delay + processing + presentation delay. Input delay means the main thread was busy with other work. Processing means the event handlers are slow. Presentation delay means the render and layout after the handlers are heavy. Fix the phase the trace names.
-- **LCP** is time to first byte + resource load delay + resource load duration + render delay. Load delay and render delay should be near zero. When one of them is large, that phase holds the bug.
+- **LCP** is time to first byte + resource load delay + resource load duration + render delay. Load delay and render delay should be near zero, so when one of them is large, that phase holds the bug.
 - **Long tasks.** A main-thread task over 50 ms blocks input. Find the code that owns each one in the trace.
 
 ## Signals
 
 ### Rendering and layout
 
-- **Forced layout.** A style write and then a layout read (`offsetHeight`, `getBoundingClientRect`) in the same frame, often in a loop. → Do all the reads, then all the writes. Or read in one frame and write in the next.
+- **Forced layout.** A style write and then a layout read (`offsetHeight`, `getBoundingClientRect`) in the same frame, often in a loop. → Do all the reads, then all the writes, or read in one frame and write in the next.
 - **Media with no size.** It shifts the layout when it loads. → Set width and height, or an aspect ratio.
 - **The LCP image is lazy-loaded, or the browser finds it late.** → Load it eagerly with high fetch priority, and reference it in the HTML, not only from script.
 - **A heavy component that unmounts and mounts again on each toggle.** → Keep it alive or hide it, if its memory cost is acceptable and it pauses its effects while hidden.
