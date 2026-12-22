@@ -2,7 +2,7 @@
 name: sreview
 description: Review a change for design, behaviour and tests, leading with whether it is the simplest, most idiomatic solution for its codebase. The change can be uncommitted work, a branch, a diff, or a link the user pastes. Use when the user asks to review something or to review it again, asks whether it is overengineered or idiomatic, or wants a review posted on a PR. Not for answering review feedback already given, or for changing code.
 license: MIT
-argument-hint: '[nothing for the current changes, a branch, a PR number or URL, or several] [note about the author]'
+argument-hint: '[nothing for the current changes, a branch, a range, a PR number or URL, or several PRs] [note about the author]'
 metadata:
   credits:
     - skill: code-review
@@ -25,17 +25,21 @@ The `scripts/` paths below are relative to this file's directory; expand them to
 
 ## Phase 0: Target
 
-1. Read the arguments: one or more PRs (number or URL), a branch, or nothing, which means the current branch plus its uncommitted and untracked changes. Any other text is a note about the author or what to focus on.
+1. Read the arguments: one or more PRs (number or URL), a branch, a range (`<start>...<end>`, or a `git diff` command from your caller), or nothing, which means the current branch plus its uncommitted and untracked changes. Any other text is a note about the author or what to focus on.
 2. With several PRs, run every phase once per PR and write one report each. A finding that spans them goes on the newest and names the other.
-3. Decide whose code it is: `mine` in what `fetch.ts` (a PR) or `work.ts` (a branch) returns in Phase 1.
+3. Decide whose code it is: `mine` in what `fetch.ts` (a PR) or `work.ts` (a branch) returns in Phase 1. Treat a range as the user's own unless you're told otherwise.
 
 ## Phase 1: Gather
 
 For a PR, run `node scripts/fetch.ts <PR> > "$DIR/fetch.json"`. It returns the PR with its reviews, threads and comments, plus up to 15 PRs and issues it links to or is linked from, each with its own. It warns on stderr when it has left out older items or further links.
 
-Work in a checkout of the PR's repo; when the current directory is not one, clone it into `$DIR` with `gh repo clone <repo> "$DIR/repo" -- --filter=blob:none`. Fetch both ends from the remote that points at the repo (`git remote -v`): `git fetch <remote> <baseOid> <headOid>`. Read the change as `git diff <baseOid>...<headOid>`, whole files as `git show <headOid>:<path>`, and search the head with `git grep <pattern> <headOid>`. Leave the checkout on the branch you found it on.
+Work in a checkout of the PR's repo; when the current directory is not one, clone it into `$DIR` with `gh repo clone <repo> "$DIR/repo" -- --filter=blob:none`. Fetch both ends from the remote that points at the repo (`git remote -v`): `git fetch <remote> <baseOid> <headOid>`. Read the change as `git diff <baseOid>...<headOid>`, whole files as `git show <headOid>:<path>`, and search the head with `git grep [<options>] <pattern> <headOid>`. Leave the checkout on the branch you found it on.
 
 For a branch, run `node scripts/work.ts "$DIR" [<branch>] > "$DIR/work.json"`, with no branch for the current one. It writes the diff against the default branch to `committed.diff` in `$DIR`. For the current branch it also writes the uncommitted changes to `uncommitted.diff` and lists the `untracked` files in its JSON output. Read both diffs and every untracked file.
+
+For a range, the diff is the caller's command exactly as given, exclusions included, and neither script is needed. Its start can be a tree instead of a commit: `git diff <start> <end>`, `git show` and `git grep` accept one, but `git merge-base` and `<start>...<end>` fail on it, and `git log <start>..<end>` lists the whole history.
+
+When the commit is in a shell variable, write `"${head}:<path>"` with the braces: zsh reads the `:l` in `$head:lib/a.ts` as a modifier and mangles the name.
 
 Then write these down:
 
@@ -180,16 +184,16 @@ Phase 3 is done when every finding has been traced, checked against the base, an
 
 ## Phase 4: Report
 
-One report per PR or branch:
+One report per PR, branch or range:
 
-1. A heading naming the PR or branch.
+1. A heading naming the PR, branch or range.
 2. **Verdict**: one paragraph answering whether this is the simplest, most idiomatic solution for this codebase. When one structural change matters more than the rest, lead with it: that is the review.
 3. On a re-review, **Earlier points**: each of the user's earlier points as fixed, answered (with the author's reason), or still open.
 4. An index table: number, severity, lens, `path:line`, summary.
 5. The findings, numbered, blocking first. Each is headed `N. severity · lens: summary`, gives `path:line`, then the effect in one sentence, the cause, and the fix.
 6. **Pre-existing**: one line each, `path:line` and the effect. These stay out of the index table and the numbering.
 
-Write in plain language at the level the reader needs. Name concrete inputs and sizes: "a 500-row list fires 500 requests", not "N+1 in the render path". State each point once, as a statement; ask a question only when the answer is genuinely the author's to give. Every line either states a finding or supports one.
+Write in plain language at the level the reader needs. Name concrete inputs and sizes: "a 500-row list fires 500 requests", not "N+1 in the render path". State each point once, as a statement; ask a question only when the answer is genuinely the author's to give. Every line either states a finding or supports one, so leave out a list of what you checked and found sound, even when there are no findings.
 
 For the user's own code, the report is the end of the run. For someone else's, end by asking whether to post it as a review on the PR, with any changes the user wants first.
 
