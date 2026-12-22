@@ -86,7 +86,7 @@ Read the shape of the growth over time. A steady climb is a leak per action. A s
 Judge each change against the decision rule you wrote before the run:
 
 - **Keep** a change that clears the threshold, keeps every test green, and gives the same output as the old version.
-- **Revert** a change inside the noise, and a win that turns a test red or changes the output.
+- **Revert** a change that misses the threshold, inside the noise or not, and a win that turns a test red or changes the output.
 - **Log** each reverted attempt with its number. The report lists them.
 
 Before you quote the final gain, remove each kept change once and measure again. Drop any change that doesn't pay alongside the others. Run the best result again too, because the best of many noisy runs is partly luck.
@@ -95,7 +95,7 @@ Before you quote the final gain, remove each kept change once and measure again.
 
 - The target or the done condition is met.
 - Every finding you were asked to fix is kept or reverted, even if the target is still unmet. Offer what is left instead of fixing it.
-- The profile is flat: no path holds a large share of the time.
+- The profile is flat: no path holds a large share of the time, and you have ruled out contention.
 - Several fixes in a row each gave little. A default: three in a row under 5%, unless the user set a different bar.
 - Two attempts at the same hotspot failed. This stops work on that hotspot only: move to the next one.
 - The code is at the hardware ceiling: memory bandwidth, disk speed, line-fill buffers.

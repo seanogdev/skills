@@ -75,6 +75,7 @@ For a regression, skip the floor: the old number is the target.
 Compare the baseline with the floor. If nothing can run, compare the number in the complaint, or the cost you trace, and grade each finding Traced or Suspected.
 
 - **10× or more off the floor.** There is a hidden cost. Find it.
+- **In between.** Sweep every category in step 4: the gap can be one cost or several small ones.
 - **Near the floor.** Sweep category 1 of `references/signals.md` and question the requirement, then stop and report. At the hardware limit, more cleverness gains nothing.
 
 If the user gave no target, set the done condition here from the gap, and tell the user.
