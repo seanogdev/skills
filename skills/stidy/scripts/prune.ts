@@ -35,7 +35,7 @@ Usage:
   prune.ts --apply         # carry out a --repo or --all plan
   prune.ts --base <ref>    # override fallback base (default: origin/<default>)
   prune.ts --force-dirty   # also remove worktrees with uncommitted changes
-  prune.ts --no-gh         # ignore GitHub; use the git-ancestor check only
+  prune.ts --no-gh         # ignore GitHub; use the git checks only
   prune.ts --help
 
 A branch counts as MERGED when EITHER:
@@ -48,8 +48,8 @@ A branch counts as MERGED when EITHER:
      and fast-forward merges and works with no network access.
 
 GitHub detection needs gh installed and authenticated; without it (or with
---no-gh) only the ancestor check runs, and squash-merged branches are kept
-for manual review.
+--no-gh) only the git checks run: check 2, and PUSHED below in the default
+scope. A squash-merged branch that neither covers is kept for manual review.
 
 A branch counts as PUSHED, in the default scope only, when its tip is an
 ancestor of origin/<branch> (or its upstream). The remote then keeps all of
@@ -205,13 +205,18 @@ const refs: Refs = {
   },
 };
 
+if (scope === 'branch' && options.named && !refs.exists(`refs/heads/${options.named}`)) {
+  console.error(`error: no local branch '${options.named}' in ${root}, so there is nothing to clean`);
+  process.exit(1);
+}
+
 const ghOk = useGh && run('gh', ['auth', 'status']).ok;
 
 console.log(`Repository: ${root}`);
 console.log(`Base:       ${base} (fallback)`);
 if (ghOk) console.log('GitHub:     gh authenticated — using PR merge status (read-only)');
-else if (useGh) console.log('GitHub:     gh unavailable — git-ancestor check only (squash-merges kept)');
-else console.log('GitHub:     disabled (--no-gh) — git-ancestor check only');
+else if (useGh) console.log('GitHub:     gh unavailable — git checks only (squash merges go unseen)');
+else console.log('GitHub:     disabled (--no-gh) — git checks only (squash merges go unseen)');
 const { apply } = options;
 console.log(
   apply ? 'Mode:       APPLY (local only — no remote changes)' : 'Mode:       dry-run (pass --apply to execute)',
@@ -332,16 +337,20 @@ for (const worktree of removeWorktrees) {
 }
 git('worktree', 'prune');
 
+let stuckOn = '';
 if (switchCurrent) {
-  if (refs.exists(`refs/heads/${baseName}`)) gitLive('switch', baseName);
-  else gitLive('switch', '-c', baseName, '--track', base);
-  if (!git('merge', '--ff-only', base).ok) console.log(`  note: could not fast-forward ${baseName}`);
+  const target = refs.exists(`refs/heads/${baseName}`) ? [baseName] : ['-c', baseName, '--track', base];
+  // Quiet, because git's "behind by N commits" is out of date once the merge below runs.
+  if (!gitLive('switch', '--quiet', ...target)) {
+    stuckOn = checkedOut;
+    console.log(`FAILED switch to ${baseName}: kept ${checkedOut}, which the main checkout is still on`);
+  } else if (git('merge', '--ff-only', base).ok) {
+    console.log(`switched to ${baseName}, which has every commit on ${base}`);
+  } else {
+    console.log(`switched to ${baseName}, but could not fast-forward it to ${base}`);
+  }
 }
 
-for (const { branch } of deleteBranches) {
+for (const { branch } of deleteBranches.filter((item) => item.branch !== stuckOn)) {
   console.log(gitLive('branch', '-D', branch) ? `deleted branch: ${branch}` : `FAILED branch: ${branch}`);
 }
-
-console.log();
-console.log('=== Done ===');
-gitLive('worktree', 'list');

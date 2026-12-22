@@ -34,6 +34,9 @@ Arguments from the user: `$ARGUMENTS`
    `worktree` line of `git worktree list --porcelain`. Either way, add `--branch <branch>` with the
    worktree's branch to the arguments, since the main checkout has a branch of its own.
 
+   `--repo --apply` and `--all --apply` can remove this session's worktree too. When the plan lists
+   it, leave it the same way before applying, but without `--branch`.
+
 2. **Run it.**
 
    ```bash
@@ -48,12 +51,17 @@ Arguments from the user: `$ARGUMENTS`
 3. **Report** in a few lines:
 
    - The worktrees removed, and the branch the main checkout switched to.
+   - Every `FAILED` line, and any warning that the fetch failed, since the run then judged the
+     branches by old remote refs.
    - The branches deleted, each with the reason: the merged PR and its base branch, the fallback
      base, or the remote branch that has all of its commits.
-   - The branches kept, with the ahead-count and the PR state, and those skipped for uncommitted
-     changes.
+   - The branches kept, with the ahead-count and the PR state, those skipped for uncommitted
+     changes, and those under "Merged on GitHub but local tip differs".
    - For a plan without `--apply`, the same groups as what the run would do, and the command that
      carries it out.
+
+   When the session is on the default branch, so there was nothing to clean, name any worktrees this
+   session made and offer to clean each one with `--branch`.
 
    When step 1 left a worktree that the script kept, say so: the session now works in the main
    checkout.

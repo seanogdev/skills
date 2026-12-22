@@ -1,6 +1,6 @@
 /* eslint-disable import/no-relative-parent-imports -- tests live outside the skill folder */
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -152,6 +152,77 @@ test('prune.ts warns when gh fails for a branch, and the git checks decide it', 
     assert.match(out, /warn: gh pr view failed for 1 branch\(es\)/u);
     assert.match(out, /flaky: HTTP 502: Bad Gateway/u);
     assert.doesNotMatch(out, /gone: no pull requests/u);
+  } finally {
+    gh.cleanup();
+    rmSync(root, { force: true, recursive: true });
+  }
+});
+
+test('prune.ts leaves the branch alone when the switch off it fails', () => {
+  const root = mkdtempSync(path.join(tmpdir(), 'prune-'));
+  const gh = fakeGh([{ code: 1, match: ['auth', 'status'] }]);
+  try {
+    const dir = repo(root, 'one', []);
+    git(dir, 'branch', 'old');
+    git(dir, 'commit', '-q', '--allow-empty', '-m', 'later');
+    git(dir, 'push', '-q', 'origin', 'main');
+    git(dir, 'switch', '-q', 'old');
+    // Git refuses to switch to a branch that another worktree has checked out.
+    git(dir, 'worktree', 'add', '-q', path.join(root, 'elsewhere'), 'main');
+    const tip = git(dir, 'rev-parse', 'old');
+    const out = execFileSync('node', [PRUNE], {
+      cwd: dir,
+      encoding: 'utf8',
+      env: gh.env,
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+    assert.equal(git(dir, 'rev-parse', 'old'), tip);
+    assert.match(out, /FAILED switch to main: kept old/u);
+    assert.doesNotMatch(out, /FAILED branch/u);
+  } finally {
+    gh.cleanup();
+    rmSync(root, { force: true, recursive: true });
+  }
+});
+
+test('prune.ts says the default branch it switched to is up to date, and ends on what it deleted', () => {
+  const root = mkdtempSync(path.join(tmpdir(), 'prune-'));
+  const gh = fakeGh([{ code: 1, match: ['auth', 'status'] }]);
+  try {
+    const dir = repo(root, 'one', ['feature']);
+    git(dir, 'commit', '-q', '--allow-empty', '-m', 'later');
+    git(dir, 'push', '-q', 'origin', 'main', 'feature');
+    git(dir, 'reset', '-q', '--hard', 'HEAD~1');
+    git(dir, 'switch', '-q', 'feature');
+    const out = execFileSync('node', [PRUNE], { cwd: dir, encoding: 'utf8', env: gh.env });
+    assert.equal(git(dir, 'rev-parse', 'main'), git(dir, 'rev-parse', 'origin/main'));
+    assert.match(out, /switched to main, which has every commit on origin\/main/u);
+    assert.doesNotMatch(out, /behind/u);
+    assert.match(out, /deleted branch: feature\n$/u);
+  } finally {
+    gh.cleanup();
+    rmSync(root, { force: true, recursive: true });
+  }
+});
+
+test('prune.ts --branch says when there is no such local branch', () => {
+  const root = mkdtempSync(path.join(tmpdir(), 'prune-'));
+  const gh = fakeGh([
+    { match: ['auth', 'status'] },
+    {
+      match: ['pr', 'view'],
+      stdout: JSON.stringify({ baseRefName: 'main', headRefOid: 'x', number: 1, state: 'MERGED' }),
+    },
+  ]);
+  try {
+    const dir = repo(root, 'one', []);
+    const { status, stderr } = spawnSync('node', [PRUNE, '--branch', 'gone'], {
+      cwd: dir,
+      encoding: 'utf8',
+      env: gh.env,
+    });
+    assert.equal(status, 1);
+    assert.match(stderr, /no local branch 'gone'/u);
   } finally {
     gh.cleanup();
     rmSync(root, { force: true, recursive: true });
