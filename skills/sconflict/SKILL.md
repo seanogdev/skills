@@ -9,14 +9,14 @@ Bring a branch up to date with its base, resolving every conflict so both sides 
 
 `$ARGUMENTS` holds what the user typed after the skill name, and is empty if they typed nothing.
 
-`scripts/state.ts` is in the same directory as this file. Expand it to a full path before you run it.
+`scripts/state.ts` is in the same directory as this file. Expand it to a full path before you run it. Pass it only the PR or branch and the base that `$ARGUMENTS` name, with a PR as a plain number or URL: the shell drops everything after a `#`. The rest of the arguments, such as a request to rebase, is for you.
 
 ## 1. Find the conflict
 
 Run `git fetch`, then:
 
 ```bash
-node scripts/state.ts $ARGUMENTS --history
+node scripts/state.ts [<PR or branch>] [<base>] --history
 ```
 
 It prints JSON:
@@ -61,7 +61,7 @@ Look past the conflict list for **semantic conflicts**: code that merged cleanly
 
 Run the project's checks: build, type check, lint and tests, whatever the repo defines. Fix any failure the update caused. A failure the base branch also has isn't yours, but confirm it on the base before you say so.
 
-If the operation is still in progress, finish it: stage the files and run `git merge --continue`, `git rebase --continue` or `git cherry-pick --continue`. Keep the default merge message. A rebase stops again at each commit that conflicts, so repeat this step for each stop until `operation` is `null`.
+If the operation is still in progress, finish it: stage the files and run `git merge --continue`, `git rebase --continue` or `git cherry-pick --continue`. Keep the default merge message. A rebase stops again at each commit that conflicts, so repeat this step for each stop until `operation` is `null`. If nothing is in progress, commit any fix you made as a commit on top, because the review reads only commits.
 
 Then run `node scripts/state.ts <branch> <base> --since <old head>`. Its `review` gives the update (`merge`, `rebase` or `none`), the `commands` that show the resolution, and the `push` command.
 
@@ -77,6 +77,7 @@ Give the reviewer the base, the old branch head from step 1, the new head, the `
 >
 > - After a merge, `git show --remerge-diff` shows how the resolution differs from git's own conflicted result. Every line in it is a decision a person made. `git log -p` shows the fixup commits after it.
 > - After a rebase, `git range-diff` shows how each replayed commit changed.
+> - After anything else, such as a cherry-pick, `git log -p` shows each new commit.
 >
 > Check each of these:
 >
