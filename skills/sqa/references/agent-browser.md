@@ -8,7 +8,7 @@
 - To share one login, sign in once with `--restore <name>`, then pass the same `--restore <name>` to every other session: each starts with that login's cookies and local storage. A test of a logged-out user or another role needs its own name.
 - Give `screenshot`, `diff screenshot --baseline` and `record start` an absolute path inside `$DIR`: the CLI resolves a relative path from its working directory, which is often the checkout.
 - Put each scenario's sequence in one `batch "cmd" "cmd" ...` call, ending with its `errors`, `console` and `screenshot`; a single command per call only for the `snapshot` that picks the next ref.
-- `batch` splits each command into words and strips single quotes, double quotes and backslashes. Quote every value with a space, or only its first word counts: `"find text \"Add item\" click"`, `"wait --text \"All orders\""`. Quote JavaScript strings with backticks. For a script or selector with quotes or a regex of its own, pipe the commands as JSON, where nothing is stripped:
+- `batch` splits each command into words and strips single quotes, double quotes and backslashes. Quote every value with a space, or only its first word counts: `"find text \"Add item\" click"`, `"wait --text \"All orders\""`. Quote JavaScript strings with escaped backticks, since the shell runs what sits between bare ones: ``"eval document.getElementById(\`x\`).scrollIntoView()"``. For a script or selector with quotes or a regex of its own, pipe the commands as JSON, where nothing is stripped:
 
   ```sh
   agent-browser --session <name> batch <<'EOF'
@@ -17,7 +17,8 @@
   ```
 
 - Scripts on one page share their top level, so a second `const x` fails: wrap each in `(() => { ... })()`.
-- `open` returns before a client-rendered app paints. Wait for what shows the page is ready, with `wait --text`, `wait <selector>` or `wait --fn`: a fixed wait costs its full length on every call, and still misses a slow page.
+- `open` returns before a client-rendered app paints. Wait for what shows the page is ready, with `wait --text`, `wait <selector>` or `wait --fn`, and after a sign-in with `wait --url <pattern>`: a fixed wait costs its full length on every call, and still misses a slow page.
+- Web fonts can load after the text shows and shift the layout. Before you measure a layout or take a shot to compare, wait for them: ``"wait --fn \"document.fonts.status === \`loaded\`\""``.
 - Read the page with `snapshot -i -c`, not with a throwaway screenshot: every image you view stays in the context. A new page drops every ref, and what a menu or dialog adds has none yet: in either case, snapshot again before the next click.
 - Playwright selectors such as `:has-text()` don't work. Use an `@eN` ref, or `find text "<text>" click`.
 - `covered by` on a combobox or another composite field means the ref is the inner input. Click the `clickable` element the snapshot shows just above it.
