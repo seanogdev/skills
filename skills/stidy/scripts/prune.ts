@@ -52,7 +52,7 @@ GitHub detection needs gh installed and authenticated; without it (or with
 scope. A squash-merged branch that neither covers is kept for manual review.
 
 A branch counts as PUSHED, in the default scope only, when its tip is an
-ancestor of origin/<branch> (or its upstream). The remote then keeps all of
+ancestor of origin/<branch> (or its upstream on a remote). The remote then keeps all of
 its work, so the local copy can go. --repo and --all keep pushed branches,
 since they would also take the worktrees of other open work.
 
@@ -203,8 +203,9 @@ const refs: Refs = {
   isAncestor: (branch, ref) => git('merge-base', '--is-ancestor', branch, ref).ok,
   tip: (branch) => git('rev-parse', '--verify', '--quiet', `refs/heads/${branch}`).out,
   upstream: (branch) => {
-    const upstream = git('rev-parse', '--abbrev-ref', '--symbolic-full-name', `${branch}@{upstream}`);
-    return upstream.ok && upstream.out ? upstream.out : undefined;
+    // A branch can track another local one, and commits there are on no remote.
+    const upstream = git('rev-parse', '--symbolic-full-name', `${branch}@{upstream}`).out;
+    return upstream.startsWith('refs/remotes/') ? upstream.replace('refs/remotes/', '') : undefined;
   },
 };
 

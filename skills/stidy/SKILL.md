@@ -75,7 +75,8 @@ A branch goes when one of these is true:
   merges into another feature branch in a stack all count.
 - Its tip is an ancestor of the fallback base, `origin/<default>`. This covers merge commits and
   fast-forward merges, and needs no network.
-- In the default scope only: its tip is an ancestor of `origin/<branch>`, or of its upstream. The
+- In the default scope only: its tip is an ancestor of `origin/<branch>`, or of its upstream on
+  a remote. The
   remote still has all of its work, so this applies even when its PR is open. `--repo` and `--all`
   keep such a branch, because they would also remove the worktrees of other work in progress.
 

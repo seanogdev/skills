@@ -200,6 +200,26 @@ test('prune.ts leaves the branch alone when the switch off it fails', () => {
   }
 });
 
+test('prune.ts takes a branch for pushed by its upstream only when that is on a remote', () => {
+  const root = mkdtempSync(path.join(tmpdir(), 'prune-'));
+  const gh = fakeGh([{ code: 1, match: ['auth', 'status'] }]);
+  try {
+    const dir = repo(root, 'one', ['parent']);
+    git(dir, 'branch', '--track', 'child', 'parent');
+    const prune = [PRUNE, '--branch', 'child'];
+    const kept = execFileSync('node', prune, { cwd: dir, encoding: 'utf8', env: gh.env });
+    assert.doesNotMatch(kept, /deleted branch/u);
+    git(dir, 'push', '-q', 'origin', 'parent');
+    git(dir, 'branch', '-u', 'origin/parent', 'child');
+    const gone = execFileSync('node', prune, { cwd: dir, encoding: 'utf8', env: gh.env });
+    assert.match(gone, /every commit is on origin\/parent/u);
+    assert.match(gone, /deleted branch: child/u);
+  } finally {
+    gh.cleanup();
+    rmSync(root, { force: true, recursive: true });
+  }
+});
+
 test('prune.ts says the default branch it switched to is up to date, and ends on what it deleted', () => {
   const root = mkdtempSync(path.join(tmpdir(), 'prune-'));
   const gh = fakeGh([{ code: 1, match: ['auth', 'status'] }]);
