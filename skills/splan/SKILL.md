@@ -14,11 +14,11 @@ Agree a plan with the user before you change any code. Build that agreement by w
 
 ## What to propose
 
-Propose only a decision that the user could reasonably make differently, where the choice changes what gets built. Follow, without proposing, what the repo's instructions, its skills or the user's rules already settle, such as how to verify, PR metadata, changesets and code style.
+Propose only decisions the user could reasonably make differently, where the choice changes what gets built. If the repo's instructions, its skills or the user's rules already settle something, such as how to verify, PR metadata, changesets or code style, follow them without proposing it.
 
-Do not propose an addition that the task does not need, such as evals, attribution or an option. Name such additions in one line after the round, at most.
+Don't propose additions the task doesn't need, such as evals, attribution or an option. At most, name them in one line after the round.
 
-Give one concern one proposal, with its simplest approach. Add detail only when the user pushes back.
+Give each concern one proposal, with the simplest approach to it. Add detail only when the user pushes back.
 
 ## The design tree
 
@@ -28,7 +28,7 @@ Map the task as a **design tree**: every decision branches into the decisions th
 
 Before the first round, research the codebase and the task until you hold an opinion on the most idiomatic approach and have met the challenges ahead.
 
-When a proposal needs a fact from the environment (files, tools, docs), look it up. Hand a lookup to a sub-agent only when it is a sizeable, independent investigation, such as a wide multi-file search, and brief it precisely; a few reads or a search you do yourself. Present a round once every lookup it needs has reported, so its proposals hold still while the user answers.
+When a proposal needs a fact from the environment (files, tools, docs), look it up. Hand a lookup to a sub-agent only when it is a sizeable, independent investigation, such as a wide multi-file search, and brief it precisely; when a few reads or a search will do, look it up yourself. Present a round once every lookup it needs has reported, so its proposals hold still while the user answers.
 
 ## A round
 
@@ -46,12 +46,12 @@ When a proposal needs a fact from the environment (files, tools, docs), look it 
 - Carry every proposal still open into the next round as its number and title only. Write it in full again only when you rewrote it.
 - End the first round, and only the first, with this table:
 
-  | Reply                          | Meaning                                                                                    |
-  | ------------------------------ | ------------------------------------------------------------------------------------------ |
-  | `accept`                       | Accepts every proposal in the round.                                                       |
-  | `accept, but not sure about 4` | Accepts 1 to 3. Takes it you stopped reading at 4, so 4 onward stay open.                  |
-  | `3b`                           | Accepts 1 and 2, and takes alternative 3b instead of 3. Takes it you stopped reading at 3. |
-  | `go`                           | Accepts every open proposal, ends the plan, and starts building it.                        |
+  | Reply                          | Meaning                                                                                   |
+  | ------------------------------ | ----------------------------------------------------------------------------------------- |
+  | `accept`                       | Accepts every proposal in the round.                                                      |
+  | `accept, but not sure about 4` | Accepts 1 to 3. Assumes you stopped reading at 4, so 4 onward stay open.                  |
+  | `3b`                           | Accepts 1 and 2, and takes alternative 3b instead of 3. Assumes you stopped reading at 3. |
+  | `go`                           | Accepts every open proposal, ends the plan, and starts building it.                       |
 
 ## Reading the reply
 
@@ -59,7 +59,7 @@ A proposal stays open until the user accepts it; then it is a **decision**. Repl
 
 Start every message after a reply with one line that says how you read it and tallies the proposals still open.
 
-When the user pushes back on a proposal, take it they stopped reading there. The proposals after it are still open, and you may rewrite them before the next round.
+When the user pushes back on a proposal, assume they stopped reading there. The proposals after it are still open, and you may rewrite them before the next round.
 
 ## Done
 
@@ -71,6 +71,6 @@ Write the round in the reply itself as markdown: no HTML, files, or embedded pag
 
 ## A question tool, when your harness has one
 
-If your harness offers a tool that puts multiple-choice questions to the user, put the round in the tool and not also in markdown. Write the line on what you researched, and the tally after a reply, as text before the tool. When the round holds more proposals than one call takes, open the tool again for the rest. Make each proposal one question, with its recommendation as the first option, marked recommended, and its alternatives as the rest. Keep alternatives to what fits beside the recommendation.
+If your harness offers a tool that puts multiple-choice questions to the user, put the round in the tool, and don't repeat it in markdown. Write the line on what you researched, and the tally after a reply, as text before the tool. When the round holds more proposals than one call takes, open the tool again for the rest. Make each proposal one question, with its recommendation as the first option, marked recommended, and its alternatives as the rest. Keep alternatives to what fits beside the recommendation.
 
 The dialog can hide the round while it is open, so make each question stand on its own: name the decision and give the rationale for each option in a line. Read the answers as a reply to those proposals: a chosen option settles one, and freeform text is pushback on it.
