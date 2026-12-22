@@ -235,6 +235,7 @@ try {
           body: comment.body,
           databaseId: comment.databaseId,
           id: comment.id,
+          isBot: isBot(comment),
           url: comment.url,
         })),
         id: thread.id,
@@ -261,6 +262,7 @@ try {
     reviews: pr.reviews.nodes
       .filter((comment) => comment.body !== '' && isOpen(comment))
       .map((comment) => feedback(comment)),
+    state: pr.state,
     threads,
   };
 

@@ -62,7 +62,7 @@ export interface Feedback {
 
 export interface Thread {
   commentCount: number;
-  comments: { author?: string; body: string; databaseId: number; id: string; url: string }[];
+  comments: { author?: string; body: string; databaseId: number; id: string; isBot: boolean; url: string }[];
   id: string;
   isBot: boolean;
   isOutdated: boolean;

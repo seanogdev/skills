@@ -31,7 +31,7 @@ const CHECKS = path.join(import.meta.dirname, '../skills/sfix/scripts/checks.ts'
 function thread(id: string, overrides: Partial<Thread> = {}): Thread {
   return {
     commentCount: 1,
-    comments: [{ author: 'rev', body: 'x', databaseId: 100, id: `${id}-c0`, url: `${URL}#${id}` }],
+    comments: [{ author: 'rev', body: 'x', databaseId: 100, id: `${id}-c0`, isBot: false, url: `${URL}#${id}` }],
     id,
     isBot: false,
     isOutdated: false,
