@@ -56,6 +56,8 @@ export interface Feedback {
   body: string;
   id: string;
   isBot: boolean;
+  // A review's verdict. A conversation comment has none.
+  state?: string;
   url: string;
   userVotes: string[];
 }
@@ -133,14 +135,18 @@ const SILENT = new Set<Outcome>(['settled', 'noted']);
 // A comment with one of these stays visible.
 const VISIBLE = new Set<Outcome>(['asked', 'noted']);
 
+function notedErrors(target: Target): string[] {
+  if (target.type === 'thread' || target.item.isBot) {
+    return ["only a person's review body or conversation comment can be noted"];
+  }
+  return target.item.state === 'CHANGES_REQUESTED' ? ['a review that requests changes needs a reply'] : [];
+}
+
 function targetErrors({ outcome }: Decision, target: Target): string[] {
   if (outcome === 'outdated' && !(target.type === 'thread' && target.item.isOutdated)) {
     return ['only an outdated thread can be outdated'];
   }
-  if (outcome === 'noted' && (target.type === 'thread' || target.item.isBot)) {
-    return ["only a person's review body or conversation comment can be noted"];
-  }
-  return [];
+  return outcome === 'noted' ? notedErrors(target) : [];
 }
 
 function decisionErrors(decision: Decision, target: Target): string[] {

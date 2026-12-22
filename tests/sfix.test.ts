@@ -359,13 +359,15 @@ test('planActions marks a noted comment with a party emoji, and leaves it visibl
   ]);
 });
 
-test('validateDecisions refuses noted for a thread, a bot, or with a reply', () => {
+test('validateDecisions refuses noted for a thread, a bot, a review that requests changes, or with a reply', () => {
   const f = fetched({
     conversation: [comment('C1'), comment('B1', { isBot: true })],
     threads: [thread('T1')],
   });
   for (const id of ['T1', 'B1']) assert.match(validateDecisions(f, [{ id, outcome: 'noted' }])[0], /only a person/u);
   assert.match(validateDecisions(f, [{ body: 'ta', id: 'C1', outcome: 'noted' }])[0], /no reply/u);
+  const review = fetched({ reviews: [comment('R1', { state: 'CHANGES_REQUESTED' })] });
+  assert.match(validateDecisions(review, [{ id: 'R1', outcome: 'noted' }])[0], /requests changes/u);
 });
 
 function apiComment(id: string, isMinimized: boolean, noted: boolean) {
@@ -381,7 +383,7 @@ function apiComment(id: string, isMinimized: boolean, noted: boolean) {
   };
 }
 
-test('fetch.ts leaves out hidden and noted comments', () => {
+test('fetch.ts leaves out hidden and noted comments, but not a noted review that requests changes', () => {
   const answer = JSON.parse(FETCH_REPLY) as {
     data: { repository: { pullRequest: Record<'comments' | 'reviews', { nodes: unknown[] }> } };
   };
@@ -391,13 +393,18 @@ test('fetch.ts leaves out hidden and noted comments', () => {
     apiComment('C2', true, false),
     apiComment('C3', false, true),
   ];
-  pullRequest.reviews.nodes = [apiComment('R1', false, false), apiComment('R2', false, true)];
+  pullRequest.reviews.nodes = [
+    { ...apiComment('R1', false, false), state: 'COMMENTED' },
+    { ...apiComment('R2', false, true), state: 'APPROVED' },
+    { ...apiComment('R3', false, true), state: 'CHANGES_REQUESTED' },
+    { ...apiComment('R4', true, true), state: 'CHANGES_REQUESTED' },
+  ];
   const gh = fakeGh([{ match: ['graphql'], stdout: JSON.stringify(answer) }]);
   try {
     const out = JSON.parse(execFileSync('node', [FETCH, URL], { encoding: 'utf8', env: gh.env })) as Fetched;
     assert.deepEqual(
       [...out.conversation, ...out.reviews].map((item) => item.id),
-      ['C1', 'R1'],
+      ['C1', 'R1', 'R3'],
     );
   } finally {
     gh.cleanup();

@@ -41,6 +41,10 @@ interface Comment extends Voteable {
   noted: Reacted;
 }
 
+interface Review extends Comment {
+  state: string;
+}
+
 interface ThreadComment extends Voteable {
   databaseId: number;
 }
@@ -74,7 +78,7 @@ interface Response {
             tail: { nodes: ThreadComment[] };
           } | null)[];
         };
-        reviews: { pageInfo: Page; nodes: Comment[] };
+        reviews: { pageInfo: Page; nodes: Review[] };
         comments: { pageInfo: Page; nodes: Comment[] };
       };
     };
@@ -106,7 +110,7 @@ query($owner:String!, $repo:String!, $number:Int!) {
                 comments(first:20) { totalCount nodes { ...C } }
                 tail: comments(last:5) { nodes { ...C } } }
       }
-      reviews(last:100) { pageInfo { hasPreviousPage } nodes { ${COMMENT} } }
+      reviews(last:100) { pageInfo { hasPreviousPage } nodes { state ${COMMENT} } }
       comments(last:100) { pageInfo { hasPreviousPage } nodes { ${COMMENT} } }
     }
   }
@@ -124,6 +128,11 @@ function isBot(comment: Voteable): boolean {
 
 function isOpen(comment: Comment): boolean {
   return !comment.isMinimized && !comment.noted.viewerHasReacted;
+}
+
+// A 🎉 doesn't answer a review that requests changes, so that one stays open until it is hidden.
+function isOpenReview(review: Review): boolean {
+  return review.body !== '' && (isOpen(review) || (review.state === 'CHANGES_REQUESTED' && !review.isMinimized));
 }
 
 function feedback(comment: Voteable) {
@@ -260,8 +269,8 @@ try {
     pr: pr.url,
     repo: repository.nameWithOwner,
     reviews: pr.reviews.nodes
-      .filter((comment) => comment.body !== '' && isOpen(comment))
-      .map((comment) => feedback(comment)),
+      .filter((review) => isOpenReview(review))
+      .map((review) => Object.assign(feedback(review), { state: review.state })),
     state: pr.state,
     threads,
   };
