@@ -52,7 +52,7 @@ export function localRefs(text: string): string[] {
   const refs = [...prose.matchAll(/\]\(\s*<?(?<link>[^)\s>]+)|\bsrc=["'](?<src>[^"']+)["']/gu)].map(
     (match) => match.groups?.link ?? match.groups?.src ?? '',
   );
-  return [...new Set(refs.filter((ref) => !/^(?:[a-z][\w+.-]*:|#|\/\/)/iu.test(ref) || /^file:/iu.test(ref)))];
+  return [...new Set(refs.filter((ref) => !/^(?:(?!file:)[a-z][\w+.-]*:|#|\/\/)/iu.test(ref)))];
 }
 
 export function isRelative(ref: string): boolean {

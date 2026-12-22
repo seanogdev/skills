@@ -82,7 +82,7 @@ try {
         artifacts,
         base,
         glossary: GLOSSARIES.find((file) => existsSync(path.join(top, file))) ?? null,
-        pr: pr && { body: pr.body, number: pr.number, title: pr.title, url: pr.url },
+        pr,
         range: `${remoteBase ? 'origin/' : ''}${base}...${head}`,
         templates: templates(top),
       },

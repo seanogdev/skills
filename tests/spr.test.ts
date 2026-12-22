@@ -14,6 +14,12 @@ import type { Reply } from './fake-gh.ts';
 const GATHER = path.join(import.meta.dirname, '../skills/spr/scripts/gather.ts');
 const SEND = path.join(import.meta.dirname, '../skills/spr/scripts/send.ts');
 
+function gather(cwd: string, env: NodeJS.ProcessEnv) {
+  const run = spawnSync('node', [GATHER, '1'], { cwd, encoding: 'utf8', env });
+  assert.equal(run.status, 0, run.stderr);
+  return JSON.parse(run.stdout) as { range: string; templates: unknown };
+}
+
 test('gather.ts prints the text of the PR template', () => {
   const dir = mkdtempSync(path.join(tmpdir(), 'spr-'));
   const gh = fakeGh([
@@ -27,21 +33,12 @@ test('gather.ts prints the text of the PR template', () => {
     spawnSync('git', ['init', '-q'], { cwd: dir });
     mkdirSync(path.join(dir, '.github'));
     writeFileSync(path.join(dir, '.github/pull_request_template.md'), '## Why\n');
-    const run = spawnSync('node', [GATHER, '1'], { cwd: dir, encoding: 'utf8', env: gh.env });
-    assert.equal(run.status, 0, run.stderr);
-    const { templates } = JSON.parse(run.stdout) as { templates: unknown };
-    assert.deepEqual(templates, [{ path: '.github/pull_request_template.md', text: '## Why\n' }]);
+    assert.deepEqual(gather(dir, gh.env).templates, [{ path: '.github/pull_request_template.md', text: '## Why\n' }]);
   } finally {
     gh.cleanup();
     rmSync(dir, { force: true, recursive: true });
   }
 });
-
-function gatheredRange(cwd: string, env: NodeJS.ProcessEnv): string {
-  const run = spawnSync('node', [GATHER, '1'], { cwd, encoding: 'utf8', env });
-  assert.equal(run.status, 0, run.stderr);
-  return (JSON.parse(run.stdout) as { range: string }).range;
-}
 
 test('gather.ts diffs a PR of another branch by its own head, and the current one by HEAD', () => {
   const dir = mkdtempSync(path.join(tmpdir(), 'spr-'));
@@ -57,9 +54,9 @@ test('gather.ts diffs a PR of another branch by its own head, and the current on
   const gh = fakeGh([{ match: ['extension', 'list'] }, { match: ['pr', 'view'], stdout: JSON.stringify(pr) }]);
   try {
     spawnSync('git', ['init', '-q', '-b', 'mine'], { cwd: dir });
-    assert.equal(gatheredRange(dir, gh.env), 'main...abc');
+    assert.equal(gather(dir, gh.env).range, 'main...abc');
     spawnSync('git', ['switch', '-qc', 'theirs'], { cwd: dir });
-    assert.equal(gatheredRange(dir, gh.env), 'main...HEAD');
+    assert.equal(gather(dir, gh.env).range, 'main...HEAD');
   } finally {
     gh.cleanup();
     rmSync(dir, { force: true, recursive: true });
