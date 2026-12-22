@@ -52,11 +52,16 @@ export function localRefs(text: string): string[] {
   const refs = [...prose.matchAll(/\]\(\s*<?(?<link>[^)\s>]+)|\bsrc=["'](?<src>[^"']+)["']/gu)].map(
     (match) => match.groups?.link ?? match.groups?.src ?? '',
   );
-  return [...new Set(refs.filter((ref) => !/^(?:[a-z][\w+.-]*:|#|\/\/)/iu.test(ref)))];
+  return [...new Set(refs.filter((ref) => !/^(?:[a-z][\w+.-]*:|#|\/\/)/iu.test(ref) || /^file:/iu.test(ref)))];
 }
 
 export function isRelative(ref: string): boolean {
   return ref.startsWith('./') || ref.startsWith('../');
+}
+
+// A path as it is on this machine, which means nothing on GitHub.
+function isOnDisk(ref: string): boolean {
+  return isRelative(ref) || /^(?:~?\/|file:)/iu.test(ref);
 }
 
 // The body links an artifact as [text](artifact:<name>) until its URL is known.
@@ -94,7 +99,7 @@ export function ghOutput(body: string): string[] {
 export function bodyProblems(body: string): string[] {
   return [
     ...localRefs(body)
-      .filter((ref) => isRelative(ref))
+      .filter((ref) => isOnDisk(ref))
       .map((ref) => `a local path is left in the body: ${ref}`),
     ...ghOutput(body).map((line) => `gh output is in the body: ${line}`),
     ...[...body.matchAll(ARTIFACT_LINK)].map((match) => `an artifact link is not filled in: ${match[0]}`),

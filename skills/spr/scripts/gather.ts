@@ -11,6 +11,8 @@ import { attempt, canPublishArtifacts, errText, gh, git, GLOSSARIES, TEMPLATE_DI
 interface Pr {
   baseRefName: string;
   body: string;
+  headRefName: string;
+  headRefOid: string;
   number: number;
   title: string;
   url: string;
@@ -19,7 +21,13 @@ interface Pr {
 async function readPr(target: string | undefined): Promise<Pr | null> {
   try {
     return JSON.parse(
-      await gh(['pr', 'view', ...(target ? [target] : []), '--json', 'baseRefName,body,number,title,url']),
+      await gh([
+        'pr',
+        'view',
+        ...(target ? [target] : []),
+        '--json',
+        'baseRefName,body,headRefName,headRefOid,number,title,url',
+      ]),
     ) as Pr;
   } catch (error) {
     if (!target && /no pull requests found/iu.test(errText(error))) return null;
@@ -31,6 +39,13 @@ async function defaultBranch(): Promise<string> {
   const originHead = await attempt(async () => git(['symbolic-ref', '--short', 'refs/remotes/origin/HEAD']));
   if (originHead) return originHead.replace(/^origin\//u, '');
   return gh(['repo', 'view', '--json', 'defaultBranchRef', '--jq', '.defaultBranchRef.name']);
+}
+
+// The checkout can be ahead of its own PR, but it says nothing about a PR of another branch.
+async function headOf(pr: Pr | null): Promise<string> {
+  if (!pr || pr.headRefName === (await git(['branch', '--show-current']))) return 'HEAD';
+  await attempt(async () => git(['fetch', '--quiet', 'origin', `refs/pull/${pr.number}/head`]));
+  return pr.headRefOid;
 }
 
 function templates(top: string): { path: string; text: string }[] {
@@ -58,6 +73,8 @@ try {
     canPublishArtifacts(),
   ]);
   const base = pr?.baseRefName ?? (await defaultBranch());
+  await attempt(async () => git(['fetch', '--quiet', 'origin', base]));
+  const head = await headOf(pr);
   const remoteBase = await attempt(async () => git(['rev-parse', '--verify', '--quiet', `origin/${base}`]));
   console.log(
     JSON.stringify(
@@ -65,8 +82,8 @@ try {
         artifacts,
         base,
         glossary: GLOSSARIES.find((file) => existsSync(path.join(top, file))) ?? null,
-        pr,
-        range: `${remoteBase ? 'origin/' : ''}${base}...HEAD`,
+        pr: pr && { body: pr.body, number: pr.number, title: pr.title, url: pr.url },
+        range: `${remoteBase ? 'origin/' : ''}${base}...${head}`,
         templates: templates(top),
       },
       undefined,

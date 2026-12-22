@@ -138,7 +138,7 @@ Local paths render nowhere but your machine, so each image is uploaded with the 
 
 **Execution** is the evidence when nothing shows on screen: the test that fails before and passes after, in pseudocode, or the command output that changed. Leave out checks that CI runs on the PR, such as the typecheck, lint and test suite: the PR shows them.
 
-**Artifacts** hold the reports written about this change that are too long for the body. When `gather.ts` reports `artifacts`, publish each one on the PR (step 4) and link it from this section as `[<what it shows>](artifact:<name>)`; the body keeps only the screenshots and lines a reviewer needs at a glance, such as one line on what a QA run covered and what it could not check, never its table of scenarios. Each report is for the same reviewer as the body, so the road there stays out of it too. Without the extension, put a short summary of each report here instead.
+**Artifacts** hold the reports written about this change that are too long for the body. When `gather.ts` reports `artifacts`, publish each one on the PR (step 4) and link it from this section as `[<what it shows>](artifact:<name>)`; the body keeps only the screenshots and lines a reviewer needs at a glance, such as one line on what a QA run covered and what it could not check, never its table of scenarios. Each report is for the same reviewer as the body, so the road there stays out of it too. When `artifacts` is false, put a short summary of each report here instead.
 
 An artifact is a Markdown document, with images attached, or an HTML page:
 

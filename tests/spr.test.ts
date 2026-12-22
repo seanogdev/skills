@@ -37,6 +37,35 @@ test('gather.ts prints the text of the PR template', () => {
   }
 });
 
+function gatheredRange(cwd: string, env: NodeJS.ProcessEnv): string {
+  const run = spawnSync('node', [GATHER, '1'], { cwd, encoding: 'utf8', env });
+  assert.equal(run.status, 0, run.stderr);
+  return (JSON.parse(run.stdout) as { range: string }).range;
+}
+
+test('gather.ts diffs a PR of another branch by its own head, and the current one by HEAD', () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'spr-'));
+  const pr = {
+    baseRefName: 'main',
+    body: '',
+    headRefName: 'theirs',
+    headRefOid: 'abc',
+    number: 1,
+    title: 'T',
+    url: 'u',
+  };
+  const gh = fakeGh([{ match: ['extension', 'list'] }, { match: ['pr', 'view'], stdout: JSON.stringify(pr) }]);
+  try {
+    spawnSync('git', ['init', '-q', '-b', 'mine'], { cwd: dir });
+    assert.equal(gatheredRange(dir, gh.env), 'main...abc');
+    spawnSync('git', ['switch', '-qc', 'theirs'], { cwd: dir });
+    assert.equal(gatheredRange(dir, gh.env), 'main...HEAD');
+  } finally {
+    gh.cleanup();
+    rmSync(dir, { force: true, recursive: true });
+  }
+});
+
 test('localRefs finds local links and image sources, not URLs, anchors or code', () => {
   const body = [
     '![Before](./before.png) <img src="shots/after.png"> [docs](https://x.y/z) [top](#top)',
@@ -68,6 +97,7 @@ test('bodyProblems flags a ./ path, gh output and an unfilled artifact link', ()
   const body = 'Text ![shot](./a.png)\nhint: run gh event listen\n[r](artifact:QA)\n![up](https://x/y.png)';
   assert.equal(bodyProblems(body).length, 3);
   assert.deepEqual(ghOutput(body), ['hint: run gh event listen']);
+  assert.equal(bodyProblems('![a](/tmp/a.png) [b](~/b.md) [c](file:///c.md)').length, 3);
   assert.deepEqual(bodyProblems('![up](https://x/y.png) and shots/a.png'), []);
 });
 
