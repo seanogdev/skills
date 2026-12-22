@@ -61,7 +61,7 @@ Look past the conflict list for **semantic conflicts**: code that merged cleanly
 
 Run the project's checks: build, type check, lint and tests, whatever the repo defines. Fix any failure the update caused. A failure the base branch also has isn't yours, but confirm it on the base before you say so.
 
-Then finish the operation: stage the files and run `git merge --continue`, `git rebase --continue` or `git cherry-pick --continue`. Keep the default merge message. A rebase stops again at each commit that conflicts, so repeat this step for each stop until `operation` is `null`.
+If the operation is still in progress, finish it: stage the files and run `git merge --continue`, `git rebase --continue` or `git cherry-pick --continue`. Keep the default merge message. A rebase stops again at each commit that conflicts, so repeat this step for each stop until `operation` is `null`.
 
 Then run `node scripts/state.ts <branch> <base> --since <old head>`. Its `review` gives the update (`merge`, `rebase` or `none`), the `commands` that show the resolution, and the `push` command.
 
