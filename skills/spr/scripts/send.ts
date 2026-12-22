@@ -77,7 +77,7 @@ try {
 
   const links = await publishArtifacts(pr, values.artifact ?? []);
   const { body, missing } = fillArtifactLinks(draft, links);
-  if (missing.length > 0) die(`no artifact named ${missing.join(', ')} on the PR`);
+  if (missing.length > 0) die(`no artifact to link for ${missing.join(', ')}: pass each one's report as --artifact`);
 
   // gh resolves the body's paths against the body file's folder, so the filled copy sits beside it.
   const sent = path.join(path.dirname(path.resolve(bodyFile)), `.${path.basename(bodyFile)}.send`);

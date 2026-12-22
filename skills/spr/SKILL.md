@@ -16,13 +16,13 @@ metadata:
 
 Write the body for a reviewer who was not in the session. It describes the pull request as it stands, so that nothing in the diff surprises them: every sentence is about the code that merges and what it does for users, callers or whoever deploys it. The road there stays out: dead ends, side quests, review rounds and their findings, local setup or tool trouble, and how the session ran.
 
-Each `scripts/` path below is relative to the directory that holds this file. Expand it to a full path before you use it.
+The `scripts/` paths below are relative to the directory that holds this file, so expand each one to a full path before you use it.
 
 ## 1. Gather
 
 - Run `node scripts/gather.ts [<number or URL>]` for the PR in the arguments, or the current branch's. It prints the `pr` (its `title`, `body`, `number` and `url`, or `null` before one exists), the `base` and the `range` to diff, the repository's PR `templates` and `glossary`, and whether gh can publish `artifacts`.
 - The whole change: `git diff <range>` (lockfiles and generated files only by name), the commit messages, and every linked issue or ticket for the why.
-- The template it names, and the glossary for the repository's domain words.
+- The template `gather.ts` names, and the glossary for the repository's domain words.
 
 Done when you can name each group of files in the diff and the reason it changed.
 
@@ -137,9 +137,9 @@ Concrete evidence that the change works, before and after.
 
 **Screenshots** come first whenever the change shows on a screen. Use the captioned screenshots a QA run of this change already took. When your caller says a QA run will follow, take none: the update after it adds QA's. Otherwise take them: run the app from the branch for the after, and from a worktree at the base for the before, with whatever browser tool you have. Take each pair at one viewport, one crop and one theme, with the same kind of data. When no app or browser tool can run, say so in this section.
 
-Show each state the change alters. When the change means to leave the screen as it was, such as a refactor or a migration, show only the screens most likely to break, and say the rest matched; every other screenshot goes in the QA report artifact. Lay them out as a table, one row for each state, with the columns caption, before and after, or caption and screenshot when there is no before. Each caption says what the image shows and what to look at, and is also its alt text.
+Show each state the change alters. When the change is meant to leave the screen as it was, such as a refactor or a migration, show only the screens most likely to break, and say the rest matched; every other screenshot goes in the QA report artifact. Lay them out as a table, one row for each state, with the columns caption, before and after, or caption and screenshot when there is no before. Each caption says what the image shows and what to look at, and is also its alt text.
 
-Local paths render nowhere but your machine, so each image is uploaded with the body. Save the body file in the folder that holds the screenshots and write each image as `![caption](./<name>.png)`. Screenshots you take, and the body file, go in a folder that gets cleaned up without you, under the temporary directory your harness gives the session or from `mktemp -d`, by absolute path: a relative path lands in the checkout.
+Local paths render nowhere but your machine, so each image is uploaded with the body. Save the body file in the folder that holds the screenshots and write each image as `![caption](./<name>.png)`. Put the body file and any screenshots you take in a folder that gets cleaned up on its own, either under the temporary directory your harness gives the session or from `mktemp -d`. Refer to it by absolute path, since a relative path lands in the checkout.
 
 **Execution** is the evidence when nothing shows on screen: the test that fails before and passes after, in pseudocode, or the command output that changed. Leave out checks that CI runs on the PR, such as the typecheck, lint and test suite: the PR shows them.
 
@@ -167,7 +167,7 @@ When your caller gives you a risk rating, its reach (this screen, one feature or
 
 ## 3. Update
 
-An update rewrites the body to describe the PR as it now stands, as if it were the first version. Keep what a person added that still holds, such as a note to reviewers or a ticket link. Check each note about the base, the stack or a linked PR against its current state. Retake a screenshot whose state the new commits change, and publish again each artifact whose report changed: the same name replaces it with a new version tied to the head commit.
+An update rewrites the body to describe the PR as it now stands, as if it were the first version. Keep what a person added that still holds, such as a note to reviewers or a ticket link. Check each note about the base, the stack or a linked PR against its current state. Retake any screenshot whose state the new commits change, and republish each artifact whose report changed: using the same name replaces it with a new version tied to the head commit.
 
 ## 4. Send
 
