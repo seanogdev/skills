@@ -85,8 +85,8 @@ Read the shape of the growth over time. A steady climb is a leak per action. A s
 
 Judge each change against the decision rule you wrote before the run:
 
-- **Keep** a change that clears the threshold and keeps every test green.
-- **Revert** a change inside the noise, and a win that turns a test red.
+- **Keep** a change that clears the threshold, keeps every test green, and gives the same output as the old version.
+- **Revert** a change inside the noise, and a win that turns a test red or changes the output.
 - **Log** each reverted attempt with its number. The report lists them.
 
 Before you quote the final gain, remove each kept change once and measure again. Drop any change that doesn't pay alongside the others. Run the best result again too, because the best of many noisy runs is partly luck.
