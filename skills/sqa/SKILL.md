@@ -100,7 +100,7 @@ Judge each scenario by its driver's lines on its screenshots against the plan's 
 
 Write what you observed: "I did X and saw Y". Keep what you tested apart from what is left for a person to test.
 
-When the target is a PR, or a branch with an open PR, the screenshots belong in its description. Unless your caller says it updates the description itself, update it with a skill whose description says it writes a pull request body, if you have one. Give that skill each screenshot's path and caption, along with this report, saved as `report.md` in the evidence directory with each image as a `./` path.
+When the target is a PR, or a branch with an open PR, the screenshots belong in its description. Unless your caller says it updates the description itself, update it with a skill whose description says it writes a pull request body, if you have one. Give that skill each screenshot's path and caption, along with this report, saved as `report.md` in `$DIR` with each image as a `./` path.
 
 For any other target, offer to post the report where the user says: an issue, a chat message. Upload the images with it. Post only once the user names the place.
 
@@ -111,4 +111,4 @@ Clean up whether the run passed, failed or stopped early:
 - Run `node scripts/cleanup.ts <run>` with `agent-browser`: it closes every session of this run, including any a subagent left open, and no other run's. With another browser tool, close each session you opened.
 - Stop every server you started, and remove every worktree you made. Leave the user's own servers running.
 - Put back every app setting you changed, such as a theme or a flag override, and undo every temporary code change.
-- List in the report the data you created, and keep the evidence directory.
+- List in the report the data you created, and keep `$DIR`.

@@ -66,8 +66,6 @@ Record the result as soon as the review ends or, for a clean round, once you hav
 - No defects: a round with no blocking finding, whose suggestions are only nits (wording, naming, or a style point that no written rule asks for) and pre-existing points, is clean. Fix and commit the nits that improve the change, decline the rest with a reason in the report, then run `ship.ts review --clean`, with `--nits` when nit fixes are all you committed since the review: they get no round of their own.
 - Defects to fix before the push: `ship.ts review --found <n>`, with `n` the number of defects, then take them through `sfix` as findings already in the session. Fix the nits that came with them in the same pass.
 
-The next review starts from the commit this one covered, or from `HEAD` after `--nits`.
-
 `ship.ts` keeps the `diffId` of each clean review in the user's cache folder (`$XDG_CACHE_HOME/sship`, or `~/.cache/sship`), under the branch until the pull request exists, so a clean merge of the base doesn't need a new review. If the file is gone, the next run reviews again.
 
 **address**: run `sfix` on the pull request, and tell it to fix failing checks without waiting on the pending ones, and to skip its description update: `watch` waits on the checks and `publish` updates the description. `reason` says what it is for: a conflict, failing checks, or comments and threads with no reply from you. Commit the fixes and stop before you push them: `next` reviews them locally, pushes them, then comes back here to post the replies. When the fixes are already pushed, post the replies.

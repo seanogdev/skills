@@ -74,7 +74,7 @@ Write `$DIR/decisions.json`, one entry per item from `fetch.json`, keyed by the 
 ]
 ```
 
-- `outcome`: `fixed`, `declined`, `out-of-scope`, `asked`, `outdated` (an `isOutdated` thread), or `settled`: no reply, only resolved or hidden, such as a reviewer's reply that answered an earlier `asked`. `noted` is for a person's review body or conversation comment that asks for nothing: no reply, only a 🎉, and it stays visible. The next fetch skips it.
+- `outcome`: `fixed`, `declined`, `out-of-scope`, `asked`, `outdated` (an `isOutdated` thread), or `settled`: no reply, only resolved or hidden, such as a reviewer's reply that answered an earlier `asked`. `noted` is for a person's review body or conversation comment that asks for nothing: no reply, only a 🎉, and it stays visible.
 - `body`: the reply. `{sha}` in it becomes a link to `commit`, any ref git can read; the script refuses a commit that is not pushed.
 - `label`: a short name for a review body or conversation comment. Their replies go out together as one comment, one `- Re [label](url): body` line each.
 
