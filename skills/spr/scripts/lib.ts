@@ -55,13 +55,9 @@ export function localRefs(text: string): string[] {
   return [...new Set(refs.filter((ref) => !/^(?:(?!file:)[a-z][\w+.-]*:|#|\/\/)/iu.test(ref)))];
 }
 
-export function isRelative(ref: string): boolean {
-  return ref.startsWith('./') || ref.startsWith('../');
-}
-
 // A path as it is on this machine, which means nothing on GitHub.
-function isOnDisk(ref: string): boolean {
-  return isRelative(ref) || /^(?:~?\/|file:)/iu.test(ref);
+export function isOnDisk(ref: string): boolean {
+  return /^(?:\.{0,2}\/|~\/|file:)/iu.test(ref);
 }
 
 // The body links an artifact as [text](artifact:<name>) until its URL is known.

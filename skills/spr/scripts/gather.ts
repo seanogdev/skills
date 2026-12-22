@@ -13,6 +13,7 @@ interface Pr {
   body: string;
   headRefName: string;
   headRefOid: string;
+  isCrossRepository: boolean;
   number: number;
   title: string;
   url: string;
@@ -26,7 +27,7 @@ async function readPr(target: string | undefined): Promise<Pr | null> {
         'view',
         ...(target ? [target] : []),
         '--json',
-        'baseRefName,body,headRefName,headRefOid,number,title,url',
+        'baseRefName,body,headRefName,headRefOid,isCrossRepository,number,title,url',
       ]),
     ) as Pr;
   } catch (error) {
@@ -41,9 +42,16 @@ async function defaultBranch(): Promise<string> {
   return gh(['repo', 'view', '--json', 'defaultBranchRef', '--jq', '.defaultBranchRef.name']);
 }
 
+// A fork's branch can share its name with an unrelated local one, so its commits must be here too.
+async function isCheckedOut(pr: Pr): Promise<boolean> {
+  if (pr.headRefName !== (await git(['branch', '--show-current']))) return false;
+  if (!pr.isCrossRepository) return true;
+  return (await attempt(async () => git(['merge-base', '--is-ancestor', pr.headRefOid, 'HEAD']))) !== undefined;
+}
+
 // The checkout can be ahead of its own PR, but it says nothing about a PR of another branch.
 async function headOf(pr: Pr | null): Promise<string> {
-  if (!pr || pr.headRefName === (await git(['branch', '--show-current']))) return 'HEAD';
+  if (!pr || (await isCheckedOut(pr))) return 'HEAD';
   await attempt(async () => git(['fetch', '--quiet', 'origin', `refs/pull/${pr.number}/head`]));
   return pr.headRefOid;
 }

@@ -170,4 +170,4 @@ When another skill opens the PR, hand it the title, the body file, and each imag
 node scripts/send.ts <PR URL> --body-file <file> [--title <title>] [--artifact '<report>#<name>']...
 ```
 
-The URL works from any folder, while a number only works inside the repository. The script publishes each artifact (a Markdown report with the images it references), fills in each `artifact:<name>` link, uploads every image the body references, and reads the body back. When a `./` path, a line of gh output or an unfilled link is left in it, it lists them as `problems` and exits 1: fix the body file and send it again.
+The URL works from any folder, while a number only works inside the repository. The script publishes each artifact (a Markdown report with the images it references), fills in each `artifact:<name>` link, uploads every image the body references, and reads the body back. When a local path, a line of gh output or an unfilled link is left in it, it lists them as `problems` and exits 1: fix the body file and send it again.

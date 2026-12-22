@@ -63,6 +63,30 @@ test('gather.ts diffs a PR of another branch by its own head, and the current on
   }
 });
 
+test("gather.ts takes a fork's PR for the current branch only when its commits are checked out", () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'spr-'));
+  const commit = ['-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--allow-empty', '-m', 'x'];
+  function rangeFor(headRefOid: string): string {
+    const pr = { baseRefName: 'main', body: '', headRefName: 'main', headRefOid, isCrossRepository: true, number: 1 };
+    const gh = fakeGh([{ match: ['extension', 'list'] }, { match: ['pr', 'view'], stdout: JSON.stringify(pr) }]);
+    try {
+      return gather(dir, gh.env).range;
+    } finally {
+      gh.cleanup();
+    }
+  }
+  try {
+    spawnSync('git', ['init', '-q', '-b', 'main'], { cwd: dir });
+    spawnSync('git', commit, { cwd: dir });
+    const pushed = spawnSync('git', ['rev-parse', 'HEAD'], { cwd: dir, encoding: 'utf8' }).stdout.trim();
+    spawnSync('git', commit, { cwd: dir });
+    assert.equal(rangeFor(pushed), 'main...HEAD');
+    assert.equal(rangeFor('abc'), 'main...abc');
+  } finally {
+    rmSync(dir, { force: true, recursive: true });
+  }
+});
+
 test('localRefs finds local links and image sources, not URLs, anchors or code', () => {
   const body = [
     '![Before](./before.png) <img src="shots/after.png"> [docs](https://x.y/z) [top](#top)',
@@ -172,6 +196,15 @@ test('send.ts fails when the body on GitHub still has a ./ path', () => {
   );
   assert.equal(run.status, 1);
   assert.match(run.stdout, /local path/u);
+});
+
+test('send.ts sends nothing when the body has a path to no file', () => {
+  for (const ref of ['./gone.png', '/gone/shot.png', '~/shot.png', 'file:///shot.png']) {
+    const { calls, run } = send([], `![shot](${ref})`, ['--artifact', 'qa.md#QA']);
+    assert.equal(run.status, 1);
+    assert.match(run.stderr, /no file is there/u);
+    assert.equal(calls.length, 0);
+  }
 });
 
 test('send.ts refuses artifacts without gh pr-artifact, and a body with gh output', () => {

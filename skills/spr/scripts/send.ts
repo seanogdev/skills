@@ -15,7 +15,7 @@ import {
   fillArtifactLinks,
   gh,
   ghOutput,
-  isRelative,
+  isOnDisk,
   localRefs,
   newestByName,
 } from './lib.ts';
@@ -28,14 +28,14 @@ function die(message: string): never {
   process.exit(1);
 }
 
-// Each file a document references by a local path, as gh --attach arguments. A ./ path to a missing file would
-// stay in the document as a broken link.
+// Each file a document references by a local path, as gh --attach arguments. A path to a missing file would
+// stay in the document, where it is a broken link and can show a home folder.
 function attachments(file: string, text: string): string[] {
   const folder = path.dirname(path.resolve(file));
   return localRefs(text).flatMap((ref) => {
     const resolved = path.resolve(folder, ref);
     if (existsSync(resolved)) return ['--attach', resolved];
-    if (isRelative(ref)) die(`${file} references ${ref}, which is not at ${resolved}`);
+    if (isOnDisk(ref)) die(`${file} references ${ref}, and no file is there: fix the path, or link its full URL`);
     return [];
   });
 }
@@ -76,6 +76,7 @@ try {
   if (hint !== undefined)
     die(`${bodyFile} holds gh output (${hint}): read the body with stderr discarded and write it again`);
 
+  const attached = attachments(bodyFile, draft);
   const links = await publishArtifacts(pr, values.artifact ?? [], draft);
   const { body, missing } = fillArtifactLinks(draft, links);
   if (missing.length > 0)
@@ -86,7 +87,7 @@ try {
   writeFileSync(sent, body);
   try {
     const title = values.title ? ['--title', values.title] : [];
-    await gh(['pr', 'edit', pr, ...title, '--body-file', sent, ...attachments(bodyFile, body)]);
+    await gh(['pr', 'edit', pr, ...title, '--body-file', sent, ...attached]);
   } finally {
     rmSync(sent, { force: true });
   }
