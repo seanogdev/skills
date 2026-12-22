@@ -26,6 +26,7 @@ import { fakeGh } from './fake-gh.ts';
 
 const URL = 'https://github.com/o/r/pull/1';
 const FETCH = path.join(import.meta.dirname, '../skills/sfix/scripts/fetch.ts');
+const CHECKS = path.join(import.meta.dirname, '../skills/sfix/scripts/checks.ts');
 
 function thread(id: string, overrides: Partial<Thread> = {}): Thread {
   return {
@@ -356,7 +357,7 @@ test('checks.ts says when it cannot read the base runs, instead of listing none'
   ]);
   try {
     const out = JSON.parse(
-      execFileSync('node', [path.join(import.meta.dirname, '../skills/sfix/scripts/checks.ts'), '1'], {
+      execFileSync('node', [CHECKS, '1'], {
         encoding: 'utf8',
         env: gh.env,
         stdio: ['ignore', 'pipe', 'pipe'],
@@ -370,6 +371,38 @@ test('checks.ts says when it cannot read the base runs, instead of listing none'
         ?.args.slice(0, 3),
       ['pr', 'view', '1'],
     );
+  } finally {
+    gh.cleanup();
+  }
+});
+
+test('checks.ts --no-wait lists a failing check at once while another is pending, with base runs from the PR repo', () => {
+  const checks = [
+    { bucket: 'fail', link: 'https://github.com/o/r/actions/runs/7/job/8', name: 'test', workflow: 'CI' },
+    { bucket: 'pending', link: 'https://github.com/o/r/actions/runs/7/job/9', name: 'build', workflow: 'CI' },
+  ];
+  const runs = [{ conclusion: 'success', url: 'https://github.com/o/r/actions/runs/6' }];
+  const gh = fakeGh([
+    { match: ['pr', 'view'], stdout: JSON.stringify({ baseRefName: 'main', headRefOid: 'abc', url: URL }) },
+    { code: 8, match: ['pr', 'checks'], stdout: JSON.stringify(checks) },
+    { match: ['run', 'list', '--repo', 'github.com/o/r'], stdout: JSON.stringify(runs) },
+  ]);
+  try {
+    const out = JSON.parse(
+      execFileSync('node', [CHECKS, URL, '--no-wait'], {
+        encoding: 'utf8',
+        env: gh.env,
+        stdio: ['ignore', 'pipe', 'pipe'],
+        timeout: 20_000,
+      }),
+    ) as { failing: { base: unknown; name: string }[]; pending: string[]; state: string };
+    assert.equal(out.state, 'pending');
+    assert.deepEqual(out.pending, ['build']);
+    assert.deepEqual(
+      out.failing.map(({ base, name }) => ({ base, name })),
+      [{ base: runs, name: 'test' }],
+    );
+    assert.equal(gh.calls().filter((call) => call.args[1] === 'checks').length, 1);
   } finally {
     gh.cleanup();
   }

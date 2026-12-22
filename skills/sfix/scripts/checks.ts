@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Wait for the checks on a PR's head, then list each failing one with its run and job, and how the same
 // workflow ran on the base. Progress goes to stderr, the result to stdout as JSON.
-// Usage: checks.ts [PR] [--timeout <minutes>]   (PR: number, url or branch; defaults to the current branch's PR)
+// Usage: checks.ts [PR] [--no-wait | --timeout <minutes>]   (PR: number, url or branch; defaults to the current branch's PR)
+// --no-wait: read the checks once, and list the failing ones even while others are pending.
 
 import { setTimeout } from 'node:timers/promises';
 import { parseArgs } from 'node:util';
@@ -29,11 +30,13 @@ async function read(url: string): Promise<Check[]> {
   }
 }
 
-async function baseRuns(base: string, workflow: string) {
+async function baseRuns(repo: string, base: string, workflow: string) {
   try {
     const out = await gh([
       'run',
       'list',
+      '--repo',
+      repo,
       '--branch',
       base,
       '--workflow',
@@ -58,14 +61,18 @@ try {
   try {
     parsed = parseArgs({
       allowPositionals: true,
-      options: { help: { short: 'h', type: 'boolean' }, timeout: { type: 'string' } },
+      options: {
+        help: { short: 'h', type: 'boolean' },
+        'no-wait': { type: 'boolean' },
+        timeout: { type: 'string' },
+      },
     });
   } catch (error) {
     die((error as Error).message);
   }
   const { values, positionals } = parsed;
   if (values.help) {
-    console.log('Usage: checks.ts [PR] [--timeout <minutes>]');
+    console.log('Usage: checks.ts [PR] [--no-wait | --timeout <minutes>]');
     process.exit(0);
   }
   const timeoutMs = Number(values.timeout ?? 60) * 60_000;
@@ -90,7 +97,7 @@ try {
     const elapsed = Date.now() - start;
     if (state === 'failed' || state === 'passed') break;
     if (state === 'none' && elapsed >= NO_CHECKS_GRACE_MS) break;
-    if (elapsed >= timeoutMs) break;
+    if (values['no-wait'] || elapsed >= timeoutMs) break;
     const pending = checks.filter((check) => check.bucket === 'pending').length;
     console.error(
       state === 'none'
@@ -101,10 +108,14 @@ try {
     await setTimeout(POLL_MS);
   }
 
+  // host/owner/repo, so the base runs come from the PR's repo and not the one in the working directory.
+  const repo = pr.url.split('/').slice(2, 5).join('/');
   const failingChecks = checks.filter((check) => isFailing(check));
   const workflows = [...new Set(failingChecks.map((check) => check.workflow).filter(Boolean))];
   const runs = new Map(
-    await Promise.all(workflows.map(async (workflow) => [workflow, await baseRuns(pr.baseRefName, workflow)] as const)),
+    await Promise.all(
+      workflows.map(async (workflow) => [workflow, await baseRuns(repo, pr.baseRefName, workflow)] as const),
+    ),
   );
   const failing = failingChecks.map((check) => {
     const { jobId, runId } = jobOf(check.link);

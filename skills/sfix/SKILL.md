@@ -22,7 +22,9 @@ Use GitHub mode whenever the findings are on a PR, even if this session also pro
 node scripts/fetch.ts [PR] > "$DIR/fetch.json"   # defaults to the current branch's PR
 ```
 
-Returns unresolved inline threads, resolved ones with a reviewer reply after your answer, and unhidden review bodies and conversation comments. Run it at the start of every pass; earlier reads are stale. Skip bot CI and coverage noise. A bot comment that only tallies its inline findings ("🚨 1 blocking, 4 non-blocking") gets the outcome `settled` in **Reply**.
+Returns `threads` (unresolved inline threads, and resolved ones with a reviewer reply after your answer), `reviews` (unhidden review bodies) and `conversation` (unhidden conversation comments). Read all three. Run it at the start of every pass; earlier reads are stale. Skip bot CI and coverage noise. A bot comment that only tallies its inline findings ("🚨 1 blocking, 4 non-blocking") gets the outcome `settled` in **Reply**.
+
+Read and change the code in a checkout of the PR's branch; when the current one is on another branch or in another repo, use a separate worktree.
 
 A thread with `isResolved: true` came back because a reviewer replied after your answer: decide from that reply, the comments after your last one. The thread stays resolved; `post.ts` votes on the reply, 👎 when declined and 👍 otherwise, and the next fetch skips a reply you voted on.
 
@@ -50,7 +52,7 @@ In session, act and report the outcome instead of asking. Findings this session 
 
 ## Apply
 
-Fix the cause, not the symptom: suppressing a warning, skipping a test, loosening an assertion, editing a workflow or special-casing the reviewer's input is not a fix. A comment names one path to a defect: before you commit, find the others that reach it, such as other events and branches, the error, empty and loading states, and every reader of what you changed, and fix them too. Then check the fix keeps what the old code did; one that drops a shortcut, an accessible name or a style keyed on what you changed swaps one defect for another. Also check it doesn't duplicate something the repo already has, such as a token set, a rule or a helper; use the existing one. Fix in small commits.
+Fix the cause, not the symptom: suppressing a warning, skipping a test, loosening an assertion, editing a workflow or special-casing the reviewer's input is not a fix. A comment names one path to a defect: before you commit, find the others that reach it, such as other events and branches, the error, empty and loading states, and every reader of what you changed, and fix them too. Update any file on the branch that describes the old behaviour, such as a changelog entry, so it all goes out in one push. Then check the fix keeps what the old code did; one that drops a shortcut, an accessible name or a style keyed on what you changed swaps one defect for another. Also check it doesn't duplicate something the repo already has, such as a token set, a rule or a helper; use the existing one. Fix in small commits.
 
 ## Reply
 
@@ -86,7 +88,7 @@ Replies are one or two sentences, outcome first. Fixed: what changed plus the li
 
 ## CI
 
-GitHub mode, when `checks` is true — after any fixes are pushed, or right away if there were none. Run `node scripts/checks.ts N` in the background. When your caller waits on the checks itself, run it only when a check has failed, and only to fix those checks: run it in the foreground with `--timeout 0.0001`, which reads the checks once and lists the failing ones even while others are pending. Without that flag it waits up to an hour for every check on the head to finish, even after one has failed, printing progress to stderr. It returns `state` (`passed`, `failed`, `pending` or `none`) and each failing check with its `runId`, `jobId` and `base`: the last runs of its workflow on the base branch. `pending` and `none` are a Pending row. For each failing check, read `gh run view --job JOB_ID --log-failed` and find the first error, not the last line. Fix the cause and push. Out of scope when `base` shows the same failure; open a failing base run to confirm it is the same error. When `base` is `{ error }`, the base runs could not be read: check them with `gh run list --branch <base> --workflow <name>` before you decide. If the error names infrastructure, not code, rerun once with `gh run rerun RUN_ID --failed`; a second failure is the branch's.
+GitHub mode, when `checks` is true — after any fixes are pushed, or right away if there were none. Run `node scripts/checks.ts N` in the background. When your caller waits on the checks itself, run it only when a check has failed, and only to fix those checks: run it in the foreground with `--no-wait`, which reads the checks once and lists the failing ones even while others are pending. Without that flag it waits up to an hour for every check on the head to finish, even after one has failed, printing progress to stderr. It reads only GitHub, so the worktree can go while it runs. It returns `state` (`passed`, `failed`, `pending` or `none`) and each failing check with its `runId`, `jobId` and `base`: the last runs of its workflow on the base branch. `pending` and `none` are a Pending row. For each failing check, read `gh run view --job JOB_ID --log-failed` and find the first error, not the last line. Fix the cause and push. Out of scope when `base` shows the same failure; open a failing base run to confirm it is the same error. When `base` is `{ error }`, the base runs could not be read: check them with `gh run list --branch <base> --workflow <name>` before you decide. If the error names infrastructure, not code, rerun once with `gh run rerun RUN_ID --failed`; a second failure is the branch's.
 
 ## Finish
 
@@ -102,6 +104,6 @@ Then summarise to the user, one row per item, linked to its `url` (a thread's is
 | [`Bar.vue:88`](URL)                | Declined     |      | The null guard on line 24 already covers it          |
 | [review body: error handling](URL) | Out of scope | 👍   | Proposed as a follow-up task below                   |
 
-Outcomes: Fixed, Declined, Out of scope, Asked, Outdated. `Asked` and `Outdated` are GitHub only. A failing check is a `CI: <name>` row linked to its url, with outcome Fixed, Rerun, Out of scope or Pending. Below the table, list only what the user should know: where you went against a vote or reply of theirs, and what needs their call.
+Outcomes: Fixed, Declined, Out of scope, Asked, Outdated, Settled. The last three are GitHub only. A failing check is a `CI: <name>` row linked to its url, with outcome Fixed, Rerun, Out of scope or Pending. Below the table, list only what the user should know: where you went against a vote or reply of theirs, and what needs their call.
 
 In session, drop the `url` link and the Vote column, and name each finding by its `file:line`, or by its id or title when it has none, plus its severity/category tag when it has one.
