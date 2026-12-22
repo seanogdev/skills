@@ -3,7 +3,7 @@
 // and whether gh can publish PR artifacts.
 // Usage: gather.ts [PR number or URL]   (defaults to the current branch's PR)
 
-import { existsSync, readdirSync, realpathSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 
 import { attempt, canPublishArtifacts, errText, gh, git, GLOSSARIES, TEMPLATE_DIRS, TEMPLATES } from './lib.ts';
@@ -33,15 +33,17 @@ async function defaultBranch(): Promise<string> {
   return gh(['repo', 'view', '--json', 'defaultBranchRef', '--jq', '.defaultBranchRef.name']);
 }
 
-function templates(top: string): string[] {
+function templates(top: string): { path: string; text: string }[] {
   const files = TEMPLATES.filter((file) => existsSync(path.join(top, file)));
   const inDirs = TEMPLATE_DIRS.filter((dir) => existsSync(path.join(top, dir))).flatMap((dir) =>
-    readdirSync(path.join(top, dir)).map((file) => path.join(dir, file)),
+    readdirSync(path.join(top, dir))
+      .filter((file) => /\.(?:md|txt)$/iu.test(file))
+      .map((file) => path.join(dir, file)),
   );
   // On a case-insensitive disk two names in TEMPLATES can be one file, so each is named as the disk has it.
   const root = realpathSync.native(top);
   const named = [...files, ...inDirs].map((file) => path.relative(root, realpathSync.native(path.join(top, file))));
-  return [...new Set(named)];
+  return [...new Set(named)].map((file) => ({ path: file, text: readFileSync(path.join(root, file), 'utf8') }));
 }
 
 try {

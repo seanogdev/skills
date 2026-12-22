@@ -20,9 +20,9 @@ The `scripts/` paths below are relative to the directory that holds this file, s
 
 ## 1. Gather
 
-- Run `node scripts/gather.ts [<number or URL>]` for the PR in the arguments, or the current branch's. It prints the `pr` (its `title`, `body`, `number` and `url`, or `null` before one exists), the `base` and the `range` to diff, the repository's PR `templates` and `glossary`, and whether gh can publish `artifacts`.
+- Run `node scripts/gather.ts [<number or URL>]` for the PR in the arguments, or the current branch's. It prints the `pr` (its `title`, `body`, `number` and `url`, or `null` before one exists), the `base` and the `range` to diff, the repository's PR `templates` with their text, the `glossary`, and whether gh can publish `artifacts`.
 - The whole change: `git diff <range>` (lockfiles and generated files only by name), the commit messages, and every linked issue or ticket for the why.
-- The template `gather.ts` names, and the glossary for the repository's domain words.
+- The glossary, for the repository's domain words.
 
 Done when you can name each group of files in the diff and the reason it changed.
 
@@ -47,7 +47,7 @@ When the repository has a template, fill its headings and put the sections below
 
 <optional: description>
 
-**Blast Radius:** <one-word description>
+**Blast Radius:** <how far a mistake reaches, in a few words: this screen, one feature, app-wide, CI only>
 
 <optional: potential ramifications of merge>
 
@@ -163,18 +163,18 @@ Describe whether it's a one-way or two-way door. You can walk back through two-w
 
 The blast radius is the potential impact or scope of the changes introduced by this PR. Consider all possibilities. Examples are layout shift, breakages for consumers, mobile responsiveness, etc.
 
-When your caller gives you a risk rating, its reach (this screen, one feature or app-wide) is the blast radius word, and the code that uses the change, from its reasons, goes under it. Add **Proof** with its proof rating and what the tests show and miss. Without a rating, leave **Proof** out.
+When your caller gives you a risk rating, its reach (this screen, one feature or app-wide) is the blast radius, and the code that uses the change, from its reasons, goes under it. Add **Proof** with its proof rating and what the tests show and miss. Without a rating, leave **Proof** out.
 
 ## 3. Update
 
-An update rewrites the body to describe the PR as it now stands, as if it were the first version. Keep what a person added that still holds, such as a note to reviewers or a ticket link. Check each note about the base, the stack or a linked PR against its current state. Retake any screenshot whose state the new commits change, and republish each artifact whose report changed: using the same name replaces it with a new version tied to the head commit.
+An update rewrites the body to describe the PR as it now stands, as if it were the first version. Start from the template or the layout in step 2, not from the old body: patching the old one keeps its layout, and any detail step 2 leaves out. Keep what a person added that still holds, such as a note to reviewers or a ticket link. Check each note about the base, the stack or a linked PR against its current state. Retake any screenshot whose state the new commits change, and republish each artifact whose report changed: using the same name replaces it with a new version tied to the head commit. An unchanged one needs only its link in the body.
 
 ## 4. Send
 
 When another skill opens the PR, hand it the title, the body file, and each image the body references as `--attach '<file>#<caption>'`; once the PR exists, send the artifacts as below. Otherwise send it all yourself:
 
 ```bash
-node scripts/send.ts <number> --body-file <file> [--title <title>] [--artifact '<report>#<name>']...
+node scripts/send.ts <PR URL> --body-file <file> [--title <title>] [--artifact '<report>#<name>']...
 ```
 
-It publishes each artifact with the images its report references, fills in each `artifact:<name>` link, uploads every image the body references, and reads the body back. When a `./` path, a line of gh output or an unfilled link is left in it, it lists them as `problems` and exits 1: fix the body file and send it again.
+The URL works from any folder, while a number only works inside the repository. The script publishes each artifact with the images its report references, fills in each `artifact:<name>` link, uploads every image the body references, and reads the body back. When a `./` path, a line of gh output or an unfilled link is left in it, it lists them as `problems` and exits 1: fix the body file and send it again.

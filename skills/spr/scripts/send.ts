@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Send a PR body: publish its artifacts, link them in the body, upload every image the body references, then
 // read the body back and check that nothing local or from gh is left in it.
-// Usage: send.ts <PR> --body-file <file> [--title <title>] [--artifact '<report>#<name>']...
+// Usage: send.ts <PR URL> --body-file <file> [--title <title>] [--artifact '<report>#<name>']...
 // Link an artifact in the body as [text](artifact:<name>). Exits 1 when the body on GitHub has a problem.
 
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -21,7 +21,7 @@ import {
 } from './lib.ts';
 import type { Listed } from './lib.ts';
 
-const USAGE = "usage: send.ts <PR> --body-file <file> [--title <title>] [--artifact '<report>#<name>']...";
+const USAGE = "usage: send.ts <PR URL> --body-file <file> [--title <title>] [--artifact '<report>#<name>']...";
 
 function die(message: string): never {
   console.error(`send.ts: ${message}`);
@@ -40,8 +40,9 @@ function attachments(file: string, text: string): string[] {
   });
 }
 
-async function publishArtifacts(pr: string, artifacts: string[]): Promise<Map<string, string>> {
-  if (artifacts.length === 0) return new Map();
+async function publishArtifacts(pr: string, artifacts: string[], draft: string): Promise<Map<string, string>> {
+  const hasLinks = fillArtifactLinks(draft, new Map()).missing.length > 0;
+  if (artifacts.length === 0 && !hasLinks) return new Map();
   if (!(await canPublishArtifacts())) {
     die('gh pr-artifact is not installed: summarise each report in the body instead');
   }
@@ -75,9 +76,10 @@ try {
   if (hint !== undefined)
     die(`${bodyFile} holds gh output (${hint}): read the body with stderr discarded and write it again`);
 
-  const links = await publishArtifacts(pr, values.artifact ?? []);
+  const links = await publishArtifacts(pr, values.artifact ?? [], draft);
   const { body, missing } = fillArtifactLinks(draft, links);
-  if (missing.length > 0) die(`no artifact to link for ${missing.join(', ')}: pass each one's report as --artifact`);
+  if (missing.length > 0)
+    die(`no artifact on the PR is named ${missing.join(' or ')}: pass its report as --artifact '<report>#<name>'`);
 
   // gh resolves the body's paths against the body file's folder, so the filled copy sits beside it.
   const sent = path.join(path.dirname(path.resolve(bodyFile)), `.${path.basename(bodyFile)}.send`);
