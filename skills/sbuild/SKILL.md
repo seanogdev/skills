@@ -30,9 +30,9 @@ For each behaviour, run red, green, refactor at its seam:
 - **Green**: write the least code that passes it.
 - **Refactor**: tidy while the tests stay green.
 
-Test behaviour through public interfaces, in the repo's existing test style, so a test survives a refactor. Where no seam can be tested, such as copy, config or markup, write the code and check it by running it.
+Test behaviour through public interfaces, in the repo's existing test style, so a test survives a refactor. Where no seam can be tested, such as copy, config or markup, write the code and check it with the build or the command that uses it. Leave browser QA of the finished change to `sship`, which runs it once the pull request is open, so the pull request doesn't wait for it. Open the browser here only when your next edit depends on what it shows, such as reproducing a bug.
 
-Run the typecheck and the test file you are working in after each green. The step is done when every behaviour in the brief has a passing test or a check you ran, and the full suite, typecheck and lint pass, or fail only where they also fail on the base branch.
+Run the typecheck and the test file you are working in after each green. Leave the work uncommitted until step 4. The step is done when every behaviour in the brief has a passing test, a check you ran, or a note that only the browser can show it, and the full suite, typecheck and lint pass, or fail only where they also fail on the base branch.
 
 ## 3. Simplify
 
@@ -44,6 +44,6 @@ Commit to the current branch in small commits that each do one thing. If that's 
 
 ## 5. Ship
 
-Run `sship` in a subagent with a fresh context when your harness has one, so the build's context doesn't ride along through every later turn; without one, run it here. Give the subagent the absolute path of the checkout and the branch, since its working directory can reset between commands, and have it load `sship` itself. The subagent sees none of this conversation, so pass it the brief from step 1, for the pull request body, and tell it `ssimplify` already ran, so `sship` skips it. It stops at `ready`, `done`, `stop` or `park`, or at a question only the user can answer, and returns its report. If it returns a question, put it to the user, then send the answer back to the same subagent.
+Run `sship` in a subagent with a fresh context when your harness has one, so the build's context doesn't ride along through every later turn; without one, run it here. Give the subagent the absolute path of the checkout and the branch, since its working directory can reset between commands, and have it load `sship` itself. The subagent sees none of this conversation, so pass it the brief from step 1, for the pull request body, and list the behaviours only the browser can show, so its QA covers them. Tell it that `ssimplify` already ran and which checks passed at `HEAD`, so `sship` doesn't repeat them. It stops at `ready`, `done`, `stop` or `park`, or at a question only the user can answer, and returns its report. If it returns a question, put it to the user, then send the answer back to the same subagent.
 
 Report the brief you built from, each seam and its tests, `ssimplify`'s summary, and `sship`'s report.
