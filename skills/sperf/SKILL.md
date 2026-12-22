@@ -136,13 +136,13 @@ Rank the findings by expected gain × confidence ÷ cost. Zero findings is a val
 
 ## 6. Fix
 
-In report mode, skip to step 7.
+In report mode, skip to step 7. If the user then asks for fixes, come back here with the findings they chose, and report again at the end against the same baseline and target.
 
 Take the findings in rank order. For each one:
 
 1. Before you see a result, write down the gain you expect and the decision rule: a relative threshold above the noise, an absolute floor, and the run count.
-2. Make that one change. Keep the old path as the correctness oracle: the output must not change.
-3. Measure, and judge the change by `references/measurement.md` → Keep or revert.
+2. Make that one change. Keep the old version as the correctness oracle: run both on the same real inputs and check that the output matches, because tests can stay green while the running program breaks. If the file is in live use, such as an installed script or a symlinked config, work on a copy until it passes.
+3. Measure, and judge the change by `references/measurement.md` → Keep or revert, before you start the next one.
 4. Profile again. A new hotspot goes back to step 4 for that path.
 
 This step is done when a rule in `references/measurement.md` → When to stop applies, and each kept change passes the removal check in Keep or revert.
@@ -156,7 +156,7 @@ Open with a header:
 - **Workload.** N and its source.
 - **Floor.** The estimate and its method.
 - **Baseline.** The number, with the build, the machine, lab or field, and the error rate.
-- **Final.** In fix mode, the number after the kept changes, under the same conditions.
+- **Final.** In fix mode, the number after the kept changes, under the same conditions, and whether it meets the target or done condition. If it doesn't, say how far off it is and what the remaining cost is.
 
 Then give each finding in rank order:
 

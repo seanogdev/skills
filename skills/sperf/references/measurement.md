@@ -94,6 +94,7 @@ Before you quote the final gain, remove each kept change once and measure again.
 ## When to stop
 
 - The target or the done condition is met.
+- Every finding you were asked to fix is kept or reverted, even if the target is still unmet. Offer what is left instead of fixing it.
 - The profile is flat: no path holds a large share of the time.
 - Several fixes in a row each gave little. A default: three in a row under 5%, unless the user set a different bar.
 - Two attempts at the same hotspot failed. This stops work on that hotspot only: move to the next one.
