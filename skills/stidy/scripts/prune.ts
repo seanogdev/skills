@@ -10,9 +10,9 @@ import { classify, errText, isNoPr, localName, parseWorktrees, readArgs, repoFla
 import type { PullRequest, Refs } from './lib.ts';
 
 const USAGE = `prune.ts — remove LOCAL branches and their worktrees that are
-fully merged into their head (the PR base branch), plus branches merged into
-the fallback base. The one branch of the default scope also goes once the
-remote holds each of its commits, merged or not.
+fully merged into their PR's base branch, plus branches merged into the
+fallback base. In the default scope, the one branch also goes once the remote
+has all of its commits, merged or not.
 
 SCOPE: the current branch or worktree by default, or the one --branch names; every branch of this
 repository with --repo; every repository under each --root (default: your
@@ -23,8 +23,8 @@ deletes local branches. It never pushes, never deletes a remote branch, and
 never closes a pull request. GitHub is consulted READ-ONLY (gh pr view) to
 learn each branch's base and merge status.
 
-One branch applies at once. --repo and --all are a dry-run: they print a
-plan and change nothing until you pass --apply.
+A single branch is cleaned immediately, with no dry-run. --repo and --all
+print a plan and change nothing until you pass --apply.
 
 Usage:
   prune.ts                 # clean the current branch or worktree
@@ -40,7 +40,7 @@ Usage:
 
 A branch counts as MERGED when EITHER:
   1. GitHub reports its pull request as MERGED (via gh). This is keyed on the
-     PR's own base branch ("its head"), so a branch merged into another
+     PR's own base branch, so a branch merged into another
      feature branch in a stack is detected, and squash/rebase merges count
      too (their commits are not ancestors, so git alone can't see them); OR
   2. its tip is an ancestor of the fallback base (origin/<default>) — every

@@ -9,18 +9,18 @@ allowed-tools: Bash(node *stidy/scripts/prune.ts*), Bash(git worktree list*), Ba
 
 # Prune merged and pushed branches
 
-Each path in this skill is relative to the directory that holds this file. Expand it to a full path
-before you run a command.
+Paths in this skill are relative to the directory this file is in. Expand them to full paths before
+running a command.
 
 This skill deletes local branches and removes their worktrees. It changes nothing on the remote: it
-never pushes, deletes a remote branch or closes a pull request. It reads GitHub
-read-only, to learn each branch's PR base and merge status.
+never pushes, deletes a remote branch or closes a pull request. Its access to GitHub is read-only, to
+learn each branch's PR base and merge status.
 
 ## Scope
 
-- No scope argument: the branch checked out where the session runs, or the one `--branch <name>` names. It goes when it is merged or when the remote has each of its commits. In a linked worktree, that worktree and its branch. In the main checkout, the branch, with a switch to the default branch before it is deleted. The default branch itself has nothing to clean.
+- No scope argument: the branch checked out where the session runs, or the one `--branch <name>` names. It goes when it's merged or when the remote has all of its commits. In a linked worktree, the run removes that worktree and its branch. In the main checkout, it switches to the default branch and then deletes the branch. The default branch itself has nothing to clean.
 - `--repo`: every local branch of this repository. Only merged branches go.
-- `--all`: every repository under each `--root` (default: the home folder), each cleaned as `--repo`. Folders named `node_modules` or `Library`, and hidden folders, are not searched. `--base` names one repository, so it does not combine with `--all`.
+- `--all`: every repository under each `--root` (default: the home folder), each cleaned as `--repo`. The search skips hidden folders and any named `node_modules` or `Library`. `--base` applies to one repository, so it can't be combined with `--all`.
 
 Arguments from the user: `$ARGUMENTS`
 
@@ -40,10 +40,10 @@ Arguments from the user: `$ARGUMENTS`
    node scripts/prune.ts $ARGUMENTS
    ```
 
-   One branch is cleaned at once. `--repo` and `--all` without `--apply` print a plan and change
-   nothing. The script queries GitHub once per branch, and worktree removal deletes
-   `node_modules`, a minute or more for each worktree: run a `--repo --apply` or `--all` command in
-   the background, so it does not time out.
+   A single branch is cleaned immediately, with no dry-run. `--repo` and `--all` without `--apply`
+   print a plan and change nothing. The script queries GitHub once per branch, and removing a worktree
+   can take a minute or more because it deletes `node_modules`, so run a `--repo --apply` or `--all`
+   command in the background to keep it from timing out.
 
 3. **Report** in a few lines:
 
@@ -62,22 +62,22 @@ Arguments from the user: `$ARGUMENTS`
 
 A branch goes when one of these is true:
 
-- GitHub reports its PR as `MERGED` into that PR's own base branch. A branch merged into another
-  feature branch in a stack counts. A squash merge counts. A rebase merge counts.
-- Its tip is an ancestor of the fallback base, `origin/<default>`. This covers a merge commit and a
-  fast-forward merge. It needs no network.
+- GitHub reports its PR as `MERGED` into that PR's own base branch. Squash merges, rebase merges and
+  merges into another feature branch in a stack all count.
+- Its tip is an ancestor of the fallback base, `origin/<default>`. This covers merge commits and
+  fast-forward merges, and needs no network.
 - In the default scope only: its tip is an ancestor of `origin/<branch>`, or of its upstream. The
-  remote then keeps all of its work, also for an open PR. `--repo` and `--all` keep such a branch,
-  because they would also remove the worktrees of other work in progress.
+  remote still has all of its work, so this applies even when its PR is open. `--repo` and `--all`
+  keep such a branch, because they would also remove the worktrees of other work in progress.
 
 ## Gotchas
 
-- The script never deletes a branch when the local tip differs from the commit GitHub merged. A
-  difference means there are unpushed commits after the merge. The script lists that branch under
-  "merged on GitHub but local tip differs". The user deletes it by hand.
-- GitHub detection needs an authenticated `gh`. Without one, or with `--no-gh`, only the
-  git-ancestor check runs. A squash-merged branch then stays. Flag any branch that looks merged by
-  PR, so the user can delete it by hand. When a lookup fails for some branches, the script warns and
-  lists them; relay that, since their merge status on GitHub went unchecked.
+- When GitHub reports a branch's PR as merged but the local tip differs from the commit it merged, the
+  script never deletes the branch, since the difference can mean commits that were never pushed. It
+  lists the branch under "Merged on GitHub but local tip differs", for the user to delete by hand.
+- GitHub detection needs an authenticated `gh`. Without one, or with `--no-gh`, only the git checks
+  run, so a squash-merged branch can stay. Flag any branch that looks merged by PR, so the user can
+  delete it by hand. When a lookup fails for some branches, the script warns and lists them; relay
+  that, since their merge status on GitHub went unchecked.
 - The script skips a branch whose worktree, or the main checkout when the branch is checked out
   there, has uncommitted changes. `--force-dirty` includes it.
