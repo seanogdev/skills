@@ -463,9 +463,10 @@ function reviewRule(facts: Facts, pr: PrFacts | null): Decision | undefined {
 
 const LOCAL_RULES: Rule<PrFacts | null>[] = [
   (_, pr) => (pr && pr.state !== 'OPEN' ? end('done', `the pull request is ${pr.state.toLowerCase()}`) : undefined),
-  (facts, pr) => (!pr && facts.unheld === 0 && facts.ahead === 0 ? end('stop', 'nothing to ship') : undefined),
+  // Before 'nothing to ship': a detached HEAD on the base has no commits, though its branch can have some.
   (facts) =>
     facts.detached ? act('branch', 'HEAD is detached: switch back to the branch that holds the work') : undefined,
+  (facts, pr) => (!pr && facts.unheld === 0 && facts.ahead === 0 ? end('stop', 'nothing to ship') : undefined),
   (facts) => (facts.onBase ? act('branch', 'the work is on the base branch') : undefined),
   (facts) => (facts.unheld > 0 ? act('commit', `${facts.unheld} uncommitted file(s)`) : undefined),
   (facts) =>

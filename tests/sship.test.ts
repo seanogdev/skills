@@ -586,6 +586,7 @@ test('decide asks for the branch back when HEAD is detached, and for a new branc
   const local = { onBase: true, pr: null, unheld: 1 };
   assert.match(decide(facts({ ...local, detached: true })).reason, /^HEAD is detached/u);
   assert.equal(decide(facts({ ...local, detached: true })).phase, 'branch');
+  assert.equal(decide(facts({ ...local, ahead: 0, detached: true, unheld: 0 })).phase, 'branch');
   assert.equal(decide(facts(local)).reason, 'the work is on the base branch');
 });
 

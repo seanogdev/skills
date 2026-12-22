@@ -80,7 +80,7 @@ Record the result as soon as the review ends or, for a clean round, once you hav
 
 Run `sqa` on the pull request in a subagent with a fresh context, in the background when your harness allows, so its browser work stays out of this context, this session stays free, and you can stop it when the user asks for more changes. Give it the checkout's absolute path and the pull request URL, and tell it to leave no code change behind, to leave commits, pushes and the PR description to you, and to return the verdict, the path of its `report.md`, and each screenshot's path and caption. When no subagent can run here, as when this loop itself runs in a subagent, run `sqa` here under the same rules: this context is already apart from the user's session.
 
-When every scenario passes, update the body with the PR-body skill as **publish** does, giving it the report and the screenshots. When one fails, run `sfix` with the QA report as the feedback. A flaky or blocked scenario is not a pass: say so in the body, and name it in your report as something for the user to check. Then run `ship.ts next`.
+When no scenario fails, update the body with the PR-body skill as **publish** does, giving it the report and the screenshots. When one fails, run `sfix` with the QA report as the feedback. A flaky or blocked scenario is not a pass: say so in the body, and name it in your report as something for the user to check. Then run `ship.ts next`.
 
 **park**: there is no pull request yet, and the review has run `reviewRounds` times without a clean result. Show the user the findings that keep coming back and ask how to proceed. To accept the change as it is, run `ship.ts review`, then `ship.ts review --clean`.
 
