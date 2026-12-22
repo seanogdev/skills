@@ -6,11 +6,14 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 
-const [arg] = process.argv.slice(2);
-if (arg !== undefined && arg !== '--quote') {
-  console.error(`clip.ts: unknown option: ${arg}`);
+function die(message: string): never {
+  console.error(`clip.ts: ${message}`);
   process.exit(2);
 }
+
+const args = process.argv.slice(2);
+const unknown = args.find((arg) => arg !== '--quote');
+if (unknown !== undefined) die(`unknown option: ${unknown}`);
 
 // The heading becomes bold as a whole, so bold inside it would double the markers.
 function unbold(heading: string): string {
@@ -39,8 +42,10 @@ function flattenHeadings(markdown: string): string {
     .join('\n');
 }
 
-let text = flattenHeadings(readFileSync(0, 'utf8'));
-if (arg === '--quote') {
+const input = readFileSync(0, 'utf8');
+if (input.trim() === '') die('nothing to copy: stdin is empty');
+let text = flattenHeadings(input);
+if (args.includes('--quote')) {
   const lines = text.split('\n');
   const trailing = lines.at(-1) === '' ? lines.pop() : undefined;
   text = lines.map((line) => (line === '' ? '>' : `> ${line}`)).join('\n');
@@ -49,7 +54,7 @@ if (arg === '--quote') {
 
 try {
   execFileSync('pbcopy', { input: text });
-} catch {
-  console.error('clip.ts: pbcopy is required (macOS only)');
-  process.exit(2);
+} catch (error) {
+  const { code, message } = error as NodeJS.ErrnoException;
+  die(code === 'ENOENT' ? 'pbcopy is required (macOS only)' : message);
 }

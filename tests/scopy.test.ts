@@ -57,3 +57,8 @@ test('keeps asterisks and underscores in inline code in a heading', () => {
 test('--quote prefixes every line, code included', () => {
   assert.equal(clip('# One\n\n```\n# a\n```\n', '--quote'), '> **One**\n>\n> ```\n> # a\n> ```\n');
 });
+
+test('refuses empty input and any unknown option, and leaves the clipboard alone', () => {
+  assert.throws(() => clip('\n'), /nothing to copy/u);
+  assert.throws(() => clip('text', '--quote', '--nope'), /unknown option: --nope/u);
+});
