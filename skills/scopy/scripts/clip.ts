@@ -12,7 +12,34 @@ if (arg !== undefined && arg !== '--quote') {
   process.exit(2);
 }
 
-let text = readFileSync(0, 'utf8').replaceAll(/^#{1,6}\s+(?<heading>.*)$/gmu, '**$<heading>**');
+// The heading becomes bold as a whole, so bold inside it would double the markers.
+function unbold(heading: string): string {
+  return heading
+    .split(/(?<code>`+[^`]+`+)/u)
+    .map((part, i) => (i % 2 === 1 ? part : part.replaceAll(/(?<mark>\*\*|__)(?<bold>.+?)\k<mark>/gu, '$<bold>')))
+    .join('');
+}
+
+function flattenHeadings(markdown: string): string {
+  let fence: string | undefined;
+  return markdown
+    .split('\n')
+    .map((line) => {
+      const run = /^\s*(?<run>`{3,}(?!.*`)|~{3,})/u.exec(line)?.groups?.run;
+      if (fence !== undefined) {
+        if (run?.startsWith(fence) === true && line.trim() === run) fence = undefined;
+        return line;
+      }
+      if (run !== undefined) {
+        fence = run;
+        return line;
+      }
+      return line.replace(/^#{1,6}\s+(?<heading>.*)$/mu, (_, heading: string) => `**${unbold(heading)}**`);
+    })
+    .join('\n');
+}
+
+let text = flattenHeadings(readFileSync(0, 'utf8'));
 if (arg === '--quote') {
   const lines = text.split('\n');
   const trailing = lines.at(-1) === '' ? lines.pop() : undefined;
