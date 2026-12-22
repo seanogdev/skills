@@ -7,6 +7,7 @@ compatibility: Requires macOS (pbcopy)
 
 Copy the prose of your last reply in this conversation, word for word, without tool output or
 system reminders. Pipe it into `node scripts/clip.ts` through a heredoc with a quoted delimiter
-(`<<'EOF'`), so the shell leaves backticks and `$` in the text alone. Add `--quote` only when the
-user asks for a quote, a block quote, or a ">" before each line. Then tell the user it is on the
-clipboard, without printing the text again.
+(`<<'SCOPY_END'`), so the shell leaves backticks and `$` in the text alone. The delimiter must not
+be a line of the text, or the shell runs the rest as commands. Add `--quote` only when the user asks
+for a quote, a block quote, or a ">" before each line. Then tell the user it is on the clipboard,
+without printing the text again.
