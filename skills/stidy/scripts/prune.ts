@@ -128,6 +128,9 @@ if (scope === 'all') {
   const { roots } = options;
   const found = run('find', [
     ...(roots.length > 0 ? roots : [homedir()]),
+    // The names below prune what is under a root, not a root that has one of them itself.
+    '-mindepth',
+    '1',
     '(',
     '-name',
     'node_modules',

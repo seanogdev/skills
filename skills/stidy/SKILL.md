@@ -89,4 +89,5 @@ A branch goes when one of these is true:
   delete it by hand. When a lookup fails for some branches, the script warns and lists them; relay
   that, since their merge status on GitHub went unchecked.
 - The script skips a branch whose worktree, or the main checkout when the branch is checked out
-  there, has uncommitted changes. `--force-dirty` includes it.
+  there, has uncommitted changes. `--force-dirty` includes it, and removing a
+  worktree discards its uncommitted changes.

@@ -65,6 +65,21 @@ test('prune.ts --repo looks up the PRs of several branches at once, and no more 
   }
 });
 
+test('prune.ts --all searches a root whose own name starts with a dot, but no hidden folder under it', () => {
+  const root = path.join(mkdtempSync(path.join(tmpdir(), 'prune-')), '.config');
+  const gh = fakeGh([{ code: 1, match: ['auth', 'status'] }]);
+  try {
+    mkdirSync(path.join(root, '.cache'), { recursive: true });
+    repo(root, 'seen', []);
+    repo(path.join(root, '.cache'), 'hidden', []);
+    const out = execFileSync('node', [PRUNE, '--all', '--root', root], { encoding: 'utf8', env: gh.env });
+    assert.match(out, /Found 1 repositories/u);
+  } finally {
+    gh.cleanup();
+    rmSync(path.dirname(root), { force: true, recursive: true });
+  }
+});
+
 test('prune.ts --all prints each repository whole', () => {
   const root = mkdtempSync(path.join(tmpdir(), 'prune-'));
   const gh = fakeGh([{ code: 1, match: ['auth', 'status'] }]);
