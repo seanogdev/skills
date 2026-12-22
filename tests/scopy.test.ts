@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -7,20 +7,30 @@ import { test } from 'node:test';
 
 const CLIP = path.join(import.meta.dirname, '../skills/scopy/scripts/clip.ts');
 
-function clip(input: string, ...args: string[]): string {
+const UNTOUCHED = 'copied before';
+
+function runClip(input: string, args: string[]): { clipboard: string; stderr: string } {
   const dir = mkdtempSync(path.join(tmpdir(), 'scopy-'));
   try {
     const out = path.join(dir, 'clipboard');
     writeFileSync(path.join(dir, 'pbcopy'), '#!/bin/sh\ncat > "$CLIPBOARD"\n');
     chmodSync(path.join(dir, 'pbcopy'), 0o755);
-    execFileSync(process.execPath, [CLIP, ...args], {
+    writeFileSync(out, UNTOUCHED);
+    const { stderr } = spawnSync(process.execPath, [CLIP, ...args], {
+      encoding: 'utf8',
       env: { ...process.env, CLIPBOARD: out, PATH: `${dir}${path.delimiter}${process.env.PATH}` },
       input,
     });
-    return readFileSync(out, 'utf8');
+    return { clipboard: readFileSync(out, 'utf8'), stderr };
   } finally {
     rmSync(dir, { force: true, recursive: true });
   }
+}
+
+function clip(input: string, ...args: string[]): string {
+  const { clipboard, stderr } = runClip(input, args);
+  assert.equal(stderr, '');
+  return clipboard;
 }
 
 test('flattens headings to bold', () => {
@@ -59,6 +69,10 @@ test('--quote prefixes every line, code included', () => {
 });
 
 test('refuses empty input and any unknown option, and leaves the clipboard alone', () => {
-  assert.throws(() => clip('\n'), /nothing to copy/u);
-  assert.throws(() => clip('text', '--quote', '--nope'), /unknown option: --nope/u);
+  const empty = runClip('\n', []);
+  assert.match(empty.stderr, /nothing to copy/u);
+  assert.equal(empty.clipboard, UNTOUCHED);
+  const unknown = runClip('text', ['--quote', '--nope']);
+  assert.match(unknown.stderr, /unknown option: --nope/u);
+  assert.equal(unknown.clipboard, UNTOUCHED);
 });
