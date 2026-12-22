@@ -88,14 +88,18 @@ function isBot(comment: GqlComment): boolean {
   return comment.author?.__typename === 'Bot';
 }
 
+// A bot can post under the author's login, and what it posts is still feedback.
+function isMine(comment: GqlComment, me: string): boolean {
+  return comment.author?.login === me && !isBot(comment);
+}
+
 function toNote(comment: GqlComment, me: string): Note {
-  const author = comment.author?.login ?? '';
   return {
-    author,
+    author: comment.author?.login ?? '',
     body: comment.body,
     createdAt: comment.createdAt,
     isBot: isBot(comment),
-    isMe: author === me && !isBot(comment),
+    isMe: isMine(comment, me),
   };
 }
 
@@ -118,7 +122,7 @@ type Thread = GqlPr['reviewThreads']['nodes'][number];
 
 function threadItem(pr: GqlPr, thread: Thread, me: string): Item[] {
   const [first, ...rest] = thread.comments.nodes;
-  if (!first || (first.author?.login === me && !isBot(first))) return [];
+  if (!first || isMine(first, me)) return [];
   const notes = rest.map((comment) => toNote(comment, me));
   const firstAnswer = notes.findIndex((note) => note.isMe);
   if (firstAnswer === -1) return [];
@@ -136,8 +140,7 @@ function threadItem(pr: GqlPr, thread: Thread, me: string): Item[] {
         .filter((other) => other !== thread && other.path === thread.path)
         .map((other) => other.comments.nodes[0])
         .filter(
-          (comment): comment is GqlComment =>
-            Boolean(comment) && comment.createdAt > since && comment.author?.login !== me,
+          (comment): comment is GqlComment => Boolean(comment) && comment.createdAt > since && !isMine(comment, me),
         )
         .map((comment) => `${comment.url} ${firstLine(comment.body)}`),
       line: thread.line ?? thread.originalLine ?? undefined,
@@ -160,7 +163,7 @@ function groupedItems(pr: GqlPr, me: string): Item[] {
   ];
   const byUrl = new Map(sources.map((source) => [source.c.url, source]));
   const seen = new Set<string>();
-  const mine = pr.comments.nodes.filter((comment) => comment.author?.login === me && !isBot(comment));
+  const mine = pr.comments.nodes.filter((comment) => isMine(comment, me));
 
   return mine.flatMap((reply) =>
     answeredUrls(reply.body).flatMap(({ url, line }) => {
@@ -171,10 +174,7 @@ function groupedItems(pr: GqlPr, me: string): Item[] {
       const reviewer = c.author?.login ?? '';
       const later = sources
         .map((entry) => entry.c)
-        .filter(
-          (comment) =>
-            comment.createdAt > reply.createdAt && comment.author?.login !== me && comment.body.trim() !== '',
-        );
+        .filter((comment) => comment.createdAt > reply.createdAt && !isMine(comment, me) && comment.body.trim() !== '');
       return [
         {
           after: later.filter((comment) => comment.author?.login === reviewer).map((comment) => toNote(comment, me)),

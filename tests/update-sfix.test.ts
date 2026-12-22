@@ -58,6 +58,22 @@ test('buildItems keeps a thread that a bot opened under the author login', () =>
   assert.equal(items(c({ at: '1', login: ME })).length, 0);
 });
 
+test('buildItems counts what a bot posts later under the author login', () => {
+  const author = { __typename: 'Bot', login: ME };
+  const again = { ...c({ at: '3', body: 'again', login: ME }), author };
+  const review = c({ at: '1', body: 'x', login: 'rev' });
+  const reply = c({ at: '2', body: `- Re [x](${review.url}): done`, login: ME });
+  const [onThread, onReview] = buildItems(
+    pr({
+      comments: { nodes: [reply, again] },
+      reviewThreads: { nodes: [thread([review, c({ at: '2', login: ME })]), thread([again])] },
+      reviews: { nodes: [review] },
+    }),
+    ME,
+  );
+  for (const item of [onThread, onReview]) assert.deepEqual(item.laterFeedback, [`${again.url} again`]);
+});
+
 test('linkedShas reads commit links and dedupes to short shas', () => {
   const body =
     'Fixed in [abc1234](https://github.com/o/r/commit/abc1234def) and [x](https://github.com/o/r/commit/abc1234def)';
