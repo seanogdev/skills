@@ -21,7 +21,7 @@ metadata:
 
 The review is the deliverable: read and report, and leave every file as you found it.
 
-Each `scripts/` path below is relative to the directory that holds this file. Expand it to a full path before you use it. Keep working files in one directory from `mktemp -d`, called `$DIR` below.
+The `scripts/` paths below are relative to this file's directory; expand them to full paths before using them. Keep working files in one directory from `mktemp -d`, called `$DIR` below.
 
 ## Phase 0: Target
 
@@ -31,30 +31,30 @@ Each `scripts/` path below is relative to the directory that holds this file. Ex
 
 ## Phase 1: Gather
 
-For a PR, run `node scripts/fetch.ts <PR> > "$DIR/fetch.json"`. It returns the PR with its reviews, threads and comments, and those on up to 15 PRs and issues it links or is linked from. It warns on stderr when it left older items or further links out.
+For a PR, run `node scripts/fetch.ts <PR> > "$DIR/fetch.json"`. It returns the PR with its reviews, threads and comments, plus up to 15 PRs and issues it links to or is linked from, each with its own. It warns on stderr when it has left out older items or further links.
 
-Work in a checkout of the PR's repo; when the current directory is not one, clone it into `$DIR` with `gh repo clone <repo> "$DIR/repo" -- --filter=blob:none`. Fetch both ends from the remote that points at the repo (`git remote -v`): `git fetch <remote> <baseOid> <headOid>`. Read the change as `git diff <baseOid>...<headOid>`, whole files as `git show <headOid>:<path>`, and search the head with `git grep <pattern> <headOid>`. Stay on the branch you found the checkout on.
+Work in a checkout of the PR's repo; when the current directory is not one, clone it into `$DIR` with `gh repo clone <repo> "$DIR/repo" -- --filter=blob:none`. Fetch both ends from the remote that points at the repo (`git remote -v`): `git fetch <remote> <baseOid> <headOid>`. Read the change as `git diff <baseOid>...<headOid>`, whole files as `git show <headOid>:<path>`, and search the head with `git grep <pattern> <headOid>`. Leave the checkout on the branch you found it on.
 
-For a branch, run `node scripts/work.ts "$DIR" [<branch>] > "$DIR/work.json"`, with no branch for the current one. It writes the diff against the default branch to `committed.diff`, and for the current branch its uncommitted changes to `uncommitted.diff` and its `untracked` files to the list; read all three.
+For a branch, run `node scripts/work.ts "$DIR" [<branch>] > "$DIR/work.json"`, with no branch for the current one. It writes the diff against the default branch to `committed.diff` in `$DIR`. For the current branch it also writes the uncommitted changes to `uncommitted.diff` and lists the `untracked` files in its JSON output. Read both diffs and every untracked file.
 
 Then write these down:
 
 - **Intent**: what the change sets out to do, from the linked issues, the description, related and superseded PRs, and the commit messages, quoted.
-- **Settled points**: every point already raised on this PR or a related one that the author answered with a reason, or that the description explains. These are not raised again.
+- **Settled points**: every point already raised on this PR or a related one that the author answered with a reason, or that the description explains. Don't raise these again.
 - **Earlier review**: on a re-review, the user's earlier points. A re-review is a PR with a `lastReview` (the user's newest review of it), or one already reviewed in this session. Fetch its commit, then read what changed since: `git diff <lastReview.commit> <headOid>`, or `git range-diff <baseOid> <lastReview.commit> <headOid>` when the head was force-pushed past it. When the commit cannot be fetched, review the whole change and still account for every earlier point.
-- **History**: when the change is the user's own and this session wrote it, every approach tried and abandoned, every workaround, every check loosened. This is how a leftover is told apart from a design. Otherwise the commit log stands in.
+- **History**: when the change is the user's own and this session wrote it, every approach tried and abandoned, every workaround, every check loosened. This is how you tell a leftover from a deliberate design. Otherwise, use the commit log.
 - **Architecture brief**: how the codebase is built where the change touches it. Read `AGENTS.md`, `CLAUDE.md`, `CONTRIBUTING`, `REVIEW.md`, any architecture notes, and the neighbouring code of every changed module. Record the layers, where each kind of logic lives, and the established patterns for errors, state, data access, naming and tests, with a file cited for each.
-- **Reader**: who reads the review. For someone else's code, the user's note about the author, or failing that their merged-PR count here (`authorMergedPRs`): a newcomer to the codebase gets the repo context behind each finding spelt out, a regular gets it named. For the user's own code, write tersely.
+- **Reader**: who reads the review. For someone else's code, the user's note about the author, or failing that their merged-PR count here (`authorMergedPRs`): a newcomer to the codebase gets the repo context behind each finding spelt out, a regular gets it named. For the user's own code, leave out the background they already know.
 
-When your caller gives you a brief file, an earlier round of review wrote what it holds: read the intent and the architecture brief from it, add only what this diff needs that it lacks, and write what you add back to it. When it is empty, write yours to it. When the caller wrote or shipped the change, build the intent and the brief from the sources above, not from its account of what the change does or why it is built this way: that account would lead the review.
+If your caller gives you a brief file, its contents come from an earlier round of review: read the intent and the architecture brief from it, add only what this diff needs and it lacks, and write your additions back to it. If it's empty, write yours to it. When the caller wrote or shipped the change, build the intent and the brief from the sources above, not from its account of what the change does or why it's built this way, because that account would bias the review.
 
 Phase 1 is done when you hold the full diff, the intent, the settled points, the earlier review if any, the history, the architecture brief and the reader.
 
 ## Phase 2: Lenses
 
-There are three lenses: **design**, **behaviour** and **tests**. Skip the tests lens only when the change touches no tests and adds no behaviour. On a round your caller limits to one lens, run that one alone.
+There are three lenses: **design**, **behaviour** and **tests**. Skip the tests lens only when the change touches no tests and adds no behaviour. If your caller limits the round to one lens, run only that one.
 
-Work through each lens yourself, one after another, giving each its full pass, and test each finding by Phase 3's steps 1 to 4 before you write it down. Launch subagents only when the change is large enough that each lens's search is a sizeable job of its own (many files across several modules) and you have a tool for launching them: then launch one per lens in a single message so they run together, and give each the diff commands and refs, the intent, the settled points, the architecture brief, and the full path of this file, to read its own lens's section and the **Finding** section.
+Work through each lens yourself, one after another, giving each its full pass, and test each finding by Phase 3's steps 1 to 4 before you write it down. Launch subagents only when you have a tool for it and the change is large enough that each lens's search is a sizeable job of its own (many files across several modules). In that case, launch one per lens in a single message so they run together, and give each the diff commands and refs, the intent, the settled points, the architecture brief, and the full path of this file so it can read its own lens's section and the **Finding** section.
 
 Phase 2 is done when every bullet of every lens you run has been checked against the whole diff.
 
@@ -62,31 +62,31 @@ Phase 2 is done when every bullet of every lens you run has been checked against
 
 Answer one question: is this the simplest, most idiomatic way to make this change in this codebase? Judge against the codebase as the architecture brief describes it, never against your general preferences.
 
-A finding needs the diff to have created the problem, or to fix a bug that the problem caused: code the change only sits next to is out of scope. Look for:
+Report a problem only when the diff created it, or when the diff fixes a bug the problem caused; code the change merely sits next to is out of scope. Look for:
 
 - **Already exists.** The diff writes something the codebase already has: a helper, component, type, hook, constant, query or pattern. Search the shared modules and the siblings of every changed file, and read the base branch to confirm it was there first. Name the existing thing to use.
-- **Parallel values.** The diff creates two things that must be kept in agreement by hand: a copied constant, a list mirrored in two places, state that can be derived from other state, a type restated instead of referenced. Name the single source the other should come from.
+- **Parallel values.** The diff creates two things that have to be kept in sync by hand: a copied constant, a list mirrored in two places, state that can be derived from other state, a type restated instead of referenced. Name the single source the other should come from.
 - **Speculative generality.** Options, parameters, layers, config or extension points for needs the change does not have: an abstraction with one caller, a wrapper that only forwards, a parameter wider than the function uses (a whole context object passed to make one call on it), an interface with one implementation, a flag nothing sets.
 - **Misplaced.** Logic in a layer or module the architecture brief says it does not belong in: feature logic in a shared module, data access in a view, a domain rule in a transport handler. Name where its siblings live.
 - **Altitude.** A special case bolted onto shared code instead of a change to the mechanism underneath, or the same conditional on the same shape repeated in several places, which points to a missing model or dispatcher. Also a caller that rewrites what a shared function returns, so two callers get different values for one field. Name the deeper change.
 - **Off-idiom.** The change does something the codebase already has an established way of doing (error handling, state, data fetching, naming, dependencies, file layout) and does it differently. Cite two or more places that show the established way. A pattern new to the codebase is a finding when an existing one fits; when none fits, it is a question for the author.
-- **A simpler approach.** A different approach that reaches the same result with fewer concepts for a reader to hold. Count them: modules, types, states, branches, values to keep in agreement. Sketch the alternative in enough detail that the author could start on it.
+- **A simpler approach.** A different approach that reaches the same result with fewer concepts for a reader to hold. Count them: modules, types, states, branches, values to keep in sync. Sketch the alternative in enough detail that the author could start on it.
 - **Leftovers.** Code the change makes unreachable or never reaches: unused exports, parameters, branches, types, dependencies, debug output, commented-out code, compatibility shims for callers that do not exist. Search for every reference, including string and dynamic lookups, before you call it dead.
-- **Removable.** Code past the diff's own lines that the change makes removable: the old path a new one replaces, a helper left with one caller, an option every caller now passes the same, a special case the new mechanism covers. Also a change that adds beside existing code where reshaping that code would be smaller. Name the lines to delete.
+- **Removable.** Code outside the diff that the change makes removable: the old path a new one replaces, a helper left with one caller, an option every caller now passes the same, a special case the new mechanism covers. Also a change that adds beside existing code where reshaping that code would be smaller. Name the lines to delete.
 - **Shortcuts.** The quick way where the codebase has a proper one: a new `TODO`, `FIXME` or `HACK`, a hardcoded value the codebase keeps in config or constants, a type escape (`any`, a cast, `@ts-ignore`), a lint or check suppression, a sleep or retry covering an ordering problem. Name what doing it properly looks like.
 - **Wasted work.** Computation or I/O repeated where one result would do, independent operations run one after another, blocking work added to startup or a hot path. Work that grows with input belongs to the behaviour lens.
-- **Wordy text.** A comment, doc, prompt or message sentence the reader can infer from the code or its context, or that says again what another place says. Name the sentence to delete.
+- **Wordy text.** A comment, doc, prompt or message sentence the reader can infer from the code or its context, or that repeats what is said elsewhere. Name the sentence to delete.
 
 The bar:
 
-- The alternative must remove more than it adds. Weigh code, concepts and values to keep in agreement on both sides, in the same units.
+- The alternative must remove more than it adds. Weigh code, concepts and values to keep in sync on both sides, in the same units.
 - Name the existing code the fix follows, by file and line.
 - Where the codebase itself does it both ways, either way is fine: that is taste, not a finding.
 - Skip what a linter, formatter or type checker in this repo already enforces.
 
 ### Behaviour lens
 
-Find where the change gives someone a wrong result, does not do what it set out to do, lets someone do what they should not, or shuts out someone who uses a keyboard or assistive technology. Compare what the code did on the base with what it does now, for every changed path, also when the change claims to alter nothing: a change that only moves, renames, retypes or converts code claims no behaviour change. Every wrong result names the concrete input or sequence of events that produces it, traced from a real caller or entry point.
+Find where the change gives someone a wrong result, does not do what it set out to do, lets someone do what they should not, or shuts out someone who uses a keyboard or assistive technology. Compare what the code did on the base with what it does now, for every changed path, even when the change claims to alter nothing: a change that only moves, renames, retypes or converts code claims no behaviour change. Every wrong result names the concrete input or sequence of events that produces it, traced from a real caller or entry point.
 
 **Correctness.** Look for:
 
@@ -162,13 +162,13 @@ Zero findings is a valid result.
 
 ## Phase 3: Challenge
 
-When you ran the lenses yourself, you tested each finding as you wrote it: do only step 5 and the severities here. Otherwise wait for every lens, then test each finding yourself, against the source and not the lens's account of it:
+If you ran the lenses yourself, you already tested each finding as you wrote it, so do only step 5 and the severities here. Otherwise, wait for every lens to finish, then test each finding yourself against the source, not the lens's account of it:
 
 1. Read the whole file and the callers, and find the mechanism. Drop a finding whose mechanism you cannot trace.
-2. Look for what disproves it: a guard, a type, a test, a settled point, a repo doc that chose this on purpose. Drop it when one holds.
+2. Look for anything that disproves it: a guard, a type, a test, a settled point, a repo doc that chose this on purpose. If one holds, drop the finding.
 3. Run the same check on the base. A defect the base already has is **pre-existing**, unless the change makes it newly reachable or worse. Trace it no further: it needs only its `path:line` and its effect.
 4. Check the fix against the real signatures and call sites of what it uses and changes. When you cannot confirm the fix, keep the finding and drop the fix.
-5. Merge findings that share one cause, in any words or on any line.
+5. Merge findings that share a cause, however they are worded and whichever lines they are on.
 
 Then give each finding a severity:
 
