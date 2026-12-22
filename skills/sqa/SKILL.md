@@ -56,7 +56,7 @@ Phase 2 is done when every part of the surface maps to a scenario or a named rea
 ## Phase 3: Environment
 
 1. Test a change on a dev server that runs from the change's own checkout, and run the before from a detached worktree at the base. Test an area or a bug report on a dev server that runs from the current checkout. Use a deployed or staging build, or any other URL, only when the user names it.
-2. Find a running server by its checkout, not by its port: list the listening processes (`lsof -nP -iTCP -sTCP:LISTEN`), and read each one's working directory (`lsof -a -p <pid> -d cwd -Fn`). When none serves the checkout, start the project's dev command there and read the URL it prints. A worktree you made has no dependencies installed, so install them first.
+2. Find a running server by its checkout, not by its port: list the listening processes (`lsof -nP -iTCP -sTCP:LISTEN`), and read each one's working directory (`lsof -a -p <pid> -d cwd -Fn`). When none serves the checkout, start the project's dev command there and read the URL it prints. A worktree you made has no dependencies and none of the git-ignored files the dev server reads, such as `.env` or saved dev logins: copy those from the user's checkout and install before you start it.
 3. Confirm the served build is the code under test: a build or commit id the app exposes, or a visible difference you expect. A stale bundle or the wrong server gives a pass that proves nothing.
 4. When the app needs a login, sign in once and save it, so every browser session reuses it. Ask the user for credentials or a code you can't get yourself.
 
@@ -66,7 +66,7 @@ Use the first browser tool you have: the `agent-browser` CLI (read `references/a
 
 Every browser call is a turn that re-reads the whole context, and every image you view stays in it. Drive each scenario in as few calls as you can: one call for its steps, checks and screenshots, with a lone page read only where the next step depends on what the page shows. Check a step through text (a snapshot, the page text, a script) while you drive. Crop each screenshot to the element under test. Once a scenario's call returns, view each of its screenshots once and write one line on what it shows. After each call or driver, run `git status --short` in the checkout, and move into `$DIR` any file the run left there.
 
-For more than a few steps, drive in subagents on a mid-tier model when your harness lets you pick their model: group the scenarios by area, one subagent per group, each with its own browser session named `sqa-<group>`, the saved login, the server URLs and `$DIR`'s absolute path for every file it writes. Start the servers yourself, once, before the subagents, and tell them to leave servers, worktrees and code alone: a scenario that needs a code change comes back blocked with the change named, for you to make. The brief carries the setup rule and the meaning of blocked from Phase 2 word for word, with the setup each scenario needs. Each subagent returns, for every scenario, its result, its evidence files and its line on each screenshot. With more than a couple of groups, report progress to the user as groups done of total.
+For more than a few steps, drive in subagents on a mid-tier model when your harness lets you pick their model: group the scenarios by area, one subagent per group, each with its own browser session, the saved login, the server URLs and `$DIR`'s absolute path for every file it writes. With `agent-browser`, name each session `sqa-<run>-<group>` as `references/agent-browser.md` says, and give each subagent that file's absolute path to read before its first call, not your own summary of it. Start the servers yourself, once, before the subagents, and tell them to leave servers, worktrees and code alone: a scenario that needs a code change comes back blocked with the change named, for you to make. The brief carries the setup rule and the meaning of blocked from Phase 2 word for word, with the setup each scenario needs. Each subagent returns, for every scenario, its result, its evidence files and its line on each screenshot. With more than a couple of groups, report progress to the user as groups done of total.
 
 For each scenario:
 
@@ -108,7 +108,7 @@ For any other target, offer to post the report where the user says: an issue, a 
 
 Clean up whether the run passed, failed or stopped early:
 
-- Run `node scripts/cleanup.ts` with `agent-browser`: it closes every session named `sqa-*`, including any a subagent left open. With another browser tool, close each session you opened.
+- Run `node scripts/cleanup.ts <run>` with `agent-browser`: it closes every session of this run, including any a subagent left open, and no other run's. With another browser tool, close each session you opened.
 - Stop every server you started, and remove every worktree you made. Leave the user's own servers running.
 - Put back every app setting you changed, such as a theme or a flag override, and undo every temporary code change.
 - List in the report the data you created, and keep the evidence directory.
