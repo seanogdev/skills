@@ -143,24 +143,23 @@ async function operation(): Promise<Operation | undefined> {
   return undefined;
 }
 
+// What git saved about the branch when a rebase began, by either of its backends.
+async function savedByRebase(name: string): Promise<string | undefined> {
+  const files = await gitPaths(`rebase-merge/${name}`, `rebase-apply/${name}`);
+  const file = files.find((candidate) => existsSync(candidate));
+  return file && readFileSync(file, 'utf8').trim();
+}
+
 // During a rebase HEAD is the base plus the commits replayed so far, so the branch's own head is orig-head.
 async function branchHead(): Promise<string> {
-  const saved = await gitPaths('rebase-merge/orig-head', 'rebase-apply/orig-head');
-  const file = saved.find((candidate) => existsSync(candidate));
-  return file ? readFileSync(file, 'utf8').trim() : git(['rev-parse', 'HEAD']);
+  return (await savedByRebase('orig-head')) ?? git(['rev-parse', 'HEAD']);
 }
 
 async function currentBranch(): Promise<string | undefined> {
   const name = await git(['branch', '--show-current']);
   if (name) return name;
-  const heads = await gitPaths('rebase-merge/head-name', 'rebase-apply/head-name');
-  const head = heads.find((candidate) => existsSync(candidate));
-  return (
-    head &&
-    readFileSync(head, 'utf8')
-      .trim()
-      .replace(/^refs\/heads\//u, '')
-  );
+  const saved = await savedByRebase('head-name');
+  return saved?.replace(/^refs\/heads\//u, '');
 }
 
 async function conflicts(inProgress: Operation, tracked: StatusEntry[]) {
