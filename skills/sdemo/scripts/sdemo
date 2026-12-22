@@ -61,6 +61,9 @@ cut_take() {
     starts+=("$from"); lines+=("$n"); holds+=("$hold")
   done < "$DIR/take/steps.tsv"
   starts+=("$end")
+  if [ -n "$drop" ]; then
+    case " ${lines[*]} " in *" $at "*) ;; *) echo "--drop names line $at, which is not in the take" >&2; exit 1 ;; esac
+  fi
   i=0
   while [ "$i" -lt "${#lines[@]}" ]; do
     n="${lines[$i]}" from="${starts[$i]}"
@@ -169,13 +172,13 @@ case "${1:-}" in
     shift 2
     mkdir -p "$DIR/voice"
     n=0
-    while IFS= read -r line; do
+    while IFS= read -r line || [ -n "$line" ]; do
       n=$((n + 1))
       if [ $# -gt 0 ]; then case " $* " in *" $n "*) ;; *) continue ;; esac; fi
       elevenlabs text-to-speech convert --voice-id "$VOICE" --model-id eleven_flash_v2_5 \
-        --voice-settings.speed 1.15 --text "$line" -o "$DIR/voice/$n.mp3" --quiet >> "$DIR/voice.log" 2>&1 \
+        --voice-settings.speed 1.15 --text "$line" -o "$DIR/voice/$n.mp3" --quiet < /dev/null >> "$DIR/voice.log" 2>&1 \
         || { echo "ElevenLabs made no clip for line $n: $(tail -n 5 "$DIR/voice.log")" >&2; exit 1; }
-      heard=$(elevenlabs speech-to-text convert --model-id scribe_v1 --file "$DIR/voice/$n.mp3" --format json 2>/dev/null \
+      heard=$(elevenlabs speech-to-text convert --model-id scribe_v1 --file "$DIR/voice/$n.mp3" --format json < /dev/null 2>/dev/null \
         | plutil -extract text raw -o - - 2>/dev/null) || heard="(no transcript)"
       printf '%s\t%.1fs\theard: %s\n' "$n" "$(duration "$DIR/voice/$n.mp3")" "$heard"
     done < "$src"
