@@ -148,6 +148,7 @@ function state(dir: string, ...args: string[]) {
     branch: string;
     conflicts: { path: string; kind: string; generated: boolean; branchCommits: string[]; otherCommits: string[] }[];
     done: boolean;
+    head: string;
     markers: string[];
     operation: string | null;
     history: { mergesFromBase: number; suggested: string } | null;
@@ -221,6 +222,26 @@ test('state.ts names the sides the other way round during a rebase', () => {
     assert.match(s.conflicts[0].branchCommits[0], /branch change/u);
   } finally {
     rmSync(dir, { force: true, recursive: true });
+  }
+});
+
+test('state.ts reports the old branch head at every stop of a rebase', () => {
+  for (const backend of ['--merge', '--apply']) {
+    const { dir, git, write } = repo();
+    try {
+      write('a.txt', 'branch again\n');
+      git('commit', '-qam', 'second branch change');
+      const old = git('rev-parse', 'HEAD');
+      assert.throws(() => git('rebase', backend, 'main'));
+      assert.equal(state(dir).head, old, `${backend}, first stop`);
+      write('a.txt', 'both\n');
+      git('add', '-A');
+      assert.throws(() => git('-c', 'core.editor=true', 'rebase', '--continue'));
+      assert.equal(state(dir).operation, 'rebase');
+      assert.equal(state(dir).head, old, `${backend}, second stop`);
+    } finally {
+      rmSync(dir, { force: true, recursive: true });
+    }
   }
 });
 
@@ -364,6 +385,42 @@ test('state.ts tells a failed gh call from a branch with no PR', () => {
   try {
     assert.deepEqual(prFields('HTTP 401: Bad credentials'), { pr: null, prError: 'HTTP 401: Bad credentials' });
     assert.deepEqual(prFields('no pull requests found for branch "feature"'), { pr: null, prError: null });
+  } finally {
+    rmSync(dir, { force: true, recursive: true });
+  }
+});
+
+// A gh that answers CONFLICTING to its first call and MERGEABLE to the rest.
+const STALE_GH = `#!/bin/sh
+dir=$(dirname "$0")
+state=MERGEABLE
+[ -e "$dir/called" ] || state=CONFLICTING
+touch "$dir/called"
+echo '{"number":1,"url":"https://github.com/o/r/pull/1","state":"OPEN","headRefName":"feature","baseRefName":"main","mergeable":"'$state'"}'
+`;
+
+test('state.ts --wait-mergeable waits out CONFLICTING only when the branch already has the base', () => {
+  const { dir, git } = repo();
+  function mergeable() {
+    const bin = mkdtempSync(path.join(tmpdir(), 'stale-gh-'));
+    try {
+      writeFileSync(path.join(bin, 'gh'), STALE_GH, { mode: 0o755 });
+      const out = execFileSync('node', [STATE, 'feature', '--wait-mergeable'], {
+        cwd: dir,
+        encoding: 'utf8',
+        env: { ...process.env, PATH: `${bin}${path.delimiter}${process.env.PATH ?? ''}` },
+        stdio: ['ignore', 'pipe', 'pipe'],
+      });
+      return (JSON.parse(out) as { pr: { mergeable: string } }).pr.mergeable;
+    } finally {
+      rmSync(bin, { force: true, recursive: true });
+    }
+  }
+  try {
+    git('remote', 'add', 'origin', dir);
+    assert.equal(mergeable(), 'CONFLICTING');
+    git('merge', '-q', '-s', 'ours', '--no-edit', 'main');
+    assert.equal(mergeable(), 'MERGEABLE');
   } finally {
     rmSync(dir, { force: true, recursive: true });
   }

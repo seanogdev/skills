@@ -69,8 +69,21 @@ interface Pr {
   mergeable: string;
 }
 
-const UNKNOWN_RETRIES = 10;
-const UNKNOWN_WAIT_MS = 3000;
+const MERGEABLE_RETRIES = 10;
+const MERGEABLE_WAIT_MS = 3000;
+
+// GitHub answers UNKNOWN, or the CONFLICTING it worked out before the push, for a few seconds after a push.
+// A branch that already contains the base's remote tip cannot conflict with it.
+async function isUnsettled(pr: Pr): Promise<boolean> {
+  if (pr.state !== 'OPEN') return false;
+  if (pr.mergeable !== 'CONFLICTING') return pr.mergeable === 'UNKNOWN';
+  const contained = await attempt(async () => {
+    const listed = await git(['ls-remote', 'origin', `refs/heads/${pr.baseRefName}`]);
+    const [tip] = listed.split('\t');
+    return git(['merge-base', '--is-ancestor', tip, `refs/heads/${pr.headRefName}`]);
+  });
+  return contained !== undefined;
+}
 
 interface PrRead {
   pr?: Pr;
@@ -99,11 +112,11 @@ async function readPr(target: string | undefined, wait: boolean): Promise<PrRead
     }
   }
   let read = await lookUp();
-  // GitHub answers UNKNOWN for a few seconds after a push, and always for a merged or closed PR.
   if (wait) {
-    for (let i = 0; i < UNKNOWN_RETRIES && read.pr?.state === 'OPEN' && read.pr.mergeable === 'UNKNOWN'; i += 1) {
-      // eslint-disable-next-line no-await-in-loop -- polls GitHub until it has computed mergeability
-      await setTimeout(UNKNOWN_WAIT_MS);
+    // eslint-disable-next-line no-await-in-loop -- polls GitHub until it has computed mergeability
+    for (let i = 0; i < MERGEABLE_RETRIES && read.pr && (await isUnsettled(read.pr)); i += 1) {
+      // eslint-disable-next-line no-await-in-loop -- gives GitHub time between polls
+      await setTimeout(MERGEABLE_WAIT_MS);
       // eslint-disable-next-line no-await-in-loop -- each poll depends on the wait before it
       read = await lookUp();
     }
@@ -128,6 +141,13 @@ async function operation(): Promise<Operation | undefined> {
   if (existsSync(mergeHead)) return 'merge';
   if (existsSync(pick)) return 'cherry-pick';
   return undefined;
+}
+
+// During a rebase HEAD is the base plus the commits replayed so far, so the branch's own head is orig-head.
+async function branchHead(): Promise<string> {
+  const saved = await gitPaths('rebase-merge/orig-head', 'rebase-apply/orig-head');
+  const file = saved.find((candidate) => existsSync(candidate));
+  return file ? readFileSync(file, 'utf8').trim() : git(['rev-parse', 'HEAD']);
 }
 
 async function currentBranch(): Promise<string | undefined> {
@@ -284,7 +304,7 @@ try {
         operation(),
         markers(baseTask),
         status(),
-        git(['rev-parse', 'HEAD']),
+        branchHead(),
         history(Boolean(args.history), baseTask, prTask),
         review(args.since),
       ])

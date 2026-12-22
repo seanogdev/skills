@@ -21,11 +21,11 @@ node scripts/state.ts $ARGUMENTS --history
 
 It prints JSON:
 
-- `branch`, and `checkout`: the worktree that has it checked out, or `null`. Work in `checkout`. When it is `null`, switch to the branch first and run the script again.
+- `branch`, and `checkout`: the worktree that has it checked out, or `null`. Work in `checkout`. When it is `null`, check the branch out first, in a new worktree if the current checkout is in use, and run the script again from there.
 - `base`, and `baseFrom`: whether it came from the `argument`, the `pr` or the remote `default`.
 - `operation`: a `merge`, `rebase` or `cherry-pick` already in progress, or `null`. If one is in progress, continue it rather than starting a different one.
 - `dirty`: uncommitted changes to tracked files. If they aren't yours to commit, stop and ask.
-- `head`: the branch head. Record it before the update; the review needs it.
+- `head`: the branch head; partway through a rebase, the head from before it began. Record it before the update, because the review needs it. It must contain every commit on `origin/<branch>`. A new worktree can start from the base instead, and a local branch can be behind, so check before you update.
 - `history.suggested`, which only `--history` reads: `merge`, unless the branch is kept linear, with no merge commits and with force pushes on its PR.
 
 With nothing in progress, start the update:
@@ -33,7 +33,7 @@ With nothing in progress, start the update:
 - **Merge** by default: `git merge origin/<base>`. A merge adds a commit and rewrites nothing, so the push needs no force.
 - **Rebase** only when the user asked for it, or `history.suggested` is `rebase`. A rebase rewrites published commits, so the push needs `--force-with-lease`.
 
-If the update finishes with no conflicts, the conflict list is empty. Go on to step 3 anyway, because a clean textual merge can still break the code.
+If the update finishes with no conflicts, there is nothing to resolve, but a clean textual merge can still break the code. Pick up step 2 at the search for semantic conflicts, and carry on from there.
 
 ## 2. Resolve each conflict
 
@@ -109,7 +109,7 @@ Run the `review.push` command. Never use a plain `--force`. If the lease fails, 
 
 Read the push result. A rejected push is not a finished pass.
 
-If the branch has an open PR, run `node scripts/state.ts <branch> --wait-mergeable` and read `pr.mergeable`; it waits out a short `UNKNOWN` itself. A non-null `prError` means `gh` failed, not that there is no PR: fix the cause, such as an expired sign-in, and run it again. `MERGEABLE` means you are done. `CONFLICTING` means the base moved during the pass: go back to step 1. If it is still `UNKNOWN`, run it again.
+If the branch has an open PR, run `node scripts/state.ts <branch> --wait-mergeable` and read `pr.mergeable`; it waits out an `UNKNOWN`, or a `CONFLICTING` left over from before the push, itself. A non-null `prError` means `gh` failed, not that there is no PR: fix the cause, such as an expired sign-in, and run it again. `MERGEABLE` means you are done. `CONFLICTING` means the base moved during the pass: go back to step 1. If it is still `UNKNOWN`, run it again.
 
 ## 6. Report
 
@@ -130,7 +130,7 @@ Then a second table of the review findings, one row per finding:
 | `src/api/user.ts:42` | Fixed    | Restored the timeout the branch added (`a1b2c3d`)     |
 | `src/app.ts:10`      | Declined | The base re-exports `getUser` on line 3 of `index.ts` |
 
-Use one of three outcomes: Fixed, Declined, Asked. Name the sha for every fix. If the review found nothing, write "No findings" instead of the table.
+Every outcome is Fixed or Declined. Name the sha for every fix. If the review found nothing, write "No findings" instead of the table.
 
 Under the tables, add only what they can't hold:
 
