@@ -158,8 +158,8 @@ export function worktreePath(main: string, branch: string): string {
 
 export const QUERY = `query($o:String!,$r:String!,$n:Int!){viewer{login} repository(owner:$o,name:$r){pullRequest(number:$n){
   state mergeable headRefOid headRefName
-  comments(last:100){nodes{author{__typename login} createdAt isMinimized}}
-  reviews(last:100){nodes{author{__typename login} submittedAt body state isMinimized}}
+  comments(last:100){nodes{author{__typename login} createdAt isMinimized noted:reactions(content:HOORAY){viewerHasReacted}}}
+  reviews(last:100){nodes{author{__typename login} submittedAt body state isMinimized noted:reactions(content:HOORAY){viewerHasReacted}}}
   reviewThreads(first:100){nodes{isResolved comments(last:1){nodes{author{login} url}}}}
   head:commits(last:1){nodes{commit{committedDate statusCheckRollup{contexts(first:100){nodes{
     ... on CheckRun{name status conclusion}
@@ -170,14 +170,26 @@ export const QUERY = `query($o:String!,$r:String!,$n:Int!){viewer{login} reposit
 type Author = { login: string; __typename?: string } | null;
 type CheckContext = { name: string; status: string; conclusion: string | null } | { context: string; state: string };
 
+// sfix leaves a 🎉 on an approval or thanks that asks for nothing.
+interface Reacted {
+  viewerHasReacted: boolean;
+}
+
 export interface GqlPr {
   state: 'OPEN' | 'CLOSED' | 'MERGED';
   mergeable: 'MERGEABLE' | 'CONFLICTING' | 'UNKNOWN';
   headRefOid: string;
   headRefName: string;
-  comments: { nodes: { author: Author; createdAt: string; isMinimized: boolean }[] };
+  comments: { nodes: { author: Author; createdAt: string; isMinimized: boolean; noted: Reacted }[] };
   reviews: {
-    nodes: { author: Author; submittedAt: string | null; body: string; state: string; isMinimized: boolean }[];
+    nodes: {
+      author: Author;
+      submittedAt: string | null;
+      body: string;
+      state: string;
+      isMinimized: boolean;
+      noted: Reacted;
+    }[];
   };
   reviewThreads: { nodes: { isResolved: boolean; comments: { nodes: { author: Author; url: string }[] } }[] };
   head: {
@@ -257,14 +269,18 @@ function countUnanswered(pr: GqlPr, me: string): number {
       .toSorted()
       .at(-1) ?? '';
   const comments = pr.comments.nodes.filter(
-    (comment) => fromPerson(comment.author) && !comment.isMinimized && comment.createdAt > lastReply,
+    (comment) =>
+      fromPerson(comment.author) &&
+      !comment.isMinimized &&
+      !comment.noted.viewerHasReacted &&
+      comment.createdAt > lastReply,
   );
   const reviews = pr.reviews.nodes.filter(
     (review) =>
       fromPerson(review.author) &&
       !review.isMinimized &&
       (review.submittedAt ?? '') > lastReply &&
-      (review.body.trim() !== '' || review.state === 'CHANGES_REQUESTED'),
+      ((review.body.trim() !== '' && !review.noted.viewerHasReacted) || review.state === 'CHANGES_REQUESTED'),
   );
   const threads = pr.reviewThreads.nodes.filter(
     (thread) => !thread.isResolved && !isMe(thread.comments.nodes.at(-1)?.author ?? null),

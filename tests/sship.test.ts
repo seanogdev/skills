@@ -154,16 +154,18 @@ test('toPrFacts sets the deadline three hours after the push, or the head commit
   assert.equal(toPrFacts(gql(), 'me', { pushedAt, runs: [] }).deadline, pushedAt + 3 * 3600);
 });
 
+const no = { viewerHasReacted: false };
+
 test('toPrFacts counts feedback from people newer than my last reply, and threads that wait on me, bots included', () => {
   const got = toPrFacts(
     gql({
       comments: {
         nodes: [
-          { author: them, createdAt: '2026-12-01T01:00:00Z', isMinimized: false },
-          { author: me, createdAt: '2026-12-01T02:00:00Z', isMinimized: false },
-          { author: them, createdAt: '2026-12-01T03:00:00Z', isMinimized: false },
-          { author: them, createdAt: '2026-12-01T04:00:00Z', isMinimized: true },
-          { author: bot, createdAt: '2026-12-01T04:00:00Z', isMinimized: false },
+          { author: them, createdAt: '2026-12-01T01:00:00Z', isMinimized: false, noted: no },
+          { author: me, createdAt: '2026-12-01T02:00:00Z', isMinimized: false, noted: no },
+          { author: them, createdAt: '2026-12-01T03:00:00Z', isMinimized: false, noted: no },
+          { author: them, createdAt: '2026-12-01T04:00:00Z', isMinimized: true, noted: no },
+          { author: bot, createdAt: '2026-12-01T04:00:00Z', isMinimized: false, noted: no },
         ],
       },
       reviewThreads: {
@@ -176,15 +178,30 @@ test('toPrFacts counts feedback from people newer than my last reply, and thread
       },
       reviews: {
         nodes: [
-          { author: them, body: '', isMinimized: false, state: 'APPROVED', submittedAt: '2026-12-01T05:00:00Z' },
           {
             author: them,
             body: '',
             isMinimized: false,
+            noted: no,
+            state: 'APPROVED',
+            submittedAt: '2026-12-01T05:00:00Z',
+          },
+          {
+            author: them,
+            body: '',
+            isMinimized: false,
+            noted: no,
             state: 'CHANGES_REQUESTED',
             submittedAt: '2026-12-01T05:00:00Z',
           },
-          { author: them, body: 'old', isMinimized: false, state: 'COMMENTED', submittedAt: '2026-12-01T00:30:00Z' },
+          {
+            author: them,
+            body: 'old',
+            isMinimized: false,
+            noted: no,
+            state: 'COMMENTED',
+            submittedAt: '2026-12-01T00:30:00Z',
+          },
         ],
       },
     }),
@@ -192,6 +209,26 @@ test('toPrFacts counts feedback from people newer than my last reply, and thread
     noCi,
   );
   assert.equal(got.unanswered, 4);
+});
+
+test('toPrFacts counts no comment or review I noted, except one that requests changes', () => {
+  const at = '2026-12-01T01:00:00Z';
+  const noted = { viewerHasReacted: true };
+  const review = { author: them, body: 'lgtm', isMinimized: false, noted, submittedAt: at };
+  const got = toPrFacts(
+    gql({
+      comments: { nodes: [{ author: them, createdAt: at, isMinimized: false, noted }] },
+      reviews: {
+        nodes: [
+          { ...review, state: 'APPROVED' },
+          { ...review, state: 'CHANGES_REQUESTED' },
+        ],
+      },
+    }),
+    'me',
+    noCi,
+  );
+  assert.equal(got.unanswered, 1);
 });
 
 test('addReview records a clean diff and resets the rounds, and counts a round with findings, each from its commit', () => {

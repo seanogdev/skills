@@ -2,6 +2,7 @@
 // Read the unresolved inline threads (and resolved ones with a reviewer reply after mine) and unhidden review bodies and conversation comments on a PR,
 // and whether it conflicts with its base (mergeable: MERGEABLE, CONFLICTING or UNKNOWN).
 // base: the branch the PR merges into. checks: whether CI has reported on the PR yet.
+// A comment this account marked with 🎉 is left out: post.ts puts it on an approval or thanks that asks for nothing.
 // userVotes: 👍/👎 already on the feedback from this account. isBot: a GitHub App author.
 // Usage: fetch.ts [PR]   (number, url or branch; defaults to the current branch's PR)
 
@@ -33,6 +34,11 @@ interface Voteable {
   author: Author | null;
   up: Reacted;
   down: Reacted;
+}
+
+interface Comment extends Voteable {
+  isMinimized: boolean;
+  noted: Reacted;
 }
 
 interface ThreadComment extends Voteable {
@@ -68,14 +74,15 @@ interface Response {
             tail: { nodes: ThreadComment[] };
           } | null)[];
         };
-        reviews: { pageInfo: Page; nodes: (Voteable & { isMinimized: boolean })[] };
-        comments: { pageInfo: Page; nodes: (Voteable & { isMinimized: boolean })[] };
+        reviews: { pageInfo: Page; nodes: Comment[] };
+        comments: { pageInfo: Page; nodes: Comment[] };
       };
     };
   };
 }
 
-const VOTEABLE = `id url body isMinimized author { login __typename }
+const COMMENT = `id url body isMinimized author { login __typename }
+  noted: reactions(content:HOORAY) { viewerHasReacted }
   up: reactions(content:THUMBS_UP) { viewerHasReacted }
   down: reactions(content:THUMBS_DOWN) { viewerHasReacted }`;
 
@@ -99,8 +106,8 @@ query($owner:String!, $repo:String!, $number:Int!) {
                 comments(first:20) { totalCount nodes { ...C } }
                 tail: comments(last:5) { nodes { ...C } } }
       }
-      reviews(last:100) { pageInfo { hasPreviousPage } nodes { ${VOTEABLE} } }
-      comments(last:100) { pageInfo { hasPreviousPage } nodes { ${VOTEABLE} } }
+      reviews(last:100) { pageInfo { hasPreviousPage } nodes { ${COMMENT} } }
+      comments(last:100) { pageInfo { hasPreviousPage } nodes { ${COMMENT} } }
     }
   }
 }`;
@@ -113,6 +120,10 @@ function votes(comment: Voteable): string[] {
 
 function isBot(comment: Voteable): boolean {
   return comment.author?.__typename === 'Bot';
+}
+
+function isOpen(comment: Comment): boolean {
+  return !comment.isMinimized && !comment.noted.viewerHasReacted;
 }
 
 function feedback(comment: Voteable) {
@@ -241,14 +252,14 @@ try {
   const out = {
     base: pr.baseRefName,
     checks: pr.commits.nodes.some((node) => node.commit.statusCheckRollup !== null),
-    conversation: pr.comments.nodes.filter((comment) => !comment.isMinimized).map((comment) => feedback(comment)),
+    conversation: pr.comments.nodes.filter((comment) => isOpen(comment)).map((comment) => feedback(comment)),
     me: viewer.login,
     mergeable: pr.mergeable,
     number: pr.number,
     pr: pr.url,
     repo: repository.nameWithOwner,
     reviews: pr.reviews.nodes
-      .filter((comment) => comment.body !== '' && !comment.isMinimized)
+      .filter((comment) => comment.body !== '' && isOpen(comment))
       .map((comment) => feedback(comment)),
     threads,
   };

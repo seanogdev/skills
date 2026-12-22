@@ -346,6 +346,64 @@ test('fetch.ts reads a PR named by url or number in one gh call, with no gh pr v
   }
 });
 
+test('planActions marks a noted comment with a party emoji, and leaves it visible', () => {
+  const f = fetched({ conversation: [comment('C1')], reviews: [comment('R1', { userVotes: ['THUMBS_UP'] })] });
+  const decisions: Decision[] = [
+    { id: 'C1', outcome: 'noted' },
+    { id: 'R1', outcome: 'noted' },
+  ];
+  assert.deepEqual(validateDecisions(f, decisions), []);
+  assert.deepEqual(planActions(f, decisions, new Map()), [
+    { content: 'HOORAY', id: 'C1', kind: 'vote', subject: 'C1' },
+    { content: 'HOORAY', id: 'R1', kind: 'vote', subject: 'R1' },
+  ]);
+});
+
+test('validateDecisions refuses noted for a thread, a bot, or with a reply', () => {
+  const f = fetched({
+    conversation: [comment('C1'), comment('B1', { isBot: true })],
+    threads: [thread('T1')],
+  });
+  for (const id of ['T1', 'B1']) assert.match(validateDecisions(f, [{ id, outcome: 'noted' }])[0], /only a person/u);
+  assert.match(validateDecisions(f, [{ body: 'ta', id: 'C1', outcome: 'noted' }])[0], /no reply/u);
+});
+
+function apiComment(id: string, isMinimized: boolean, noted: boolean) {
+  return {
+    author: { __typename: 'User', login: 'rev' },
+    body: 'lgtm',
+    down: { viewerHasReacted: false },
+    id,
+    isMinimized,
+    noted: { viewerHasReacted: noted },
+    up: { viewerHasReacted: true },
+    url: `${URL}#${id}`,
+  };
+}
+
+test('fetch.ts leaves out hidden and noted comments', () => {
+  const answer = JSON.parse(FETCH_REPLY) as {
+    data: { repository: { pullRequest: Record<'comments' | 'reviews', { nodes: unknown[] }> } };
+  };
+  const { pullRequest } = answer.data.repository;
+  pullRequest.comments.nodes = [
+    apiComment('C1', false, false),
+    apiComment('C2', true, false),
+    apiComment('C3', false, true),
+  ];
+  pullRequest.reviews.nodes = [apiComment('R1', false, false), apiComment('R2', false, true)];
+  const gh = fakeGh([{ match: ['graphql'], stdout: JSON.stringify(answer) }]);
+  try {
+    const out = JSON.parse(execFileSync('node', [FETCH, URL], { encoding: 'utf8', env: gh.env })) as Fetched;
+    assert.deepEqual(
+      [...out.conversation, ...out.reviews].map((item) => item.id),
+      ['C1', 'R1'],
+    );
+  } finally {
+    gh.cleanup();
+  }
+});
+
 test('checks.ts says when it cannot read the base runs, instead of listing none', () => {
   const failing = [
     { bucket: 'fail', link: 'https://github.com/o/r/actions/runs/7/job/8', name: 'test', workflow: 'CI' },

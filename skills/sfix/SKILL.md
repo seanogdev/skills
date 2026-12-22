@@ -22,7 +22,7 @@ Use GitHub mode whenever the findings are on a PR, even if this session also pro
 node scripts/fetch.ts [PR] > "$DIR/fetch.json"   # defaults to the current branch's PR
 ```
 
-Returns `threads` (unresolved inline threads, and resolved ones with a reviewer reply after your answer), `reviews` (unhidden review bodies) and `conversation` (unhidden conversation comments). Read all three. Run it at the start of every pass; earlier reads are stale. Skip bot CI and coverage noise. A bot comment that only tallies its inline findings ("🚨 1 blocking, 4 non-blocking") gets the outcome `settled` in **Reply**.
+Returns `threads` (unresolved inline threads, and resolved ones with a reviewer reply after your answer), `reviews` (unhidden review bodies) and `conversation` (unhidden conversation comments), without those you marked `noted`. Read all three. Run it at the start of every pass; earlier reads are stale. Skip bot CI and coverage noise. A bot comment that only tallies its inline findings ("🚨 1 blocking, 4 non-blocking") gets the outcome `settled` in **Reply**. A person's review body or conversation comment that asks for nothing, such as an approval or thanks, gets `noted`; one that approves and also asks for something is feedback to decide.
 
 Read and change the code in a checkout of the PR's branch; when the current one is on another branch or in another repo, use a separate worktree.
 
@@ -74,7 +74,7 @@ Write `$DIR/decisions.json`, one entry per item from `fetch.json`, keyed by the 
 ]
 ```
 
-- `outcome`: `fixed`, `declined`, `out-of-scope`, `asked`, `outdated` (an `isOutdated` thread), or `settled`: no reply, only resolved or hidden, such as a reviewer's reply that answered an earlier `asked`.
+- `outcome`: `fixed`, `declined`, `out-of-scope`, `asked`, `outdated` (an `isOutdated` thread), or `settled`: no reply, only resolved or hidden, such as a reviewer's reply that answered an earlier `asked`. `noted` is for a person's review body or conversation comment that asks for nothing: no reply, only a 🎉, and it stays visible. The next fetch skips it.
 - `body`: the reply. `{sha}` in it becomes a link to `commit`, any ref git can read; the script refuses a commit that is not pushed.
 - `label`: a short name for a review body or conversation comment. Their replies go out together as one comment, one `- Re [label](url): body` line each.
 
@@ -82,7 +82,7 @@ Write `$DIR/decisions.json`, one entry per item from `fetch.json`, keyed by the 
 node scripts/post.ts "$DIR/fetch.json" < "$DIR/decisions.json"
 ```
 
-It checks every decision before posting any; if it refuses, fix the file and rerun. Then it replies, votes 👍 on fixed and out-of-scope feedback and 👎 on declined bot feedback, unless `userVotes` already holds one, resolves or hides everything but `asked`, and hides each `me` reply comment once nothing it answers is open. It posts a few at a time, and closes nothing whose reply failed. Relay each `failed` and `skipped` line it prints.
+It checks every decision before posting any; if it refuses, fix the file and rerun. Then it replies, votes 👍 on fixed and out-of-scope feedback and 👎 on declined bot feedback, unless `userVotes` already holds one, resolves or hides everything but `asked` and `noted`, and hides each `me` reply comment once nothing it answers is open. It posts a few at a time, and closes nothing whose reply failed. Relay each `failed` and `skipped` line it prints.
 
 Replies are one or two sentences, outcome first. Fixed: what changed plus the linked sha, and the reason when the fix is not the one suggested. Declined: the line or symbol that answers the comment, or, when the code can't show the answer, the decision behind it, such as parity with existing behaviour, a spec or a product call. Out of scope: agree and say it goes to a follow-up.
 
@@ -104,6 +104,6 @@ Then summarise to the user, one row per item, linked to its `url` (a thread's is
 | [`Bar.vue:88`](URL)                | Declined     |      | The null guard on line 24 already covers it          |
 | [review body: error handling](URL) | Out of scope | 👍   | Proposed as a follow-up task below                   |
 
-Outcomes: Fixed, Declined, Out of scope, Asked, Outdated, Settled. The last three are GitHub only. A failing check is a `CI: <name>` row linked to its url, with outcome Fixed, Rerun, Out of scope or Pending. Below the table, list only what the user should know: where you went against a vote or reply of theirs, and what needs their call.
+Outcomes: Fixed, Declined, Out of scope, Asked, Outdated, Settled, Noted. The last four are GitHub only. A failing check is a `CI: <name>` row linked to its url, with outcome Fixed, Rerun, Out of scope or Pending. Below the table, list only what the user should know: where you went against a vote or reply of theirs, and what needs their call.
 
 In session, drop the `url` link and the Vote column, and name each finding by its `file:line`, or by its id or title when it has none, plus its severity/category tag when it has one.

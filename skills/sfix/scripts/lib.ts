@@ -96,7 +96,7 @@ export interface Fetched {
   threads: Thread[];
 }
 
-export const OUTCOMES = ['fixed', 'declined', 'out-of-scope', 'asked', 'outdated', 'settled'] as const;
+export const OUTCOMES = ['fixed', 'declined', 'out-of-scope', 'asked', 'outdated', 'settled', 'noted'] as const;
 export type Outcome = (typeof OUTCOMES)[number];
 
 export interface Decision {
@@ -107,10 +107,13 @@ export interface Decision {
   commit?: string;
 }
 
+// HOORAY marks a noted comment as dealt with. A 👍 can't, because one the user left means they agree with the feedback.
+export type Reaction = 'THUMBS_UP' | 'THUMBS_DOWN' | 'HOORAY';
+
 export type Action =
   | { kind: 'thread-reply'; id: string; databaseId: number; body: string }
   | { kind: 'comment'; body: string; ids: string[] }
-  | { kind: 'vote'; id: string; subject: string; content: 'THUMBS_UP' | 'THUMBS_DOWN' }
+  | { kind: 'vote'; id: string; subject: string; content: Reaction }
   | { kind: 'resolve'; id: string }
   // after: on an earlier reply comment, the items it answers that this pass closes; it waits on their hides.
   | { kind: 'hide'; id: string; after?: string[] };
@@ -126,24 +129,36 @@ function find(fetched: Fetched, id: string): Target | undefined {
 
 export const SHA = '{sha}';
 
+const SILENT = new Set<Outcome>(['settled', 'noted']);
+// A comment with one of these stays visible.
+const VISIBLE = new Set<Outcome>(['asked', 'noted']);
+
+function targetErrors({ outcome }: Decision, target: Target): string[] {
+  if (outcome === 'outdated' && !(target.type === 'thread' && target.item.isOutdated)) {
+    return ['only an outdated thread can be outdated'];
+  }
+  if (outcome === 'noted' && (target.type === 'thread' || target.item.isBot)) {
+    return ["only a person's review body or conversation comment can be noted"];
+  }
+  return [];
+}
+
 function decisionErrors(decision: Decision, target: Target): string[] {
   const body = decision.body?.trim() ?? '';
   const replied = body !== '';
-  const settled = decision.outcome === 'settled';
-  const isOutdatedThread = target.type === 'thread' && target.item.isOutdated;
+  const silent = SILENT.has(decision.outcome);
   const needsLabel = target.type === 'comment' && replied;
   const linksSha = body.includes(SHA);
   const rules: [boolean, string][] = [
     [!OUTCOMES.includes(decision.outcome), `outcome must be one of ${OUTCOMES.join(', ')}`],
-    [settled === replied, settled ? 'a settled item gets no reply' : 'needs a body'],
-    [decision.outcome === 'outdated' && !isOutdatedThread, 'only an outdated thread can be outdated'],
+    [silent === replied, silent ? `a ${decision.outcome} item gets no reply` : 'needs a body'],
     [needsLabel && !decision.label?.trim(), 'a reply to a review body or conversation comment needs a label'],
     [
       linksSha !== Boolean(decision.commit),
       linksSha ? `the body links ${SHA} but gives no commit` : `gives a commit but the body has no ${SHA} to link it`,
     ],
   ];
-  return rules.filter(([broken]) => broken).map(([, message]) => message);
+  return [...rules.filter(([broken]) => broken).map(([, message]) => message), ...targetErrors(decision, target)];
 }
 
 export function validateDecisions(fetched: Fetched, decisions: unknown): string[] {
@@ -164,7 +179,8 @@ export function commitLink(repo: string, short: string, full: string): string {
   return `[${short}](https://github.com/${repo}/commit/${full})`;
 }
 
-function vote(decision: Decision, item: Thread | Feedback): 'THUMBS_UP' | 'THUMBS_DOWN' | undefined {
+function vote(decision: Decision, item: Thread | Feedback): Reaction | undefined {
+  if (decision.outcome === 'noted') return 'HOORAY';
   if (item.userVotes.length > 0) return undefined;
   if (decision.outcome === 'fixed' || decision.outcome === 'out-of-scope') return 'THUMBS_UP';
   if (decision.outcome === 'declined' && item.isBot) return 'THUMBS_DOWN';
@@ -204,7 +220,7 @@ export function planActions(fetched: Fetched, decisions: Decision[], links: Map<
   for (const d of decisions) {
     const target = find(fetched, d.id)!;
     const { item } = target;
-    const replied = d.outcome !== 'settled';
+    const replied = !SILENT.has(d.outcome);
     if (target.type === 'thread') {
       if (replied) {
         replies.push({ body: fill(d), databaseId: target.item.comments[0].databaseId, id: d.id, kind: 'thread-reply' });
@@ -216,7 +232,7 @@ export function planActions(fetched: Fetched, decisions: Decision[], links: Map<
         grouped.push(`- Re [${d.label!.trim()}](${target.item.url}): ${fill(d)}`);
         answerIds.push(d.id);
       }
-      if (d.outcome !== 'asked') {
+      if (!VISIBLE.has(d.outcome)) {
         closes.push({ id: d.id, kind: 'hide' });
         hidden.set(target.item.url, d.id);
       }

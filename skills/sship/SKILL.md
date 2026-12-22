@@ -85,7 +85,7 @@ When every scenario passes, update the body with the PR-body skill as **publish*
 
 **park**: there is no pull request yet, and the review has run `reviewRounds` times without a clean result. Show the user the findings that keep coming back and ask how to proceed. To accept the change as it is, run `ship.ts review`, then `ship.ts review --clean`.
 
-**ready**, **done** and **stop**: go to the report. `ready` means no local review is left to run, the checks pass and every comment has a reply, so the pull request is waiting on a person. `pr.unresolved` lists each open thread whose last comment is yours: a reply that settled it without resolving it, or a question waiting on a reviewer. When there are any, run `sfix` once on the pull request before the report: it resolves the settled threads and leaves the questions open. Run `/sship` again when a reviewer answers.
+**ready**, **done** and **stop**: go to the report. `ready` means no local review is left to run, the checks pass and every comment has a reply or, when it asks for nothing, a 🎉, so the pull request is waiting on a person. `pr.unresolved` lists each open thread whose last comment is yours: a reply that settled it without resolving it, or a question waiting on a reviewer. When there are any, run `sfix` once on the pull request before the report: it resolves the settled threads and leaves the questions open. Run `/sship` again when a reviewer answers.
 
 ## Several pull requests
 
