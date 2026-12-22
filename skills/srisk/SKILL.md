@@ -16,15 +16,15 @@ metadata:
       url: 'https://github.com/sd0xdev/sd0x-dev-flow/blob/main/skills/risk-assess/references/risk-dimensions.md'
 ---
 
-Rate the change on two scales, **reach** and **proof**, then read the verdict off the table. Rate from evidence: what uses the changed code and what the tests check. Diff size is no evidence: two lines in a shared button can break every screen that uses it.
+Rate the change on two scales, **reach** and **proof**, then read the verdict off the table. Rate from evidence: what uses the changed code and what the tests check. Diff size isn't evidence: two lines in a shared button can break every screen that uses it.
 
 This is a quick call. When a TypeSafe key is set, Jev, a fast classification model, rates the two scales; otherwise you do. Open a file only to settle a rating.
 
 ## 1. Gather
 
-Keep working files in a folder from `mktemp -d`, called `$DIR`. Run `node <skill-folder>/scripts/reach.ts [base] > "$DIR/reach.json"` in the checkout, with `<skill-folder>` the folder that holds this file. It takes the current branch with its uncommitted changes against the base, and prints JSON: for each changed file, whether it sits in a **shared** place (a component library, layout, global style, router, store, auth, config), how many files use it (`users`), the feature folders they sit in (`areas`), how many files use those (`usersOfUsers`), a `sample` of them, and the `tests` that import it. It matches imports by file name and path, so a count can be off by a few; it misses users that reach a file only through a barrel file or a dynamic import.
+Keep working files in a folder from `mktemp -d`, called `$DIR`. Run `node <skill-folder>/scripts/reach.ts [base] > "$DIR/reach.json"` in the checkout, where `<skill-folder>` is the folder holding this file. It compares the current branch, uncommitted changes included, against the base and prints JSON: the test files the change touches (`changedTests`) and, for each other changed file, whether it sits in a **shared** place (a component library, layout, global style, router, store, auth, config), how many files use it (`users`), the feature folders they sit in (`areas`), how many files use those (`usersOfUsers`, `null` when there are more than ten direct users), a `sample` of them, and the `tests` that import it. It matches imports by file name and path, so a count can be off by a few, and it misses users that reach a file only through a barrel file or a dynamic import.
 
-Write the diff to `$DIR/diff.patch`: `git diff <merge-base>` with the untracked files. Take what the change is for from the caller, the ticket or the commit messages.
+Write the diff to `$DIR/diff.patch`: `git diff <merge-base>` with the untracked files. Get what the change is for from the caller, the ticket or the commit messages.
 
 ## 2. Ask Jev
 
@@ -56,7 +56,7 @@ Take the widest reach of any changed file. A change whose diff and users touch n
 | One feature | skip       | screenshot | QA         |
 | App-wide    | screenshot | QA         | QA         |
 
-Move one cell toward QA when the change touches money, permissions, personal data or something a user cannot undo, such as a delete or a send.
+Move one cell toward QA when the change touches money, permissions, personal data or something a user can't undo, such as a delete or a send.
 
 - **skip**: the tests carry the proof.
 - **screenshot**: one picture of each screen named shows it works. Name each screen and the state it is in.
@@ -71,4 +71,4 @@ Proof: <proven | partly | unproven>, because <the tests that do or do not show i
 <for screenshot: each screen and state. For QA: each scenario, one line each>
 ```
 
-The report is the end of the run. Change no code and take no screenshots.
+The run ends with the report: don't change code or take screenshots.
