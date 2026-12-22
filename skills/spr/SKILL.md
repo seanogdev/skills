@@ -50,10 +50,6 @@ When the repository has a template, fill its headings and put the sections below
 **Blast Radius:** <how far a mistake reaches, in a few words: this screen, one feature, app-wide, CI only>
 
 <optional: potential ramifications of merge>
-
-**Proof:** <proven, partly or unproven, only with a risk rating>
-
-<what the tests show a user would see, and what they miss>
 ```
 
 Skip preambles and keep prose brief: a body grows with what the reviewer must know, not with the size of the diff. Write each change as its headline: what it does for users or callers, and why. The detail behind it, such as each input a rule now accepts or rejects, when an event fires, or how each old rule maps to its new one, stays in the diff and the tests. Name a set of cases by what they share ("the new email rule is stricter on rare address forms") and let the reviewer open the diff for the list. When the reviewer does need the detail, make it scannable: under its headline, a short list or a table with one point to a line, in plain words. A fix says what no longer goes wrong, in the same sentence. The title says what the change does, in the imperative. Fill a template heading with the least that answers it.
@@ -161,8 +157,6 @@ The plan, review findings and session notes stay out: they are the road there.
 Describe whether it's a one-way or two-way door. You can walk back through two-way doors, but not one-way doors. A PR that is cheap to roll back is lower risk. Changes that involve destructive actions or hard-to-reverse decisions are one-way doors.
 
 The blast radius is the potential impact or scope of the changes introduced by this PR, such as layout shift, breakages for consumers or problems with mobile responsiveness.
-
-When your caller gives you a risk rating, its reach (this screen, one feature or app-wide) is the blast radius, and the code that uses the change, from its reasons, goes under it. Add **Proof** with its proof rating and what the tests show and miss. Without a rating, leave **Proof** out.
 
 ## 3. Update
 

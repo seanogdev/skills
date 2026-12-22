@@ -491,7 +491,9 @@ const PR_RULES: Rule<PrFacts>[] = [
       ? wait(`no check has run on the head yet: waiting up to ${CI_START_MINUTES} minutes after the push`)
       : undefined,
   (facts) =>
-    !facts.skipQa && facts.review.qa === null ? act('qa', 'no QA decision yet: rate the risk with srisk') : undefined,
+    !facts.skipQa && facts.review.qa === null
+      ? act('qa', 'no QA decision yet: decide what QA the change needs')
+      : undefined,
 ];
 
 export function decide(facts: Facts): Decision {

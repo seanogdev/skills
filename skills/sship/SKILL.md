@@ -1,6 +1,6 @@
 ---
 name: sship
-description: Take this branch from uncommitted work to a GitHub pull request that only waits on a person, and stay with it until it gets there. Commit, simplify, review and fix before anything is pushed, push, open the pull request if there is none, then wait for its checks and run sfix on every failing check, conflict and review comment that comes in, and rate its risk to decide whether to QA it in a subagent. Use when the user asks to ship the branch or see a pull request through to ready, or another skill hands over finished work to ship. Never merges.
+description: Take this branch from uncommitted work to a GitHub pull request that only waits on a person, and stay with it until it gets there. Commit, simplify, review and fix before anything is pushed, push, open the pull request if there is none, then wait for its checks and run sfix on every failing check, conflict and review comment that comes in, and QA it in a subagent when it changes what people see or do in the app. Use when the user asks to ship the branch or see a pull request through to ready, or another skill hands over finished work to ship. Never merges.
 license: MIT
 argument-hint: '[base branch | PR number | PR URL] [--skip-local-review] [--review-rounds <n>] [--skip-qa]'
 ---
@@ -9,7 +9,7 @@ Take the work on this branch from the working tree to a pull request a person ca
 
 `scripts/ship.ts`, in the folder that holds this file, runs each phase. Run it with `node` and its full path. It reads git and GitHub, and writes nothing to the repository or to GitHub except the push, the pull request, and the worktree for a pull request named in the arguments. On failure it prints an error to stderr and exits 1. When the error comes from `gh` (no network, a VPN, an expired sign-in), tell the user and stop: only they can fix it.
 
-Five sibling skills do the work this one hands out. In the `review` phase, `ssimplify` cleans up the change and `sreview` reviews it; in the `review` and `address` phases, `sfix` takes findings, comments, conflicts and failing checks to a conclusion; and in the `qa` phase, `srisk` rates how much proof the change needs and `sqa` tests it in the browser. Load each with your harness's skill tool. If one is not installed, stop and tell the user.
+Four sibling skills do the work this one hands out. In the `review` phase, `ssimplify` cleans up the change and `sreview` reviews it; in the `review` and `address` phases, `sfix` takes findings, comments, conflicts and failing checks to a conclusion; and in the `qa` phase, `sqa` tests the change in the browser. Load each with your harness's skill tool. If one is not installed, stop and tell the user.
 
 ## A pull request in the arguments
 
@@ -74,14 +74,15 @@ The next review starts from the commit this one covered, or from `HEAD` after `-
 
 **watch**: checks are still running. Run `ship.ts watch` in the background, so the session stays free and you're notified when it exits. Run one per pull request, stopping an earlier one before you start another. It exits 0 for every phase, so read the phase from its JSON. It polls GitHub every minute and prints the same JSON as `next` once the phase changes. A workflow run that GitHub has queued but not started counts as a running check. Just after a push, before any check has run, it waits up to 10 minutes for checks to start, so a push that CI has not picked up yet does not read as passing; a repository with no CI reaches `qa` or `ready` after that. It gives up 3 hours after the last push. It waits only on checks: once they finish and only a reviewer's answer is left, it exits at once, with `qa` or `ready`, because a review can take days. It reads only GitHub until someone pushes to the branch, so the worktree can go while it runs. When a later phase needs a change, check out the branch again first. If it fails because of `gh`, tell the user and stop, and start it again once they have fixed it. Fix any other local cause yourself and start it again. When you run as a subagent, wait for `watch` inside your run instead of in the background: a subagent's run ends when it stops working, and nothing reaches it after that.
 
-**qa**: no local review is left to run and the checks pass. Run `node <skill-folder>/scripts/ship.ts qa` first: it records that QA was decided, so a later run of the loop does not decide again. Then run `srisk` in a subagent on the smallest model your harness lets you pick, with the checkout's absolute path, the base and the brief for the body, and have it return its report; without a subagent, run it here. Its verdict sets what follows:
+**qa**: no local review is left to run and the checks pass. Run `node <skill-folder>/scripts/ship.ts qa` first: it records that QA was decided, so a later run of the loop does not decide again. Then decide what the change needs from what it can alter for a person using the app: read the diff and the code that uses what it touches, and count every behaviour the brief says only the browser can show.
 
-- **skip**: run no QA. Update the body with the PR-body skill as **publish** does, giving it `srisk`'s report as the risk rating, then run `ship.ts next`.
-- **screenshot** or **QA**: run `sqa` with the screens or scenarios `srisk` named as its plan. For a screenshot, tell it to take one of each screen in the state named and drive nothing more.
+- **Nothing a person sees or does**, such as a script, a test, docs or a server path no screen calls: run no QA, and run `ship.ts next`.
+- **Only how one screen looks**: run `sqa`, and tell it to take one screenshot of that screen in each state the change affects and drive nothing more.
+- **Anything else**, or when you can't tell: run `sqa` with the screens and behaviours the change can reach. For shared code, such as a design-system component, a layout, routing or permissions, add three to five places that use it in different ways.
 
 Run `sqa` on the pull request in a subagent with a fresh context, in the background when your harness allows, so its browser work stays out of this context, this session stays free, and you can stop it when the user asks for more changes. Give it the checkout's absolute path and the pull request URL, and tell it to leave no code change behind, to leave commits, pushes and the PR description to you, and to return the verdict, the path of its `report.md`, and each screenshot's path and caption. When no subagent can run here, as when this loop itself runs in a subagent, run `sqa` here under the same rules: this context is already apart from the user's session.
 
-When every scenario passes, update the body with the PR-body skill as **publish** does, giving it the report, the screenshots and `srisk`'s report as the risk rating. When one fails, run `sfix` with the QA report as the feedback. Then run `ship.ts next`.
+When every scenario passes, update the body with the PR-body skill as **publish** does, giving it the report and the screenshots. When one fails, run `sfix` with the QA report as the feedback. Then run `ship.ts next`.
 
 **park**: there is no pull request yet, and the review has run `reviewRounds` times without a clean result. Show the user the findings that keep coming back and ask how to proceed. To accept the change as it is, run `ship.ts review`, then `ship.ts review --clean`.
 
@@ -102,6 +103,6 @@ Tell the user:
 
 - The pull request link, and its state: ready, merged, closed, checks still running at the deadline, or parked.
 - What each review found and what happened to each finding, in the table that `sfix` gives.
-- `srisk`'s verdict with its reach and proof, and the QA verdict and its report when QA ran.
+- What QA the change needed and why, and the QA verdict and its report when QA ran.
 - Each phase after the first push: what changed and what you did, in one line each.
 - What still needs their call: a question to a reviewer that no one answered, with the link from `pr.unresolved`, a check that also fails on the base, or files you left out of a commit.
