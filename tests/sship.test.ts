@@ -546,6 +546,13 @@ test('ship.ts next reads the PR in four gh calls, and fetches the base when the 
   }
 });
 
+test('decide asks for the branch back when HEAD is detached, and for a new branch on the base', () => {
+  const local = { onBase: true, pr: null, unheld: 1 };
+  assert.match(decide(facts({ ...local, detached: true })).reason, /^HEAD is detached/u);
+  assert.equal(decide(facts({ ...local, detached: true })).phase, 'branch');
+  assert.equal(decide(facts(local)).reason, 'the work is on the base branch');
+});
+
 test('ship.ts qa records the commit that QA was decided on, so next ends ready', () => {
   const s = sandbox();
   const url = 'https://github.com/o/r/pull/1';
@@ -705,7 +712,6 @@ test('ship.ts review --clean --nits records the nit fixes after a clean review, 
     s.commit('b.txt', 'b\n');
     assert.equal(ship('review').status, 0);
     s.commit('b.txt', 'b, nit fixed\n');
-    assert.match(ship('review', '--clean').stderr, /not sent to a reviewer/u);
     assert.match(ship('review', '--found', '1', '--nits').stderr, /--nits goes with --clean/u);
     const nits = ship('review', '--clean', '--nits');
     assert.equal(nits.status, 0, nits.stderr);
@@ -714,10 +720,84 @@ test('ship.ts review --clean --nits records the nit fixes after a clean review, 
     assert.equal(ship('review').status, 0);
     assert.equal(ship('review', '--found', '1').status, 0);
     s.commit('b.txt', 'b, defect fixed\n');
-    assert.match(ship('review', '--clean', '--nits').stderr, /not sent to a reviewer/u);
+    assert.match(ship('review', '--clean', '--nits').stderr, /no review to record/u);
   } finally {
     gh.cleanup();
     rmSync(cache, { force: true, recursive: true });
+    s.done();
+  }
+});
+
+test('ship.ts review records a result for the commit it was given, so later commits get the next round', () => {
+  const s = sandbox();
+  const gh = fakeGh([
+    { code: 1, match: ['pr', 'view'], stderr: 'no pull requests found for branch "feature"' },
+    { match: ['repo', 'view'], stdout: 'o/r' },
+  ]);
+  const cache = mkdtempSync(path.join(tmpdir(), 'ship-cache-'));
+  function ship(...args: string[]) {
+    const run = spawnSync('node', [SHIP, ...args, 'main'], {
+      encoding: 'utf8',
+      env: { ...gh.env, XDG_CACHE_HOME: cache },
+    });
+    assert.equal(run.stderr, '');
+    return JSON.parse(run.stdout) as { head: string; phase: string; range: string; since: string | null };
+  }
+  try {
+    writeFileSync('.git/info/exclude', 'origin.git\n');
+    const first = s.commit('b.txt', 'b\n');
+    ship('review');
+    const second = s.commit('c.txt', 'c\n');
+    assert.equal(ship('review', '--found', '1').head, first);
+    const afterFindings = ship('review');
+    assert.equal(afterFindings.since, first);
+    assert.equal(s.diff(afterFindings.range), 'c.txt');
+
+    s.commit('d.txt', 'd\n');
+    assert.equal(ship('review', '--clean').head, second);
+    assert.equal(ship('next').phase, 'review');
+    const afterClean = ship('review');
+    assert.equal(afterClean.since, second);
+    assert.equal(s.diff(afterClean.range), 'd.txt');
+  } finally {
+    gh.cleanup();
+    rmSync(cache, { force: true, recursive: true });
+    s.done();
+  }
+});
+
+test('ship.ts publish shows why the remote rejected a push, not only the first line', () => {
+  const s = sandbox();
+  const gh = fakeGh([]);
+  try {
+    s.commit('b.txt', 'b\n');
+    const hook = path.join(process.cwd(), 'origin.git/hooks/pre-receive');
+    writeFileSync(hook, '#!/bin/sh\necho "notice" >&2\necho "the push holds a secret" >&2\nexit 1\n', { mode: 0o755 });
+    const run = spawnSync('node', [SHIP, 'publish', 'main'], { encoding: 'utf8', env: gh.env });
+    assert.equal(run.status, 1);
+    assert.match(run.stderr, /^ship\.ts: push failed: .*notice/u);
+    assert.match(run.stderr, /the push holds a secret/u);
+  } finally {
+    gh.cleanup();
+    s.done();
+  }
+});
+
+test('ship.ts gives a one-line error outside a git repository, and names a detached HEAD', () => {
+  const s = sandbox();
+  const gh = fakeGh([]);
+  const outside = mkdtempSync(path.join(tmpdir(), 'ship-outside-'));
+  try {
+    const run = spawnSync('node', [SHIP, 'next'], { cwd: outside, encoding: 'utf8', env: gh.env });
+    assert.equal(run.status, 1);
+    assert.match(run.stderr, /^ship\.ts: fatal: not a git repository[^\n]*\n$/u);
+    s.commit('b.txt', 'b\n');
+    s.sh('checkout', '-q', '--detach');
+    const detached = spawnSync('node', [SHIP, 'review', 'main'], { encoding: 'utf8', env: gh.env });
+    assert.match(detached.stderr, /HEAD is detached/u);
+  } finally {
+    gh.cleanup();
+    rmSync(outside, { force: true, recursive: true });
     s.done();
   }
 });

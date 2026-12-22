@@ -21,6 +21,7 @@ import {
   addReview,
   attempt,
   decide,
+  errTail,
   errText,
   gh,
   git,
@@ -226,6 +227,7 @@ async function gather(baseArg: string | undefined, loop: LoopOptions = {}) {
   const { changes, ...local } = await localFacts(base, branch);
   const facts: Facts = {
     ...local,
+    detached: branch === '',
     now: Math.floor(Date.now() / 1000),
     onBase,
     pr: fetched.pr,
@@ -390,7 +392,7 @@ async function publish(args: string[]): Promise<void> {
   try {
     await git(['push', '--quiet', '-u', 'origin', 'HEAD']);
   } catch (error) {
-    die(`push failed: ${errText(error)}`);
+    die(`push failed: ${errTail(error)}`);
   }
 
   const existing = await viewPr(branch);
@@ -406,12 +408,11 @@ async function publish(args: string[]): Promise<void> {
 async function recordReview(
   ref: RecordRef,
   record: ReviewRecord,
-  { clean, diffId: diff }: { clean: boolean; diffId: string },
+  result: { clean: boolean; diffId: string; head: string },
 ): Promise<void> {
-  const head = await git(['rev-parse', 'HEAD']);
-  const updated = addReview(record, { clean, diffId: diff, head });
+  const updated = addReview(record, result);
   await writeRecord(ref, updated);
-  console.log(JSON.stringify({ clean, diffId: diff, head, rounds: updated.rounds }));
+  console.log(JSON.stringify({ ...result, rounds: updated.rounds }));
 }
 
 function reviewResult(clean: boolean | undefined, found: string | undefined, nits: boolean): boolean | undefined {
@@ -422,11 +423,14 @@ function reviewResult(clean: boolean | undefined, found: string | undefined, nit
   return clean || n === 0;
 }
 
-// --nits: the commits since the clean review fix only its nits, so they need no round of their own.
-function checkRecordable(facts: Facts, nits: boolean): void {
-  if (nits && facts.unheld > 0) die('commit the nit fixes before you record them');
-  if (facts.review.pending === facts.diffId || (nits && facts.review.pending !== null)) return;
-  die('this diff was not sent to a reviewer: run ship.ts review, review its range, then record the result');
+// The commit a result counts for. --nits: the commits since the clean review fix only its nits, so they need no round
+// of their own.
+async function reviewedCommit(facts: Facts, nits: boolean): Promise<{ diffId: string; head: string }> {
+  const { pending } = facts.review;
+  if (!pending) die('no review to record: run ship.ts review, review its range, then record the result');
+  if (!nits) return pending;
+  if (facts.unheld > 0) die('commit the nit fixes before you record them');
+  return { diffId: facts.diffId, head: await git(['rev-parse', 'HEAD']) };
 }
 
 async function review(args: string[]): Promise<void> {
@@ -439,16 +443,17 @@ async function review(args: string[]): Promise<void> {
   const result = reviewResult(values.clean, values.found, nits);
   const g = await gather(positionals[0]);
   const { facts, record } = g;
-  if (!record) die('no branch to review: run next');
+  if (facts.detached) die('HEAD is detached: switch back to the branch that holds the work');
+  if (!record) die(`no branch to review: ${g.branch} is the base`);
   if (facts.diffId === '') die('the branch has no diff from the base');
   if (result !== undefined) {
-    checkRecordable(facts, nits);
-    await recordReview(record, facts.review, { clean: result, diffId: facts.diffId });
+    await recordReview(record, facts.review, { clean: result, ...(await reviewedCommit(facts, nits)) });
     return;
   }
   if (facts.unheld > 0) die('commit before you review');
   const { range, since } = await reviewRange(g.base, facts.review.lastReviewedCommit);
-  await writeRecord(record, { ...facts.review, pending: facts.diffId });
+  const head = await git(['rev-parse', 'HEAD']);
+  await writeRecord(record, { ...facts.review, pending: { diffId: facts.diffId, head } });
   console.log(JSON.stringify({ diffId: facts.diffId, range, rounds: facts.review.rounds, since }));
 }
 
@@ -549,4 +554,8 @@ const commands: Record<string, (args: string[]) => Promise<void>> = { next, publ
 const [command = '', ...rest] = process.argv.slice(2);
 const handler = commands[command];
 if (!handler) die(`usage: ship.ts <${Object.keys(commands).join('|')}> ...`);
-await handler(rest);
+try {
+  await handler(rest);
+} catch (error) {
+  die(errText(error));
+}

@@ -41,6 +41,12 @@ export function errText(error: unknown): string {
   return (x.stderr || x.stdout || x.message || String(error)).trim().split('\n')[0];
 }
 
+// A rejected push names its cause after the remote's notices and a hook's output, so the first line hides it.
+export function errTail(error: unknown): string {
+  const { stderr } = error as { stderr?: string };
+  return stderr ? stderr.trim().split('\n').slice(-40).join('\n') : errText(error);
+}
+
 export const WATCH_HOURS = 3;
 export const CI_START_MINUTES = 10;
 export const MAX_ROUNDS = 3;
@@ -276,8 +282,8 @@ function unresolvedThreads(pr: GqlPr, me: string): string[] {
 export interface ReviewRecord {
   reviewed: string[];
   lastReviewedCommit: string | null;
-  // The diffId that `ship.ts review` last printed: a result is recorded only for the diff that a reviewer saw.
-  pending: string | null;
+  // What `ship.ts review` last sent to a reviewer: a result is recorded for this commit, never for a later one.
+  pending: { diffId: string; head: string } | null;
   rounds: number;
   // The commit QA started on: a pull request gets one QA run.
   qa: string | null;
@@ -285,12 +291,17 @@ export interface ReviewRecord {
 
 export const NO_REVIEWS: ReviewRecord = { lastReviewedCommit: null, pending: null, qa: null, reviewed: [], rounds: 0 };
 
+function parsePending(pending: Partial<NonNullable<ReviewRecord['pending']>> | null | undefined) {
+  const { diffId, head } = pending ?? {};
+  return typeof diffId === 'string' && typeof head === 'string' ? { diffId, head } : null;
+}
+
 export function parseReviewRecord(json: unknown): ReviewRecord {
   if (typeof json !== 'object' || json === null) return NO_REVIEWS;
   const r = json as Partial<ReviewRecord>;
   return {
     lastReviewedCommit: typeof r.lastReviewedCommit === 'string' ? r.lastReviewedCommit : null,
-    pending: typeof r.pending === 'string' ? r.pending : null,
+    pending: parsePending(r.pending),
     qa: typeof r.qa === 'string' ? r.qa : null,
     reviewed: Array.isArray(r.reviewed) ? r.reviewed.filter((entry) => typeof entry === 'string') : [],
     rounds: typeof r.rounds === 'number' ? r.rounds : 0,
@@ -361,6 +372,7 @@ export function toPrFacts(pr: GqlPr, me: string, ci: CiFacts): PrFacts {
 
 export interface Facts {
   onBase: boolean;
+  detached?: boolean;
   unheld: number;
   ahead: number;
   behindRemote: number;
@@ -436,6 +448,8 @@ function reviewRule(facts: Facts, pr: PrFacts | null): Decision | undefined {
 const LOCAL_RULES: Rule<PrFacts | null>[] = [
   (_, pr) => (pr && pr.state !== 'OPEN' ? end('done', `the pull request is ${pr.state.toLowerCase()}`) : undefined),
   (facts, pr) => (!pr && facts.unheld === 0 && facts.ahead === 0 ? end('stop', 'nothing to ship') : undefined),
+  (facts) =>
+    facts.detached ? act('branch', 'HEAD is detached: switch back to the branch that holds the work') : undefined,
   (facts) => (facts.onBase ? act('branch', 'the work is on the base branch') : undefined),
   (facts) => (facts.unheld > 0 ? act('commit', `${facts.unheld} uncommitted file(s)`) : undefined),
   (facts) =>
