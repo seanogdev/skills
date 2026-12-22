@@ -27,12 +27,13 @@ Arguments from the user: `$ARGUMENTS`
 ## Steps
 
 1. **Leave a worktree the run removes.** With no scope argument, in a linked worktree, the run
-   removes the worktree this session works in, and a shell whose directory is removed fails every
-   later command. When your harness has an `ExitWorktree` tool and this session entered the
-   worktree with its `EnterWorktree` tool, call `ExitWorktree` with the action that keeps the
-   worktree, since the script removes it. Otherwise `cd` to the main checkout: the first
-   `worktree` line of `git worktree list --porcelain`. Either way, add `--branch <branch>` with the
-   worktree's branch to the arguments, since the main checkout has a branch of its own.
+   removes the worktree this session works in, unless `--branch` names a different branch. A shell
+   whose directory is removed fails every later command, so leave the worktree before such a run.
+   When your harness has an `ExitWorktree` tool and this session entered the worktree with its
+   `EnterWorktree` tool, call `ExitWorktree` with the action that keeps the worktree, since the
+   script removes it. Otherwise `cd` to the main checkout: the first `worktree` line of
+   `git worktree list --porcelain`. Either way, add `--branch <branch>` with the worktree's branch
+   to the arguments, since the main checkout has a branch of its own.
 
    `--repo --apply` and `--all --apply` can remove this session's worktree too. When the plan lists
    it, leave it the same way before applying, but without `--branch`.
