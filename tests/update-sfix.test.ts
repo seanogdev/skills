@@ -49,6 +49,15 @@ function thread(comments: GqlComment[], path = 'a.ts') {
   };
 }
 
+test('buildItems keeps a thread that a bot opened under the author login', () => {
+  const finding = { ...c({ at: '1', login: ME }), author: { __typename: 'Bot', login: ME } };
+  function items(first: GqlComment) {
+    return buildItems(pr({ reviewThreads: { nodes: [thread([first, c({ at: '2', login: ME })])] } }), ME);
+  }
+  assert.equal(items(finding).length, 1);
+  assert.equal(items(c({ at: '1', login: ME })).length, 0);
+});
+
 test('linkedShas reads commit links and dedupes to short shas', () => {
   const body =
     'Fixed in [abc1234](https://github.com/o/r/commit/abc1234def) and [x](https://github.com/o/r/commit/abc1234def)';

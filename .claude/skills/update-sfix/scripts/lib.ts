@@ -118,7 +118,7 @@ type Thread = GqlPr['reviewThreads']['nodes'][number];
 
 function threadItem(pr: GqlPr, thread: Thread, me: string): Item[] {
   const [first, ...rest] = thread.comments.nodes;
-  if (!first || first.author?.login === me) return [];
+  if (!first || (first.author?.login === me && !isBot(first))) return [];
   const notes = rest.map((comment) => toNote(comment, me));
   const firstAnswer = notes.findIndex((note) => note.isMe);
   if (firstAnswer === -1) return [];
