@@ -10,17 +10,17 @@ metadata:
       url: 'https://github.com/mattpocock/skills/blob/main/skills/engineering/implement/SKILL.md'
 ---
 
-Build the change, test-first, simplify it with `ssimplify`, then hand it to `sship`, which reviews it and takes it to a pull request. Load each with your harness's skill tool. If one is not installed, stop before you change any code and tell the user.
+Build the change, test-first, simplify it with `ssimplify`, then hand it to `sship`, which reviews it and takes it to a pull request. Load each with your harness's skill tool. If either isn't installed, stop before changing any code and tell the user.
 
 ## 1. Settle the brief
 
 The **brief** is what you build, from the first of these that exists:
 
-1. A link or reference in `$ARGUMENTS` to a ticket, issue or task. Fetch it, with its parent spec when it has one, from its tracker, and tell the user its title. If you cannot tell which item it means, ask.
+1. A link or reference in `$ARGUMENTS` to a ticket, issue or task. Fetch it from its tracker, along with its parent spec if it has one, and tell the user its title. If you can't tell which item it means, ask.
 2. A plan agreed in this conversation, such as one from `splan`. Follow its decisions as written.
 3. The prompt in `$ARGUMENTS`.
 
-If you have none of these, ask the user what to build. Before you write code, list the **seams**: the public interfaces where the behaviour can be tested, such as a function, an endpoint or a component. Use the seams the plan names. The step is done when you can name every seam and the behaviour each one gains.
+If none of these exists, ask the user what to build. Before writing code, list the **seams**: the public interfaces where the behaviour can be tested, such as a function, an endpoint or a component. Use the seams the plan names. The step is done when you can name every seam and the behaviour each one gains.
 
 ## 2. Build test-first
 
@@ -36,14 +36,14 @@ Run the typecheck and the test file you are working in after each green. The ste
 
 ## 3. Simplify
 
-Run `ssimplify` on the uncommitted work here, where the history of the work is: each approach you tried and dropped, each workaround, each check you loosened and everything you deferred. Tell it the suite, typecheck and lint pass on the working tree, so it skips its first run of them. Running it before the commits folds its fixes into them, and `sship`'s review reads the simplified change. The step is done when `ssimplify` gives its summary and the checks still pass.
+Run `ssimplify` here, on the uncommitted work, because this conversation holds the history of that work: each approach you tried and dropped, each workaround, each check you loosened and everything you deferred. Tell it the suite, typecheck and lint pass on the working tree, so it skips its first run of them. Running it before the commits folds its fixes into them, and `sship`'s review reads the simplified change. The step is done when `ssimplify` gives its summary and the checks still pass.
 
 ## 4. Commit
 
-Commit to the current branch in small commits that each do one thing. If the current branch is the default branch, make a new branch first.
+Commit to the current branch in small commits that each do one thing. If that's the default branch, create a new branch first.
 
 ## 5. Ship
 
-Run `sship` in a subagent with a fresh context when your harness has one, so the build's context does not ride along through every later turn; without one, run it here. Give the subagent the absolute path of the checkout and the branch, since its working directory can reset between commands, and have it load `sship` itself. The subagent has none of this conversation, so its brief carries the brief from step 1, for the pull request body, and says that `ssimplify` already ran, so `sship` skips it. It stops at `ready`, `done`, `stop` or `park`, or at a question only the user can answer, and returns its report. Put a question to the user, then send the answer back to the same subagent.
+Run `sship` in a subagent with a fresh context when your harness has one, so the build's context doesn't ride along through every later turn; without one, run it here. Give the subagent the absolute path of the checkout and the branch, since its working directory can reset between commands, and have it load `sship` itself. The subagent sees none of this conversation, so pass it the brief from step 1, for the pull request body, and tell it `ssimplify` already ran, so `sship` skips it. It stops at `ready`, `done`, `stop` or `park`, or at a question only the user can answer, and returns its report. If it returns a question, put it to the user, then send the answer back to the same subagent.
 
 Report the brief you built from, each seam and its tests, `ssimplify`'s summary, and `sship`'s report.
