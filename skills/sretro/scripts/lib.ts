@@ -117,7 +117,16 @@ function blocks(row: Row): Block[] {
   return typeof content === 'string' ? [{ text: content, type: 'text' }] : content;
 }
 
-function typed(text: string): string | undefined {
+// Shortened here so that a long paste doesn't push the person's own words past a later cut.
+function shortenPastes(text: string): string {
+  return text.replaceAll(
+    /<pasted_content id="(?<id>[^"]*)">(?<pasted>.*?)<\/pasted_content id="\k<id>">/gsu,
+    (_match, _id, pasted: string) => `[Pasted: ${oneLine(pasted, 60)}]`,
+  );
+}
+
+function typed(raw: string): string | undefined {
+  const text = shortenPastes(raw);
   const command = /<command-name>(?<name>.*?)<\/command-name>/su.exec(text)?.groups?.name;
   if (command !== undefined) {
     return `${command} ${/<command-args>(?<args>.*?)<\/command-args>/su.exec(text)?.groups?.args ?? ''}`.trim();

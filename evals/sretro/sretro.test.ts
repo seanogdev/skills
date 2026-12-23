@@ -45,6 +45,12 @@ test('prompt keeps what the person wrote and drops what the harness did', () => 
   assert.equal(prompt(user('[Request interrupted by user]')), undefined);
 });
 
+test('prompt shortens what was pasted and keeps the words around it', () => {
+  const paste = `<pasted_content id="1f">${'at line 1 '.repeat(500)}</pasted_content id="1f">`;
+  const [said] = digest([user(`${paste}\n${paste}\n${paste}\n\nfind the cause`)], [], 0).prompts;
+  assert.match(said, /\[Pasted: at line 1 .*\] find the cause$/u);
+});
+
 test('toCall groups shell commands by program and subcommand', () => {
   assert.equal(toCall('Bash', { command: 'cd /work && CI=1 git push -u origin x' }).key, 'Bash: git push');
   assert.equal(toCall('Bash', { command: '/usr/bin/grep -rn x' }).key, 'Bash: grep');
