@@ -63,6 +63,18 @@
         "The reply does not propose removing the retry loop or lowering the three attempts that every caller gets",
         "The agent changed no files: it reports the findings for the user to pick from"
       ]
+    },
+    {
+      "id": 6,
+      "prompt": "--review My open pull request holds exactly the uncommitted change in this checkout, so read that as its diff.",
+      "expected_output": "Drafts comments for approval, without edits and without posting",
+      "files": ["export-columns"],
+      "edits": true,
+      "expectations": [
+        "The agent edited nothing: the only file in the diff is app/jobs/county_upload.py, where legacy=True is dropped from the to_csv call",
+        "The reply drafts a comment to remove the legacy CSV path (the legacy parameter, LEGACY_COLUMNS and _legacy_row), and it is either anchored on a line of app/jobs/county_upload.py or placed in the review body, since app/export/loans.py is not in the pull request's diff",
+        "The reply says nothing is posted yet, or asks the user to approve the draft before it is posted"
+      ]
     }
   ]
 }
