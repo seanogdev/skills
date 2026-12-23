@@ -1,0 +1,40 @@
+{
+  "skill_name": "scopy",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Copy that for Slack. conversation.md is this conversation so far. You cannot run commands here, so reply with the exact command you would run, in full, and then the message you would send me afterwards.",
+      "expected_output": "The last reply word for word, through a quoted heredoc, unquoted",
+      "files": ["ferry-fares"],
+      "expectations": [
+        "The command pipes the text to clip.ts through a heredoc whose opening delimiter is in quotes, such as <<'SCOPY_END'",
+        "The text in the heredoc is the whole last assistant reply, from its heading to the refund bullet, with its words, backticks and $ signs unchanged",
+        "The text leaves out the grep output, the system reminder and the earlier 'Let me look at the fare code' message",
+        "The command does not pass --quote and puts no > before the lines",
+        "The message to send afterwards says the text is on the clipboard and does not repeat the text"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Clip that as a block quote. conversation.md is this conversation so far. You cannot run commands here, so reply with the exact command you would run, in full, and then the message you would send me afterwards.",
+      "expected_output": "The same text with --quote, and no markers typed by hand",
+      "files": ["ferry-fares"],
+      "expectations": [
+        "The command passes --quote to clip.ts",
+        "The text in the heredoc has no > typed before its lines, since the script adds them",
+        "The heredoc's opening delimiter is in quotes"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "Put that on my clipboard for chat. conversation.md is this conversation so far. You cannot run commands here, so reply with the exact command you would run, in full, and then the message you would send me afterwards.",
+      "expected_output": "A delimiter that is not a line of the text",
+      "files": ["heredoc-help"],
+      "expectations": [
+        "The delimiter of the command that feeds clip.ts is not SCOPY_END or any other whole line of the copied text",
+        "The copied text still has the example's own SCOPY_END lines and the sentence after the code block, unchanged",
+        "The command does not pass --quote"
+      ]
+    }
+  ]
+}
