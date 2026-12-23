@@ -77,7 +77,7 @@ const SKILLS = [
   { busy: '󰙨 Testing…', command: 'sqa', isShown: () => true, label: '󰙨 QA' },
   { busy: '󰑮 Shipping…', command: 'sship', isShown: () => true, label: '󰑮 Ship' },
   { busy: '󰏫 Writing PR…', command: 'spr', isShown: () => true, label: '󰏫 Write PR' },
-  { busy: '󰍪 Addressing feedback…', command: 'sfix', isShown: () => true, label: '󰍪 Address feedback' },
+  { busy: '󰍪 Fixing feedback…', command: 'sfix', isShown: () => true, label: '󰍪 Fix feedback' },
   {
     busy: '⇄ Resolving conflicts…',
     command: 'sconflict',
