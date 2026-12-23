@@ -1,0 +1,39 @@
+From 8cc8d3ceb87c73adb0012ad7cfde6ed6da7a0b6b Mon Sep 17 00:00:00 2001
+From: Robin Vale <robin@example.invalid>
+Date: Wed, 23 Dec 2026 03:33:18 +0000
+Subject: [PATCH 1/2] Hold an offered plot for a week
+
+People told us two days is not enough to visit the site before they answer.
+---
+ src/holds.js | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/src/holds.js b/src/holds.js
+index 324989e..56a1820 100644
+--- a/src/holds.js
++++ b/src/holds.js
+@@ -1,4 +1,4 @@
+-const HOLD_HOURS = 48;
++const HOLD_HOURS = 168;
+ 
+ export function holdPlot(plot, person, now) {
+   return { plot: plot.id, person: person.id, until: now + HOLD_HOURS * 3_600_000 };
+
+From 546062a09721ed405d8d1b66cefb2bc2c17ff3fc Mon Sep 17 00:00:00 2001
+From: Robin Vale <robin@example.invalid>
+Date: Wed, 23 Dec 2026 03:33:18 +0000
+Subject: [PATCH 2/2] Say how to visit the site in the offer letter
+
+---
+ src/letters.js | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/src/letters.js b/src/letters.js
+index 7cabcd1..2373da0 100644
+--- a/src/letters.js
++++ b/src/letters.js
+@@ -1,3 +1,3 @@
+ export function offerLetter(person, plot) {
+-  return [`Dear ${person.name},`, `Plot ${plot.id} is free.`].join('\n');
++  return [`Dear ${person.name},`, `Plot ${plot.id} is free.`, 'Call the warden to visit it.'].join('\n');
+ }

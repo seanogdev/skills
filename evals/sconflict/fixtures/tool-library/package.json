@@ -1,0 +1,7 @@
+{
+  "name": "tool-library",
+  "type": "module",
+  "dependencies": {
+    "pocket-db": "2.1.0"
+  }
+}

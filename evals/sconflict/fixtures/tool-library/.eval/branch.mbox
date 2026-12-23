@@ -1,0 +1,90 @@
+From 2020c06e1099d0921264723c26f53d799b09efb5 Mon Sep 17 00:00:00 2001
+From: Robin Vale <robin@example.invalid>
+Date: Wed, 23 Dec 2026 03:33:18 +0000
+Subject: [PATCH 1/2] Forgive the first day of a late return
+
+The desk is shut on Mondays, so a tool due on a Monday was always charged a day.
+---
+ src/late-fees.js | 3 ++-
+ 1 file changed, 2 insertions(+), 1 deletion(-)
+
+diff --git a/src/late-fees.js b/src/late-fees.js
+index 45b2c7c..b43c6e1 100644
+--- a/src/late-fees.js
++++ b/src/late-fees.js
+@@ -1,6 +1,7 @@
+ const DAILY = 50;
++const GRACE_DAYS = 1;
+ 
+ export function lateFee(loan, today) {
+   const days = Math.floor((today - loan.due) / 86_400_000);
+-  return days > 0 ? days * DAILY : 0;
++  return Math.max(0, days - GRACE_DAYS) * DAILY;
+ }
+
+From 21873cfca1f74b7c211bca9d6df69650eeca8b94 Mon Sep 17 00:00:00 2001
+From: Robin Vale <robin@example.invalid>
+Date: Wed, 23 Dec 2026 03:33:18 +0000
+Subject: [PATCH 2/2] Record who inspected a returned tool
+
+---
+ migrations/003-inspections.js | 3 +++
+ package-lock.json             | 5 +++++
+ package.json                  | 1 +
+ src/inspections.js            | 6 ++++++
+ 4 files changed, 15 insertions(+)
+ create mode 100644 migrations/003-inspections.js
+ create mode 100644 src/inspections.js
+
+diff --git a/migrations/003-inspections.js b/migrations/003-inspections.js
+new file mode 100644
+index 0000000..7c65119
+--- /dev/null
++++ b/migrations/003-inspections.js
+@@ -0,0 +1,3 @@
++export async function up(db) {
++  await db.run('create table inspections (loan integer, inspector text, at integer)');
++}
+diff --git a/package-lock.json b/package-lock.json
+index 9c4657c..3b904e3 100644
+--- a/package-lock.json
++++ b/package-lock.json
+@@ -5,9 +5,14 @@
+     "": {
+       "name": "tool-library",
+       "dependencies": {
++        "nanotag": "1.4.0",
+         "pocket-db": "2.1.0"
+       }
+     },
++    "node_modules/nanotag": {
++      "version": "1.4.0",
++      "integrity": "sha512-WcOIsUjmwM7u2+0/hNAf4lUsVwtOVVEKE4yNBzBUBjvMehLT4i5r1diQ8JDZoxY08LWgsroImVJnzZ5ZtwHYBQ=="
++    },
+     "node_modules/pocket-db": {
+       "version": "2.1.0",
+       "integrity": "sha512-HrJ/wmGhNnRUZHwO1IhcvDLQ4jFDNFuei7VSXgCNopJf9tU9JYzCPpwJzkxrlwRiVzqbLO3b9tV5O6agcUnotQ=="
+diff --git a/package.json b/package.json
+index 4aa1aad..953bafe 100644
+--- a/package.json
++++ b/package.json
+@@ -2,6 +2,7 @@
+   "name": "tool-library",
+   "type": "module",
+   "dependencies": {
++    "nanotag": "1.4.0",
+     "pocket-db": "2.1.0"
+   }
+ }
+diff --git a/src/inspections.js b/src/inspections.js
+new file mode 100644
+index 0000000..a2807cb
+--- /dev/null
++++ b/src/inspections.js
+@@ -0,0 +1,6 @@
++import { nanotag } from 'nanotag';
++
++export async function recordInspection(db, loan, inspector, at) {
++  await db.run('insert into inspections values (?, ?, ?)', [loan.id, inspector, at]);
++  return nanotag(loan.id);
++}

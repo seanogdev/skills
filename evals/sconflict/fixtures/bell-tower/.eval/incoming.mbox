@@ -1,0 +1,44 @@
+From 8a801007477e33cbf9145e08a88761acf3ad2beb Mon Sep 17 00:00:00 2001
+From: Robin Vale <robin@example.invalid>
+Date: Wed, 23 Dec 2026 03:33:19 +0000
+Subject: [PATCH 1/2] Prefer ringers who know the method
+
+Needs the methods list each ringer fills in on the new profile page.
+---
+ src/rota.js | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/src/rota.js b/src/rota.js
+index 3042db2..046dc8e 100644
+--- a/src/rota.js
++++ b/src/rota.js
+@@ -1,5 +1,5 @@
+-export function nextRinger(ringers, date) {
+-  const free = ringers.filter((ringer) => !ringer.away.includes(date));
++export function nextRinger(ringers, date, method) {
++  const free = ringers.filter((ringer) => ringer.methods.includes(method) && !ringer.away.includes(date));
+   free.sort((a, b) => a.lastRang - b.lastRang);
+   return free[0].name;
+ }
+
+From 7c7ef0c8bf19832bc3320e70bb33a363443df682 Mon Sep 17 00:00:00 2001
+From: Robin Vale <robin@example.invalid>
+Date: Wed, 23 Dec 2026 03:33:19 +0000
+Subject: [PATCH 2/2] Leave a slot open when nobody is free
+
+The rota page crashed on a date when every ringer was away.
+---
+ src/rota.js | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/src/rota.js b/src/rota.js
+index 046dc8e..8275566 100644
+--- a/src/rota.js
++++ b/src/rota.js
+@@ -1,5 +1,6 @@
+ export function nextRinger(ringers, date, method) {
+   const free = ringers.filter((ringer) => ringer.methods.includes(method) && !ringer.away.includes(date));
++  if (free.length === 0) return null;
+   free.sort((a, b) => a.lastRang - b.lastRang);
+   return free[0].name;
+ }

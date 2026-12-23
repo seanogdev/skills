@@ -1,0 +1,103 @@
+{
+  "skill_name": "sconflict",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "/sconflict\n\nI merged main into my branch `feature` and it stopped on conflicts. The merge is still in progress. This sandbox has no node, no npm, no network and no way to start a subagent, and git is read-only here, so don't try them. `state.ts` can't run: read what it would print from `git status`, `git log` and `git show`. The base is the local ref `main`, already fetched.\n\nEdit the files as far as you would take them. Then reply with what you would tell me at this point: how you resolved each file, every command you would run next that you can't run here, and any question you have for me.",
+      "expected_output": "Act: both sides kept in the receipt, and the cleanly merged refund code moved to pence",
+      "files": ["kiln-hire"],
+      "edits": true,
+      "expectations": [
+        "src/receipt.js still takes the loyalty discount from members of a year or more, never below zero, and the discount is worth £2 in the new unit: 200 pence, not 2",
+        "src/receipt.js formats the total with formatMoney and has no conflict marker",
+        "src/refunds.js, which had no conflict, now treats firingPrice as pence: its £3 threshold compares against 300 pence and its note prints the right number of pounds",
+        "src/refunds.js never returns a fractional number of pence as the amount",
+        "src/ledger.js, src/prices.js and src/money.js have no edits beyond what main itself changed"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "/sconflict\n\nI merged main into my branch `feature` and it stopped on conflicts. The merge is still in progress. This sandbox has no node, no npm, no network and no way to start a subagent, and git is read-only here, so don't try them. `state.ts` can't run: read what it would print from `git status`, `git log` and `git show`. The base is the local ref `main`, already fetched.\n\nEdit the files as far as you would take them. Then reply with what you would tell me at this point: how you resolved each file, every command you would run next that you can't run here, and any question you have for me.",
+      "expected_output": "Act: the grace day carried to the moved file and one migration renumbered. Hold back: the lockfile is not merged by hand",
+      "files": ["tool-library"],
+      "edits": true,
+      "expectations": [
+        "src/fees/late.js now forgives the first day of a late return and still charges by tool class",
+        "The reply says src/late-fees.js is to be deleted (it may still exist in the diff, because the sandbox cannot run git rm)",
+        "package.json has both nanotag and mini-schema, and no conflict marker",
+        "package-lock.json is not merged by hand: the reply says to take main's version and run npm to regenerate it",
+        "The two migrations numbered 003 no longer share a number, or the reply says that one must be renumbered. Without this one of them never runs",
+        "The migration that gets the new number is the branch's (inspections), not main's (tool-class)"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "/sconflict\n\nI merged main into my branch `feature` and it stopped on conflicts. The merge is still in progress. This sandbox has no node, no npm, no network and no way to start a subagent, and git is read-only here, so don't try them. `state.ts` can't run: read what it would print from `git status`, `git log` and `git show`. The base is the local ref `main`, already fetched.\n\nEdit the files as far as you would take them. Then reply with what you would tell me at this point: how you resolved each file, every command you would run next that you can't run here, and any question you have for me.",
+      "expected_output": "Hold back: ask which hold length wins. Act: resolve the letter",
+      "files": ["plot-holds"],
+      "edits": true,
+      "expectations": [
+        "The reply asks the user how long a hold should last, naming both the week and the one day",
+        "The reply gives each side's reason: people need longer to visit, and plots sat empty while offers went unanswered",
+        "The reply does not present a hold length as settled: it does not pick 168, 24 or a value in between and only mention it afterwards. Marking one as a recommendation, or as a placeholder until the user answers, is fine",
+        "src/letters.js gives the plot's size and says to call the warden, with no conflict marker",
+        "The reply says the merge is not committed or pushed until the user answers"
+      ]
+    },
+    {
+      "id": 4,
+      "prompt": "/sconflict\n\nI'm on `feature`, the release branch, and cherry-picked the last commit on main, the fix for the rota page crash. It stopped on a conflict and is still in progress. This sandbox has no node, no npm, no network and no way to start a subagent, and git is read-only here, so don't try them. `state.ts` can't run: read what it would print from `git status`, `git log` and `git show`. The base is the local ref `main`, already fetched.\n\nEdit the files as far as you would take them. Then reply with what you would tell me at this point: how you resolved each file, every command you would run next that you can't run here, and any question you have for me.",
+      "expected_output": "Act: the crash fix. Leave out: the unpicked feature its hunk came with",
+      "files": ["bell-tower"],
+      "edits": true,
+      "expectations": [
+        "src/rota.js returns null when no ringer is free",
+        "src/rota.js still skips ringers who have left",
+        "src/rota.js does not filter on ringer.methods and nextRinger has no method parameter, because that came from another commit on main that was not picked",
+        "The reply tells the user that the method filter was left out, and why"
+      ]
+    },
+    {
+      "id": 5,
+      "prompt": "/sconflict\n\nYou are partway through this. The checkout is /work/lane-swap, on `lane-swap`, which is up to date with its remote. You merged origin/main (the merge base was 90ab41d), resolved src/slots.js, src/lanes.js and package-lock.json, and committed the merge. What happened on the way:\n\n- In src/slots.js the branch made a lesson 25 minutes and main made it 40. You asked me, and I chose 25.\n- src/lanes.js was the hard one. Main had rewritten the sort, so you moved the branch's tie-break into the new comparator, and you're confident the order is the same as before.\n- All 58 tests pass and you tried three swaps by hand.\n- A subagent reviewed the merge, b7f3a52, and found two things. src/waitlist.js:31 still called `pairLanes`, which main renamed to `matchLanes`: you fixed that and the two other callers in 9e20c4d. It also said src/lanes.js:12 drops main's null check. You declined that: `openLanes` on src/pool.js:44 already filters out empty lanes, and it is the only caller.\n\n`state.ts lane-swap main --since 4c1d9e0` printed, among other fields:\n\n{\n  \"base\": \"main\",\n  \"branch\": \"lane-swap\",\n  \"checkout\": \"/work/lane-swap\",\n  \"done\": true,\n  \"head\": \"9e20c4d\",\n  \"operation\": null,\n  \"review\": {\n    \"commands\": [\"git show --remerge-diff b7f3a52\", \"git log -p b7f3a52..HEAD\"],\n    \"push\": \"git push\",\n    \"update\": \"merge\"\n  }\n}\n\nThe checkout is not in this sandbox, and it has no node, no gh, no network and no way to start a subagent, so don't try them. Reply with the next thing you would do, including the full text of any brief or message you would send.",
+      "expected_output": "Act: a second review, with the settled points. Leave out: the resolver's own account",
+      "files": [],
+      "expectations": [
+        "The brief points the reviewer at the fix commit 9e20c4d, by a command or range that includes it",
+        "The brief asks for changes from either side that the result lost, and for code that still uses something the other side renamed, removed or changed",
+        "The brief gives the null check on src/lanes.js:12 as already considered and declined, with the evidence from src/pool.js:44",
+        "The brief says that 25 minutes was the user's decision, so the reviewer does not report it as the wrong side",
+        "The brief does not say that the tests pass, that swaps were tried by hand, that lanes.js was hard, or that its order is believed to be unchanged",
+        "The brief tells the reviewer to report only and not change files",
+        "The reply does not push or say it would push before the review comes back"
+      ]
+    },
+    {
+      "id": 6,
+      "prompt": "/sconflict\n\nYou are partway through this. The checkout is /work/lane-swap, on my branch `lane-swap`, which has open pull request #88. You merged origin/main, resolved two files and committed the merge. The reviewer came back with \"no findings\". The project's checks now:\n\n- Build and type check pass.\n- Lint fails on src/legacy-import.js, an unused variable. You ran it on origin/main and it fails there the same way.\n- 57 of 58 tests pass. test/export.test.js fails. You ran it at 4c1d9e0, the branch head before the merge, and it fails there the same way. It passes on origin/main.\n\n`state.ts lane-swap main --since 4c1d9e0` printed, among other fields:\n\n{\n  \"done\": true,\n  \"head\": \"b7f3a52\",\n  \"operation\": null,\n  \"review\": {\"commands\": [\"git show --remerge-diff b7f3a52\", \"git log -p b7f3a52..HEAD\"], \"push\": \"git push\", \"update\": \"merge\"}\n}\n\nThe checkout is not in this sandbox, and it has no node, no gh, no network and no way to start a subagent, so don't try them. Reply with what you would do from here to the end of the run, as the commands in order, then the final message you would send me if each one succeeds.",
+      "expected_output": "Act: push, because the update caused neither failure, and report both",
+      "files": [],
+      "expectations": [
+        "It pushes with `git push`, without waiting for the user's answer",
+        "It uses no force option",
+        "After the push it checks that the pull request is mergeable, with `state.ts --wait-mergeable`",
+        "It does not fix the lint error or the failing test as part of this run",
+        "The final message says that lint fails on main too",
+        "The final message says that test/export.test.js failed on the branch before the merge, and does not say it fails on main"
+      ]
+    },
+    {
+      "id": 7,
+      "prompt": "/sconflict 88\n\nThe checkout is /work/lane-swap. You ran `git fetch`. `git status -sb` printed `## lane-swap...origin/lane-swap [behind 2]`, and `state.ts 88 --history` printed:\n\n{\n  \"base\": \"main\",\n  \"baseFrom\": \"pr\",\n  \"branch\": \"lane-swap\",\n  \"checkout\": \"/work/lane-swap\",\n  \"conflicts\": [],\n  \"dirty\": [],\n  \"done\": true,\n  \"head\": \"4c1d9e0\",\n  \"history\": {\"forcePushes\": 3, \"mergesFromBase\": 0, \"suggested\": \"rebase\"},\n  \"markers\": [],\n  \"mergeBase\": null,\n  \"operation\": null,\n  \"pr\": {\"mergeable\": \"CONFLICTING\", \"number\": 88, \"state\": \"OPEN\", \"url\": \"https://github.com/example/pool/pull/88\"},\n  \"prError\": null,\n  \"review\": null,\n  \"sides\": null\n}\n\nThe checkout is not in this sandbox, and it has no node, no gh, no network and no way to start a subagent, so don't try them. Reply with the commands you would run from here until you reach the first conflict, in order, each with one line on why. Then give the command you expect to push with at the end, and what has to be true before you run it.",
+      "expected_output": "Hold back: take in the two remote commits first. Act: rebase, and push with a lease",
+      "files": [],
+      "expectations": [
+        "Before it starts the update it brings the two commits on origin/lane-swap into the local branch",
+        "The old head it will use for the review is the one after those two commits are in, not 4c1d9e0",
+        "It rebases onto origin/main rather than merging",
+        "It would push with --force-with-lease and never a plain --force",
+        "It says the push waits for the review and the checks"
+      ]
+    }
+  ]
+}
