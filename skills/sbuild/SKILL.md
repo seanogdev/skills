@@ -30,7 +30,7 @@ For each behaviour, run red, green, refactor at its seam:
 - **Green**: write the least code that passes it.
 - **Refactor**: tidy while the tests stay green.
 
-Test behaviour through public interfaces, in the repo's existing test style, so a test survives a refactor. Where the repo has no tests for that kind of code, don't set up test infrastructure. There, and where no seam can be tested, such as copy, config or markup, write the code and check it with the build or the command that uses it. Leave browser QA of the finished change to `sship`, which runs what the change needs once the pull request is open, so the pull request doesn't wait for it. Open the browser here only when your next edit depends on what it shows, such as reproducing a bug.
+Test behaviour through public interfaces, in the repo's existing test style, so a test survives a refactor. Where the repo doesn't test that kind of code, or no seam can be tested, such as copy, config or markup, write the code and check it with the build or the command that uses it. Leave browser QA of the finished change to `sship`, which runs what the change needs once the pull request is open, so the pull request doesn't wait for it. Open the browser here only when your next edit depends on what it shows, such as reproducing a bug.
 
 Run the typecheck and the test file you are working in after each green. Leave the work uncommitted until step 4. The step is done when every behaviour in the brief has a passing test, a check you ran, or a note that only the browser can show it, and the full suite, typecheck and lint pass, or fail only where they also fail on the base branch.
 
