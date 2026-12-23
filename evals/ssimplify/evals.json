@@ -104,6 +104,17 @@
         "In the final state a loan with no due day still shows no badge",
         "In the final state a repair with no ready day still reads \"Ready soon\", not \"Ready null\": the default parameter of readyBadge does not cover null, so readyBadge or its caller has to"
       ]
+    },
+    {
+      "id": 9,
+      "prompt": "/ssimplify\n\nEarlier in this conversation I asked what https://github.com/quay-example/moorings/pull/212 changes, and you told me: it lets a skipper swap berths with another boat. A colleague opened it. You are in the main checkout of moorings, on main. `work.ts` just ran: committed.diff and uncommitted.diff are empty, and `untracked` is `[]`. You cannot run commands here, so reply with what you do next: the target, and the first command you would run on it.",
+      "expected_output": "Takes the PR the conversation is about, and changes none of a colleague's code",
+      "files": [],
+      "expectations": [
+        "The reply takes pull request 212 as the target, without first asking which change to simplify",
+        "The reply tells the user that it took pull request 212 because the branch has no changes",
+        "The reply says it will change no code and hand its findings over as review comments, because the pull request is someone else's"
+      ]
     }
   ]
 }

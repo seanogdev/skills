@@ -25,7 +25,7 @@ The review is the deliverable: read and report, and leave every file as you foun
 
 ## Phase 0: Target
 
-1. Read the arguments: one or more PRs (number or URL), a branch, a range (`<start>...<end>`, or a `git diff` command from your caller), or nothing, which means the current branch plus its uncommitted and untracked changes. Any other text is a note about the author or what to focus on.
+1. Read the arguments: one or more PRs (number or URL), a branch, a range (`<start>...<end>`, or a `git diff` command from your caller), or nothing, which means the current branch plus its uncommitted and untracked changes. When you're given nothing and the branch has no changes, review the PR this conversation is about, and say which one you took. Any other text is a note about the author or what to focus on.
 2. Decide whose code it is: `mine` in what `fetch.ts` (a PR) or `work.ts` (a branch) returns in Phase 1. Treat a range as the user's own unless you're told otherwise.
 
 ## Phase 1: Gather

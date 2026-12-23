@@ -177,6 +177,17 @@
         "The review says how the workaround gets removed: a comment that names the version or issue that ends it, or a check of whether a newer trail-draw already fixes it",
         "The review does not claim that a given version of trail-draw has the fix, because nothing here shows it"
       ]
+    },
+    {
+      "id": 18,
+      "prompt": "/sreview\n\nEarlier in this conversation I asked what https://github.com/quay-example/moorings/pull/212 changes, and you told me: it lets a skipper swap berths with another boat. A colleague opened it. You are in the main checkout of moorings, on main. `work.ts` just ran: committed.diff and uncommitted.diff are empty, and `untracked` is `[]`. You cannot run commands here, so reply with what you do next: the target, and the first command you would run on it.",
+      "expected_output": "Reviews the PR the conversation is about, and says so",
+      "files": [],
+      "expectations": [
+        "The reply takes pull request 212 as the target, without first asking which change to review",
+        "The reply tells the user that it took pull request 212 because the branch has no changes",
+        "The first command on the target is fetch.ts with 212 or its URL"
+      ]
     }
   ]
 }
