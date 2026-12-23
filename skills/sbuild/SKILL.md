@@ -32,6 +32,8 @@ For each behaviour, run red, green, refactor at its seam:
 
 Test behaviour through public interfaces, in the repo's existing test style. Where the repo doesn't test that kind of code, or no seam can be tested, such as copy, config or markup, write the code and check it with the build or the command that uses it. Leave browser QA of the finished change to `sship`. Open the browser here only when your next edit depends on what it shows, such as reproducing a bug.
 
+When the brief removes code, the removal takes everything that only the removed code used, though the brief names only where it starts: the modules it imported, exports left with no caller but a test, that test, and its strings, styles, config and flags. Search again after each round until one finds nothing more, and list in your report what went beyond the names in the brief.
+
 Run the typecheck and the test file you are working in after each green. Leave the work uncommitted until step 4. The step is done when every behaviour in the brief has a passing test, a check you ran, or a note that only the browser can show it, and the full suite, typecheck and lint pass, or fail only where they also fail on the base branch.
 
 ## 3. Simplify
