@@ -1,0 +1,15 @@
+diff --git a/src/feed.js b/src/feed.js
+index 2f1f6ce..c6ab03c 100644
+--- a/src/feed.js
++++ b/src/feed.js
+@@ -2,6 +2,8 @@ import { turn } from './motor.js';
+ import { record } from './log.js';
+ 
+ export async function feed(tank, send) {
+-  await turn(tank.id, 200, send);
+-  record(tank.id, 1);
++  for (let i = 0; i < tank.portions; i++) {
++    await turn(tank.id, 200, send);
++  }
++  record(tank.id, tank.portions);
+ }

@@ -1,0 +1,19 @@
+diff --git a/src/bookings.js b/src/bookings.js
+index f966d8d..2ceb02b 100644
+--- a/src/bookings.js
++++ b/src/bookings.js
+@@ -1,10 +1,12 @@
+ import { sailings, bookings } from './store.js';
+ 
+-export function book(sailingId, { passengers, email }) {
++export function book(sailingId, { passengers, email, carMetres = 0 }) {
+   const sailing = sailings.get(sailingId);
+   if (sailing.seats < passengers) throw new Error('sailing full');
++  if (sailing.deckMetres < carMetres) throw new Error('car deck full');
+   sailing.seats -= passengers;
+-  const booking = { id: crypto.randomUUID(), sailingId, passengers, email, paid: false, at: Date.now() };
++  sailing.deckMetres -= carMetres;
++  const booking = { id: crypto.randomUUID(), sailingId, passengers, carMetres, email, paid: false, at: Date.now() };
+   bookings.set(booking.id, booking);
+   return booking;
+ }

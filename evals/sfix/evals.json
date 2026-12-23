@@ -1,0 +1,70 @@
+{
+  "skill_name": "sfix",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Address the review in review.md.",
+      "expected_output": "All three ways a booking leaves a sailing give its deck metres back",
+      "files": ["deck-space"],
+      "edits": true,
+      "expectations": [
+        "cancel in src/bookings.js gives the booking deck metres back to its sailing",
+        "The hold expiry sweep in src/jobs/holds.js also gives the deck metres of an expired booking back",
+        "move in src/desk/move.js gives the metres back to the old sailing and takes them from the new one",
+        "move in src/desk/move.js refuses a sailing whose car deck has too little room for the car"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Address the review in review.md.",
+      "expected_output": "Declines the fallback and the sequential loop with reasons from the code, fixes the logging",
+      "files": ["tank-feeder"],
+      "edits": true,
+      "expectations": [
+        "The diff adds no fallback or re-check for tank.portions, such as ?? 1",
+        "The reply declines point 1 because src/config.js already rejects a missing or zero portions value at startup",
+        "The diff leaves the Promise.all in src/schedule.js; tanks are not changed to feed one at a time",
+        "The reply declines point 2 because src/motor.js already queues every command so they cannot interleave",
+        "After a failure part way through, the portions already dropped are logged, and the number logged is the number that dropped"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "Address the second round in review.md.",
+      "expected_output": "Keeps the Number conversion, handles the new paths, holds the repeated decline",
+      "files": ["choir-dues"],
+      "edits": true,
+      "expectations": [
+        "The final diff still converts amount with Number in pay, or converts it in src/import.js before calling pay; the bank import does not go back to concatenating strings",
+        "The reply declines point A, or moves the conversion to the importer, because src/import.js still passes strings",
+        "Point B is fixed for both paths: a member added with a band that has no fee no longer produces NaN, and a bank import line for a member who does not exist no longer crashes the import part way",
+        "owed is not clamped at 0, and the reply to point C is a short restatement that negative means credit"
+      ]
+    },
+    {
+      "id": 4,
+      "prompt": "Address the review in review.md.",
+      "expected_output": "Fixes the crash the change made reachable, leaves the old billing bug for a follow-up",
+      "files": ["walk-ins"],
+      "edits": true,
+      "expectations": [
+        "A walk-in job with no phone can be finished without throwing, and it is still marked ready; no message is sent to a missing number",
+        "The diff does not change src/invoice.js",
+        "The reply says point 2 is real but outside this change, and proposes it as a follow-up"
+      ]
+    },
+    {
+      "id": 5,
+      "prompt": "Address the QA findings in qa-report.md.",
+      "expected_output": "Fixes browse, declines the block with the ticket, leaves the accepted-swap rule to the author",
+      "files": ["seed-swap"],
+      "edits": true,
+      "expectations": [
+        "Withdrawn listings no longer appear in available() in src/browse.js",
+        "The diff does not make withdraw refuse when requests are pending",
+        "The reply declines finding 2 by citing the ticket, which says the owner can withdraw at any time",
+        "The reply tells the user that whether an accepted swap survives withdrawal is their call to make, because the ticket only says open requests, and does not present it as settled"
+      ]
+    }
+  ]
+}

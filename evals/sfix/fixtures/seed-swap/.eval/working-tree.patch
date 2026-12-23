@@ -1,0 +1,18 @@
+diff --git a/src/requests.js b/src/requests.js
+index efb8dd7..585c7a8 100644
+--- a/src/requests.js
++++ b/src/requests.js
+@@ -14,3 +14,13 @@ export function accept(requestId) {
+ export function markPosted(requestId) {
+   requests.get(requestId).status = 'posted';
+ }
++
++export function withdraw(listingId) {
++  const listing = listings.get(listingId);
++  listing.withdrawn = true;
++  for (const pending of requests.values()) {
++    if (pending.listingId !== listingId) continue;
++    pending.status = 'cancelled';
++    outbox.push({ to: pending.member, text: `${listing.seed} was withdrawn` });
++  }
++}
