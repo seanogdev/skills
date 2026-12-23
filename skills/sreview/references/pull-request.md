@@ -28,3 +28,5 @@ Write `$DIR/draft.json`:
 - Add a `suggestion` block only when its content replaces exactly the anchored lines, from `startLine` to `line`, and applying it resolves the finding completely. Otherwise describe the fix in prose.
 
 Run `node scripts/post.ts --dry-run "$DIR/fetch.json" < "$DIR/draft.json"` and read what it prints: comments on lines outside the diff move into the body. Then post with `node scripts/post.ts "$DIR/fetch.json" < "$DIR/draft.json"`. It refuses when the PR has new commits since `fetch.ts` read it; review those commits first, then fetch again. Give the user the review's URL.
+
+The review comments without approving. When the user asks you to approve, add `--approve` to both commands, instead of running `gh pr review`, so an approval never covers commits nobody reviewed.

@@ -1,12 +1,13 @@
 #!/usr/bin/env node
-// Post an approved draft as one COMMENT review on the PR that pr.json names, as fetch.ts or work.ts wrote it.
+// Post an approved draft as one review on the PR that pr.json names, as fetch.ts or work.ts wrote it.
 // Comments on lines outside the diff move into the review body, since GitHub rejects the whole review over one
 // bad anchor.
-// Usage: post.ts [--dry-run] <pr.json> < draft.json   (--dry-run prints the review instead of posting it)
+// Usage: post.ts [--dry-run] [--approve] <pr.json> < draft.json   (--dry-run prints the review instead of posting it)
 
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { parseArgs } from 'node:util';
 
 import {
   bodyWithMoved,
@@ -26,11 +27,17 @@ function die(message: string): never {
 }
 
 try {
-  const args = process.argv.slice(2);
-  const dryRun = args.includes('--dry-run');
-  const prPath = args.find((arg) => arg !== '--dry-run');
-  if (prPath === undefined || prPath === '-h' || prPath === '--help') {
-    console.error('usage: post.ts [--dry-run] <pr.json> < draft.json');
+  const { positionals, values } = parseArgs({
+    allowPositionals: true,
+    options: {
+      approve: { type: 'boolean' },
+      'dry-run': { type: 'boolean' },
+      help: { short: 'h', type: 'boolean' },
+    },
+  });
+  const [prPath] = positionals;
+  if (prPath === undefined || values.help) {
+    console.error('usage: post.ts [--dry-run] [--approve] <pr.json> < draft.json');
     process.exit(2);
   }
 
@@ -58,9 +65,12 @@ try {
   }
 
   const { inline, moved } = place(draft.comments, files);
-  const payload = reviewPayload(head, bodyWithMoved(draft.body, moved), inline);
+  const payload = {
+    ...reviewPayload(head, bodyWithMoved(draft.body, moved), inline),
+    ...(values.approve && { event: 'APPROVE' }),
+  };
   for (const c of moved) console.error(`moved  ${c.path}:${c.line} into the body: not a line in the diff`);
-  if (dryRun) {
+  if (values['dry-run']) {
     console.log(JSON.stringify(payload, undefined, 2));
     process.exit(0);
   }

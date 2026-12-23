@@ -243,6 +243,34 @@ test('work.ts lists untracked files of the whole repository from a folder in it'
   }
 });
 
+test('post.ts comments by default, approves with --approve, and never approves commits it did not read', () => {
+  const s = sandbox();
+  const gh = fakeGh([
+    { match: ['.head.sha'], stdout: 'abc' },
+    { match: ['/files'], stdout: JSON.stringify({ filename: 'a.ts', patch: '@@ -1,1 +1,2 @@\n a\n+b' }) },
+  ]);
+  function post(headOid: string, ...flags: string[]) {
+    const pr = path.join(s.out, 'work.json');
+    writeFileSync(pr, JSON.stringify({ headOid, number: 7, repo: 'o/r' }));
+    return spawnSync('node', [script('sreview', 'post.ts'), '--dry-run', ...flags, pr], {
+      encoding: 'utf8',
+      env: gh.env,
+      input: JSON.stringify({ body: 'Good to go.', comments: [] }),
+    });
+  }
+  try {
+    mkdirSync(s.out);
+    assert.equal((JSON.parse(post('abc').stdout) as { event: string }).event, 'COMMENT');
+    assert.equal((JSON.parse(post('abc', '--approve').stdout) as { event: string }).event, 'APPROVE');
+    const moved = post('old', '--approve');
+    assert.equal(moved.status, 2);
+    assert.match(moved.stderr, /nothing posted: the PR moved/u);
+  } finally {
+    gh.cleanup();
+    s.done();
+  }
+});
+
 test('ssimplify post.ts moves a comment off the diff into the body of the review it would post', () => {
   const s = sandbox();
   const gh = fakeGh([
