@@ -1,7 +1,7 @@
 # review
 
 ```bash
-node <skill-folder>/scripts/ship.ts review [base]
+node scripts/ship.ts review [base]
 ```
 
 It prints the `range` to review. The first review has `rounds` 0 and `since` `null`.

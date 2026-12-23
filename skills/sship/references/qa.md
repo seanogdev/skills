@@ -1,6 +1,6 @@
 # qa
 
-Run `node <skill-folder>/scripts/ship.ts qa` first: it records that QA was decided, so the loop asks once. Then decide what the change needs from what it can alter for a person using the app. Read the diff and the code that uses what it touches, and count every behaviour the brief you were handed says only the browser can show.
+Run `node scripts/ship.ts qa` first: it records that QA was decided, so the loop asks once. Then decide what the change needs from what it can alter for a person using the app. Read the diff and the code that uses what it touches, and count every behaviour the brief you were handed says only the browser can show.
 
 - **Nothing a person sees or does**, such as a script, a test, docs or a server path no screen calls: no QA.
 - **Only how one screen looks**: `sqa` takes one screenshot of that screen in each state the change affects, and drives nothing more.

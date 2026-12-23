@@ -1,7 +1,7 @@
 # publish
 
 ```bash
-node <skill-folder>/scripts/ship.ts publish <base> [--title <title> --body-file <file> [--attach '<file>#<alt text>']...]
+node scripts/ship.ts publish <base> [--title <title> --body-file <file> [--attach '<file>#<alt text>']...]
 ```
 
 It pushes, and opens the pull request when there is none.

@@ -10,7 +10,7 @@ Take the work on this branch to a pull request a person can merge.
 ## The loop
 
 ```bash
-node <skill-folder>/scripts/ship.ts next [$ARGUMENTS]
+node scripts/ship.ts next [$ARGUMENTS]
 ```
 
 It prints JSON: the `phase` to do now, the `reason`, the facts the phase needs, and `instructions`, the path of the file that says how to do that phase. Read that file before you act, unless you already read it in this session and it is still in context. Do the phase, then run `next` again; never pick a phase yourself. Between phases, tell the user in one line what changed and what you did. The loop ends at `ready`, `done`, `stop` or `park`.
@@ -35,7 +35,7 @@ These hold in every phase:
 When the first argument is a pull request number or URL, ship that pull request, not the current branch. Drop the argument from `$ARGUMENTS`, and get its checkout first:
 
 ```bash
-node <skill-folder>/scripts/ship.ts worktree <number or URL> [--path <dir>]
+node scripts/ship.ts worktree <number or URL> [--path <dir>]
 ```
 
 Pass `--path` when the repository says where worktrees go. Run every command of the loop in the `checkout` it prints, and leave the user's checkout as it is. On an error, tell the user and stop.
