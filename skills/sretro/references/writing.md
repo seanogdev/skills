@@ -6,8 +6,6 @@ Anthropic's guidance decides. Fetch the page for what you are writing, since it 
 - `CLAUDE.md`, `AGENTS.md` or a rule file: https://code.claude.com/docs/en/memory
 - Choosing between an instruction, a skill and a hook: https://code.claude.com/docs/en/best-practices
 
-The rest of this page adds what helps most when a retro changes a file that already exists.
-
 ## Is it worth a line?
 
 - Write only what the agent cannot find by looking: the unwritten convention, the reason behind a choice, the gotcha. A copy of what `package.json`, `--help` or the folder layout says goes stale.

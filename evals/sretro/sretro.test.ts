@@ -72,7 +72,7 @@ test('rank counts the sessions a group of calls came up in', () => {
     0,
   );
   const passing = digest(call('3', 'npm test', { text: 'x' }), [], 0);
-  const [top] = rank([failing, failing, passing], (result) => Number(result.failed));
+  const [top] = rank([failing, failing, passing], ({ error }) => Number(error !== undefined));
   assert.deepEqual([top.key, top.calls, top.sessions], ['Bash: npm test', 4, 1]);
 });
 
@@ -82,12 +82,12 @@ test('sessions.ts leaves out headless runs and counts a resumed session once', (
   const out = path.join(root, 'out');
   mkdirSync(logs, { recursive: true });
   const first = user('first', { uuid: 'a' });
-  function write(id: string, log: Row[]) {
+  function write(id: string, log: object[]) {
     writeFileSync(path.join(logs, `${id}.jsonl`), `${log.map((row) => JSON.stringify(row)).join('\n')}\n{"half`);
   }
   write('aaaaaaaa-1', [first]);
   write('bbbbbbbb-1', [first, user('second', { uuid: 'b' })]);
-  write('cccccccc-1', [user('graded', { entrypoint: 'sdk-cli' })]);
+  write('cccccccc-1', [{ ...user('graded'), entrypoint: 'sdk-cli' }]);
   function run(...args: string[]) {
     return execFileSync(process.execPath, [SESSIONS, '--out', out, ...args], {
       encoding: 'utf8',

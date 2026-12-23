@@ -15,7 +15,6 @@ interface Usage {
   input_tokens?: number;
   cache_creation_input_tokens?: number;
   cache_read_input_tokens?: number;
-  output_tokens?: number;
 }
 
 interface Origin {
@@ -30,7 +29,6 @@ export interface Row {
   isCompactSummary?: boolean;
   cwd?: string;
   gitBranch?: string;
-  entrypoint?: string;
   origin?: Origin;
   aiTitle?: string;
   agentName?: string;
@@ -44,9 +42,16 @@ interface Call {
   shown: string;
 }
 
-export interface Result extends Call {
+interface Result extends Call {
   failed: boolean;
+  row: Row;
   text: string;
+}
+
+// What a digest keeps of a result, since a month of full results fills the heap.
+export interface Outcome extends Call {
+  error?: string;
+  size: number;
 }
 
 export interface Digest {
@@ -58,7 +63,7 @@ export interface Digest {
   prompts: string[];
   skills: Set<string>;
   pulls: Set<string>;
-  results: Result[];
+  outcomes: Outcome[];
   timeline: string[];
   turns: number;
   read: number;
@@ -66,7 +71,7 @@ export interface Digest {
   subagents: number;
 }
 
-export function cut(value: string, length: number): string {
+function cut(value: string, length: number): string {
   return value.length > length ? `${value.slice(0, length)}… [${value.length - length} more]` : value;
 }
 
@@ -145,7 +150,7 @@ export function toCall(name: string, input: Record<string, unknown> = {}): Call 
   return { key: `${name}: ${path.basename(program)}${subcommand}`, shown: oneLine(command, 200) };
 }
 
-function results(log: Row[]): (Result & { row: Row })[] {
+function results(log: Row[]): Result[] {
   const calls = new Map<string, Call>();
   return log.flatMap((row) =>
     blocks(row).flatMap((block) => {
@@ -178,7 +183,11 @@ function skills(log: Row[], prompts: string[]): Set<string> {
 }
 
 // The person's messages, the agent's last reply before each, and what failed in between.
-function timeline(log: Row[], failures: (Result & { row: Row })[]): string[] {
+function timeline(log: Row[], main: Result[]): string[] {
+  const failures = Map.groupBy(
+    main.filter((result) => result.failed),
+    (result) => result.row,
+  );
   const entries: string[] = [];
   let reply = '';
   function flush() {
@@ -192,7 +201,7 @@ function timeline(log: Row[], failures: (Result & { row: Row })[]): string[] {
       entries.push(`**User, ${minute(row)}:** ${cut(said, 2000)}`);
     }
     if (row.type === 'assistant') reply = asText(row.message?.content) || reply;
-    for (const failure of failures.filter((each) => each.row === row)) {
+    for (const failure of failures.get(row) ?? []) {
       entries.push(`**Failed:** \`${failure.shown}\` → ${oneLine(failure.text, 300)}`);
     }
   }
@@ -231,21 +240,23 @@ export function digest(all: Row[], agents: Row[][], since: number): Digest {
   return {
     ...labels(all),
     end: minute(log.at(-1)),
+    outcomes: everything.map(({ failed, key, shown, text }) => ({
+      error: failed ? text : undefined,
+      key,
+      shown,
+      size: text.length,
+    })),
     peak: Math.max(...used.map((each) => each.peak)),
     prompts: said.map(({ at, text }) => `${at} ${oneLine(text, 500)}`),
     pulls: pulls(everything),
     read: sum(used.map((each) => each.read)),
-    results: everything,
     skills: skills(
       [log, ...others].flat(),
       said.map(({ text }) => text),
     ),
     start: minute(log[0]),
     subagents: others.filter((each) => each.length > 0).length,
-    timeline: timeline(
-      log,
-      main.filter((result) => result.failed),
-    ),
+    timeline: timeline(log, main),
     turns: sum(used.map((each) => each.turns)),
   };
 }
@@ -253,16 +264,16 @@ export function digest(all: Row[], agents: Row[][], since: number): Digest {
 // The 15 groups of calls with the highest total, each with the number of sessions it came up in.
 export function rank(
   sessions: Digest[],
-  weigh: (result: Result) => number,
-): { key: string; total: number; calls: number; sessions: number; example: Result }[] {
-  const groups = new Map<string, { total: number; calls: number; sessions: Set<Digest>; example: Result }>();
+  weigh: (outcome: Outcome) => number,
+): { key: string; total: number; calls: number; sessions: number; example: Outcome }[] {
+  const groups = new Map<string, { total: number; calls: number; sessions: Set<Digest>; example: Outcome }>();
   for (const session of sessions) {
-    for (const result of session.results.filter((each) => weigh(each) > 0)) {
-      const group = groups.get(result.key) ?? { calls: 0, example: result, sessions: new Set(), total: 0 };
+    for (const outcome of session.outcomes.filter((each) => weigh(each) > 0)) {
+      const group = groups.get(outcome.key) ?? { calls: 0, example: outcome, sessions: new Set(), total: 0 };
       group.calls += 1;
-      group.total += weigh(result);
+      group.total += weigh(outcome);
       group.sessions.add(session);
-      groups.set(result.key, group);
+      groups.set(outcome.key, group);
     }
   }
   return [...groups]

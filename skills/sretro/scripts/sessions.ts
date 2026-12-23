@@ -65,18 +65,19 @@ function unseen(row: Row): boolean {
 let headless = 0;
 function read(file: string): (Digest & { file: string; id: string })[] {
   const raw = readFileSync(file, 'utf8');
-  const log = rows(raw);
-  if (values.headless !== true && values.session.length === 0 && log.some((row) => row.entrypoint?.startsWith('sdk'))) {
+  // Checked before parsing, since headless runs can outnumber the rest a hundred to one.
+  if (values.headless !== true && values.session.length === 0 && raw.includes('"entrypoint":"sdk')) {
     headless += 1;
     return [];
   }
+  const log = rows(raw);
   const cwd = log.find((row) => row.cwd !== undefined)?.cwd ?? '';
   const wanted =
     matches.every((pattern) => pattern.test(raw)) &&
     (values.project.length === 0 || values.project.some((part) => cwd.includes(part)));
   if (!wanted) return [];
-  const agents = globSync('subagents/**/*.jsonl', { cwd: file.slice(0, -'.jsonl'.length) }).map((name) =>
-    rows(readFileSync(path.join(file.slice(0, -'.jsonl'.length), name), 'utf8')),
+  const agents = globSync(path.join(file.slice(0, -'.jsonl'.length), 'subagents/**/*.jsonl')).map((agent) =>
+    rows(readFileSync(agent, 'utf8')),
   );
   const session = digest(
     log.filter((row) => unseen(row)),
@@ -141,16 +142,18 @@ for (const session of sessions) {
     millions(session.read),
     `${Math.round(session.peak / 1000)}k`,
     session.subagents,
-    session.results.filter((result) => result.failed).length,
+    session.outcomes.filter((outcome) => outcome.error !== undefined).length,
     list(session.skills),
   ];
   console.log(`| ${cells.join(' | ')} |`);
 }
 console.log('\nFailed most often:');
-for (const { calls, example, key, sessions: count } of rank(sessions, (result) => Number(result.failed))) {
-  console.log(`- ${key}: ${calls} in ${count} sessions, such as \`${example.shown}\` → ${oneLine(example.text, 160)}`);
+for (const { calls, example, key, sessions: count } of rank(sessions, ({ error }) => Number(error !== undefined))) {
+  console.log(
+    `- ${key}: ${calls} in ${count} sessions, such as \`${example.shown}\` → ${oneLine(example.error ?? '', 160)}`,
+  );
 }
 console.log('\nReturned the most text:');
-for (const { calls, key, sessions: count, total } of rank(sessions, (result) => result.text.length)) {
+for (const { calls, key, sessions: count, total } of rank(sessions, (outcome) => outcome.size)) {
   console.log(`- ${key}: ${Math.round(total / 1000)}k characters over ${calls} calls in ${count} sessions`);
 }

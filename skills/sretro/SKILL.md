@@ -34,7 +34,7 @@ Work from the logs, even for the current session, since your memory of it loses 
 node scripts/sessions.ts --out "$(mktemp -d)" --days 3
 ```
 
-Choose the sessions with `--days <n>`, `--since <date>` or `--session <id>`, and narrow them with `--project <part of the folder's path>` and `--match <regex in the log>`, such as a skill's name. It leaves out headless `claude -p` runs unless you pass `--headless`. It prints a table of the sessions with the tokens each read, the calls that failed most and the calls that returned the most text, and names the files it wrote.
+Choose the sessions with `--days <n>`, `--since <date>` or `--session <id>`, and narrow them with `--project <part of the folder's path>` and `--match <regex in the log>`, such as a skill's name. It leaves out headless `claude -p` runs unless you pass `--headless`.
 
 1. Read all of `prompts.md`. What the user corrected, repeated, or had to ask for twice is the strongest evidence there is, and the same correction in several sessions is a finding by itself.
 2. Read the digests of the sessions the prompts, the failures or the cost point at. When they are too many to read well, give each subagent a share of them by project, with the question, and have it return for each problem the session, a quote and the cause it sees.
