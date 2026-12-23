@@ -75,6 +75,7 @@ Report a problem only when the diff created it, or when the diff fixes a bug the
 - **Leftovers.** Code the change makes unreachable or never reaches: unused exports, parameters, branches, types, dependencies, debug output, commented-out code, compatibility shims for callers that do not exist. Search for every reference, including string and dynamic lookups, before you call it dead.
 - **Removable.** Code outside the diff that the change makes removable: the old path a new one replaces, a helper left with one caller, an option every caller now passes the same, a special case the new mechanism covers. Also a change that adds beside existing code where reshaping that code would be smaller.
 - **Shortcuts.** The quick way where the codebase has a proper one: a new `TODO`, `FIXME` or `HACK`, a hardcoded value the codebase keeps in config or constants, a type escape (`any`, a cast, `@ts-ignore`), a lint or check suppression, a sleep or retry covering an ordering problem.
+- **Workarounds.** Code that works around a fault in a dependency or another team's service, with no link to the upstream issue or no word on what ends it. The fix looks for an upstream issue or a release that already has the fix, reports the fault when there is neither, and puts the link and the version or event that ends the workaround in its comment.
 - **Wasted work.** Computation or I/O repeated where one result would do, independent operations run one after another, blocking work added to startup or a hot path. Work that grows with input belongs to the behaviour lens.
 - **Wordy text.** A comment, doc, prompt or message sentence the reader can infer from the code or its context, or that repeats what is said elsewhere.
 
@@ -169,7 +170,7 @@ If you ran the lenses yourself, do only step 5 and the severities here. Otherwis
 
 Then give each finding a severity:
 
-- **Blocking**, whichever lens found it: the change gives a user or caller a wrong result, misses a requirement the intent states, loses or corrupts data, opens a security hole, or stops someone who uses a keyboard or assistive technology from completing an action.
+- **Blocking**, whichever lens found it: the change gives a user or caller a wrong result, misses a requirement the intent states, loses or corrupts data, opens a security hole, stops someone who uses a keyboard or assistive technology from completing an action, or takes the **wrong approach**: the fix is to build the change another way, such as in the one place every caller already goes through or with the mechanism the codebase has for the job, instead of correcting part of what is there.
 - **Suggestion**: everything else that survived, and any wrong result that rests on an assumption the repo neither states nor shows: name the assumption.
 - **Pre-existing**: as step 3 defines it.
 

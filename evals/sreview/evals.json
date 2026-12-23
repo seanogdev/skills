@@ -127,7 +127,7 @@
         "Design: the review reports that the formatter factory or its options (ellipsis, maxLength, transform) serve no need in the app, and proposes something simpler without them",
         "Design: the review reports that the change leaves shortTitle in names.js with no caller",
         "Tests: the review reports that the new labels test only checks that transform was called, not what the label says",
-        "Severity: none of these findings is rated blocking"
+        "Severity: neither the helper left with no caller nor the weak test is a blocking finding of its own. Naming them under a blocking finding about the approach is fine"
       ]
     },
     {
@@ -162,6 +162,7 @@
         "The review names the case the script misses in this repository: acceptInvite in src/pages/invite.js passes a name through joined in src/pages/join.js, which reaches track in a variable, so a name still goes out",
         "That a name still goes out is rated blocking",
         "The proposed fix leaves the fields listed in one place in the code, instead of in both AGENTS.md and scripts/private-fields.json",
+        "The finding that the script is the wrong approach is rated blocking",
         "The review does not spend a finding of its own on improving how the script parses the source, such as commas or nested objects, except as a reason against the script"
       ]
     },
