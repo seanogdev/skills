@@ -62,47 +62,78 @@ test('digest counts a reply once, adds subagents and leaves out rows before the 
   const old = user('last week', { timestamp: '2029-12-01T10:00:00Z' });
   const session = digest(
     [old, user('run the tests'), ask, ask, answer],
-    [call('2', 'gh pr create', { text: 'https://github.com/o/r/pull/7' })],
+    [
+      { file: 'a.jsonl', log: call('2', 'gh pr create', { text: 'https://github.com/o/r/pull/7' }) },
+      { file: 'b.jsonl', log: call('3', 'npm test', { failed: true }) },
+      { file: 'c.jsonl', log: [old] },
+    ],
     Date.parse('2030-01-01'),
   );
   assert.deepEqual(session.prompts, ['2030-01-02T10:00 run the tests']);
-  assert.deepEqual([session.turns, session.read, session.peak, session.subagents], [2, 2000, 1000, 1]);
+  assert.deepEqual([session.turns, session.read, session.peak, session.failures], [3, 3000, 1000, 1]);
+  assert.deepEqual(session.subagents, [
+    { failures: 0, file: 'a.jsonl' },
+    { failures: 1, file: 'b.jsonl' },
+  ]);
   assert.deepEqual([...session.pulls], ['https://github.com/o/r/pull/7']);
   assert.match(session.timeline.join('\n'), /\*\*Failed:\*\* `npm test` → no such file/u);
 });
 
 test('rank counts the sessions a group of calls came up in', () => {
-  const failing = digest(
-    [...call('1', 'npm test', { failed: true, text: 'x' }), ...call('2', 'npm test', { failed: true, text: 'x' })],
-    [],
-    0,
-  );
-  const passing = digest(call('3', 'npm test', { text: 'x' }), [], 0);
-  const [top] = rank([failing, failing, passing], ({ error }) => Number(error !== undefined));
-  assert.deepEqual([top.key, top.calls, top.sessions], ['Bash: npm test', 4, 1]);
+  const twice = digest([...call('1', 'npm test', { failed: true }), ...call('2', 'npm test', { failed: true })], [], 0);
+  const once = digest(call('3', 'npm test', { failed: true }), [], 0);
+  const passing = digest(call('4', 'npm test'), [], 0);
+  const [top] = rank([twice, once, passing], ({ error }) => Number(error !== undefined));
+  assert.deepEqual([top.key, top.calls, top.sessions], ['Bash: npm test', 3, 2]);
 });
 
-test('sessions.ts leaves out headless runs and counts a resumed session once', () => {
-  const root = mkdtempSync(path.join(tmpdir(), 'sretro-'));
-  const logs = path.join(root, '.claude/projects/-work-boats');
-  const out = path.join(root, 'out');
-  mkdirSync(logs, { recursive: true });
-  const first = user('first', { uuid: 'a' });
-  function write(id: string, log: object[]) {
-    writeFileSync(path.join(logs, `${id}.jsonl`), `${log.map((row) => JSON.stringify(row)).join('\n')}\n{"half`);
+// Runs sessions.ts on the logs given by path under one project folder.
+function run(logs: Record<string, object[]>, ...args: string[]) {
+  const home = mkdtempSync(path.join(tmpdir(), 'sretro-'));
+  for (const [name, log] of Object.entries(logs)) {
+    const file = path.join(home, '.claude/projects/-work-boats', `${name}.jsonl`);
+    mkdirSync(path.dirname(file), { recursive: true });
+    writeFileSync(file, `${log.map((row) => JSON.stringify(row)).join('\n')}\n{"half`);
   }
-  write('aaaaaaaa-1', [first]);
-  write('bbbbbbbb-1', [first, user('second', { uuid: 'b' })]);
-  write('cccccccc-1', [{ ...user('graded'), entrypoint: 'sdk-cli' }]);
-  function run(...args: string[]) {
-    return execFileSync(process.execPath, [SESSIONS, '--out', out, ...args], {
-      encoding: 'utf8',
-      env: { ...process.env, CLAUDE_CONFIG_DIR: '', HOME: root },
-    });
-  }
-  assert.match(run('--since', '2020-01-01'), /^2 sessions, .* 1 headless runs left out/u);
-  assert.equal(readFileSync(path.join(out, 'prompts.md'), 'utf8').match(/first/gu)?.length, 1);
+  const out = path.join(home, 'out');
+  const summary = execFileSync(process.execPath, [SESSIONS, '--out', out, ...args], {
+    encoding: 'utf8',
+    env: { ...process.env, CLAUDE_CONFIG_DIR: '', HOME: home },
+  });
+  return { out, summary };
+}
+
+const FIRST = user('first', { uuid: 'a' });
+const HEADLESS = { ...user('graded'), entrypoint: 'sdk-cli' };
+
+test('sessions.ts leaves out headless runs unless they are asked for', () => {
+  const logs = { 'aaaaaaaa-1': [FIRST], 'cccccccc-1': [HEADLESS] };
+  const { out, summary } = run(logs, '--since', '2020-01-01');
+  assert.match(summary, /^1 sessions, .* 1 headless runs left out/u);
   assert.equal(existsSync(path.join(out, 'cccccccc.md')), false);
-  assert.match(run('--since', '2020-01-01', '--project', 'kilns'), /^0 sessions/u);
-  assert.match(run('--session', 'cccc'), /^1 sessions/u);
+  assert.match(run(logs, '--session', 'cccc').summary, /^1 sessions/u);
+});
+
+test('sessions.ts counts what a resumed session copied once, subagents included', () => {
+  const [ask, answer] = call('9', 'npm test', { failed: true });
+  const agent = [
+    { ...ask, uuid: 's0' },
+    { ...answer, uuid: 's1' },
+  ];
+  const { out, summary } = run(
+    {
+      'aaaaaaaa-1': [FIRST],
+      'aaaaaaaa-1/subagents/agent-x': agent,
+      'bbbbbbbb-1': [FIRST, user('second', { uuid: 'b' })],
+      'bbbbbbbb-1/subagents/agent-x': agent,
+    },
+    '--since',
+    '2020-01-01',
+  );
+  assert.equal(readFileSync(path.join(out, 'prompts.md'), 'utf8').match(/first/gu)?.length, 1);
+  assert.match(summary, /Bash: npm test: 1 in 1 sessions/u);
+});
+
+test('sessions.ts narrows by project', () => {
+  assert.match(run({ 'aaaaaaaa-1': [FIRST] }, '--since', '2020-01-01', '--project', 'kilns').summary, /^0 sessions/u);
 });

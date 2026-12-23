@@ -54,6 +54,11 @@ export interface Outcome extends Call {
   size: number;
 }
 
+interface Agent {
+  file: string;
+  log: Row[];
+}
+
 export interface Digest {
   title: string;
   cwd: string;
@@ -68,7 +73,8 @@ export interface Digest {
   turns: number;
   read: number;
   peak: number;
-  subagents: number;
+  failures: number;
+  subagents: { failures: number; file: string }[];
 }
 
 function cut(value: string, length: number): string {
@@ -235,13 +241,23 @@ function pulls(all: Result[]): Set<string> {
   );
 }
 
-export function digest(all: Row[], agents: Row[][], since: number): Digest {
-  const [log, ...others] = [all, ...agents].map((each) =>
-    each.filter((row) => Date.parse(row.timestamp ?? '') >= since),
-  );
+function countFailed(all: Result[]): number {
+  return all.filter((result) => result.failed).length;
+}
+
+export function digest(all: Row[], agents: Agent[], since: number): Digest {
+  function recent(log: Row[]): Row[] {
+    return log.filter((row) => Date.parse(row.timestamp ?? '') >= since);
+  }
+  const log = recent(all);
+  const others = agents
+    .map((agent) => ({ file: agent.file, log: recent(agent.log) }))
+    .filter((agent) => agent.log.length > 0)
+    .map(({ file, log: rowsOfAgent }) => ({ file, log: rowsOfAgent, results: results(rowsOfAgent) }));
+  const logs = [log, ...others.map((agent) => agent.log)];
   const main = results(log);
-  const everything = [...main, ...others.flatMap((each) => results(each))];
-  const used = [log, ...others].map((each) => usage(each));
+  const everything = [...main, ...others.flatMap((agent) => agent.results)];
+  const used = logs.map((each) => usage(each));
   const said = log.flatMap((row) => {
     const text = prompt(row);
     return text === undefined ? [] : [{ at: minute(row), text }];
@@ -249,6 +265,7 @@ export function digest(all: Row[], agents: Row[][], since: number): Digest {
   return {
     ...labels(all),
     end: minute(log.at(-1)),
+    failures: countFailed(main),
     outcomes: everything.map(({ failed, key, shown, text }) => ({
       error: failed ? text : undefined,
       key,
@@ -260,11 +277,11 @@ export function digest(all: Row[], agents: Row[][], since: number): Digest {
     pulls: pulls(everything),
     read: sum(used.map((each) => each.read)),
     skills: skills(
-      [log, ...others].flat(),
+      logs.flat(),
       said.map(({ text }) => text),
     ),
     start: minute(log[0]),
-    subagents: others.filter((each) => each.length > 0).length,
+    subagents: others.map((agent) => ({ failures: countFailed(agent.results), file: agent.file })),
     timeline: timeline(log, main),
     turns: sum(used.map((each) => each.turns)),
   };

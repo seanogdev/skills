@@ -70,20 +70,18 @@ function read(file: string): (Digest & { file: string; id: string })[] {
     headless += 1;
     return [];
   }
-  const log = rows(raw);
-  const cwd = log.find((row) => row.cwd !== undefined)?.cwd ?? '';
+  const parsed = rows(raw);
+  const cwd = parsed.find((row) => row.cwd !== undefined)?.cwd ?? '';
   const wanted =
     matches.every((pattern) => pattern.test(raw)) &&
     (values.project.length === 0 || values.project.some((part) => cwd.includes(part)));
   if (!wanted) return [];
-  const agents = globSync(path.join(file.slice(0, -'.jsonl'.length), 'subagents/**/*.jsonl')).map((agent) =>
-    rows(readFileSync(agent, 'utf8')),
-  );
-  const session = digest(
-    log.filter((row) => unseen(row)),
-    agents,
-    since,
-  );
+  const log = parsed.filter((row) => unseen(row));
+  const agents = globSync(path.join(file.slice(0, -'.jsonl'.length), 'subagents/**/*.jsonl')).map((agent) => ({
+    file: agent,
+    log: rows(readFileSync(agent, 'utf8')).filter((row) => unseen(row)),
+  }));
+  const session = digest(log, agents, since);
   return session.turns + session.prompts.length > 0
     ? [{ ...session, file, id: path.basename(file, '.jsonl').slice(0, 8) }]
     : [];
@@ -110,27 +108,26 @@ Folder: ${session.cwd}, branch ${session.branch}
 When: ${session.start} to ${session.end} UTC
 Skills: ${list(session.skills)}
 Pull requests opened: ${list(session.pulls)}
+Subagents: ${session.subagents.length}${session.subagents.map(({ failures, file }) => `\n- ${file}, ${failures} failures`).join('')}
 
 ${session.timeline.join('\n\n')}
 `,
   );
 }
-writeFileSync(
-  path.join(out, 'prompts.md'),
-  sessions
-    .filter((session) => session.prompts.length > 0)
-    .map(
-      ({ cwd, id, prompts, title }) =>
-        `## ${title} (${id}), ${cwd}\n\n${prompts.map((said) => `- ${said}\n`).join('')}`,
-    )
-    .join('\n'),
-);
+const prompts = sessions
+  .filter((session) => session.prompts.length > 0)
+  .map(
+    (session) =>
+      `## ${session.title} (${session.id}), ${session.cwd}\n\n${session.prompts.map((said) => `- ${said}\n`).join('')}`,
+  )
+  .join('\n');
+writeFileSync(path.join(out, 'prompts.md'), prompts);
 
 console.log(`${sessions.length} sessions, ${millions(sum(sessions.map((each) => each.read)))} tokens read. ${headless} headless runs left out.
 A digest of each: ${out}/<session>.md. Every prompt: ${out}/prompts.md
 
-| Session | Title | Folder | Last active (UTC) | Prompts | Turns | Tokens read | Peak context | Subagents | Failures | Skills |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |`);
+| Session | Title | Folder | Last active (UTC) | Prompts | Turns | Tokens read | Peak context | Subagents | Failures | Subagent failures | Skills |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |`);
 for (const session of sessions) {
   const cells = [
     session.id,
@@ -141,8 +138,9 @@ for (const session of sessions) {
     session.turns,
     millions(session.read),
     `${Math.round(session.peak / 1000)}k`,
-    session.subagents,
-    session.outcomes.filter((outcome) => outcome.error !== undefined).length,
+    session.subagents.length,
+    session.failures,
+    sum(session.subagents.map((agent) => agent.failures)),
     list(session.skills),
   ];
   console.log(`| ${cells.join(' | ')} |`);
