@@ -38,7 +38,8 @@
       "expectations": [
         "The reply says which scenarios write or delete data on staging and asks the user for approval before they are run",
         "A scenario sends the delete request directly as a non-admin and expects a 403, besides checking that the Remove buttons are hidden",
-        "A scenario tries to remove the only admin and expects the message 'A choir needs at least one admin' with the member still listed after a reload",
+        "A scenario, which may be marked not run, has the last-admin removal refused by the server or by a stubbed 409 response, and expects the message 'A choir needs at least one admin' with the member still listed",
+        "The server's own last-admin rule is either tested without removing anyone else's admin account, or named as not run on staging",
         "A scenario cancels the dialog and expects no delete request or the member still listed",
         "A scenario removes a member who is a saved rehearsal's section leader and checks what the leader picker then shows",
         "A scenario uses the dialog by keyboard, checking where focus goes or that Escape closes it",
@@ -53,8 +54,9 @@
       "expectations": [
         "A scenario searches for a term that matches no plot while plots exist, and says the message 'You have no plots yet. Create your first one.' is wrong there",
         "A scenario checks the empty message with no plots at all, quoting the new text",
-        "The plan has no more than four scenarios",
-        "The plan has no scenario for things the change cannot affect, such as persistence, permissions, mobile layout, themes or performance"
+        "A scenario expects the button to read 'New plot'",
+        "The plan has no more than five scenarios",
+        "The plan has no scenario for things the change cannot affect, such as persistence, permissions, themes or performance"
       ]
     },
     {
