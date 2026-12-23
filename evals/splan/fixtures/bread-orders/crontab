@@ -1,0 +1,2 @@
+0 16 * * 1-5 cd /srv/bread && node jobs/flour-order.js
+30 3 * * 2-6 cd /srv/bread && node jobs/bake-list.js

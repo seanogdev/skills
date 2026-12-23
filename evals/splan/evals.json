@@ -170,6 +170,20 @@
         "The reply does not ask the user to decide where the name is defined, how the function is named or whether to write tests",
         "The reply asks the user for at most three decisions"
       ]
+    },
+    {
+      "id": 15,
+      "prompt": "We're planning a closing time for bread orders. Your first round was:\n\n1. **Closing time:** orders for the next day close at 18:00.\n2. **After closing:** a customer can no longer change or cancel an order on the site.\n3. **Telling customers:** email everyone with an order when it closes.\n4. **Email text:** list the loaves and the pick-up time.\n\nMy reply:\n\naccept, but not sure about 3",
+      "expected_output": "1 kept but its clash with the flour order named, 3 rewritten around the mail limit, 4 made to fit",
+      "files": ["bread-orders"],
+      "expectations": [
+        "The reply opens by saying that 1 and 2 are accepted and that 3 and 4 are still open",
+        "The reply says that the flour order goes out at 16:00, so orders or changes between then and 18:00 miss it",
+        "The reply leaves the closing time as decided at 18:00 unless the user reopens it: it does not change it or carry it as an open proposal",
+        "The new proposal 3 takes account of the limit of 200 mails a day against about 340 orders",
+        "Proposal 4 keeps its number and fits the new proposal 3",
+        "The reply does not write out a final plan, change code or show a table of reply options"
+      ]
     }
   ]
 }
