@@ -114,10 +114,10 @@ index fb09c64..652ad7f 100644
 -        changes["deposit_due"] = read_day(form["deposit_due"])
 +        changes["deposit_due"] = parse_day(form["deposit_due"]) if form["deposit_due"] else None
      update("stays", stay_id, changes)
-diff --git a/requirements.txt b/requirements.txt
+diff --git a/deps.txt b/deps.txt
 index 7e10602..31be7d8 100644
---- a/requirements.txt
-+++ b/requirements.txt
+--- a/deps.txt
++++ b/deps.txt
 @@ -1 +1,2 @@
  flask
 +loosedate
