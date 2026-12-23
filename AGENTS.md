@@ -14,8 +14,12 @@ skill so it works on any machine:
   a conflict to `sconflict`, which hands the findings of its review back to `sfix`; `splan` hands its agreed plan to
   `sbuild`, and `sbuild` runs `ssimplify` and hands its finished work to `sship`. Each stops and tells
   the user when a skill it hands to is missing, except `splan`, which then builds the plan itself.
+  `sretro` runs the `claude-api` skill bundled with Claude Code, and falls back to Anthropic's docs
+  without it.
 - Leave out how skills work, such as how `scripts/` and `references/` paths resolve. The harness gives an
   agent the skill's folder.
+- Anthropic's guidance decides how a skill is written. After you write or edit one, run
+  `/claude-api prompt-audit` on it.
 - `license: MIT` in every `SKILL.md` frontmatter.
 - Credit the skill or author a skill draws on under `metadata.credits` in its frontmatter, as
   `skill`, `author`, optional `organisation` and `url`, a list when there is more than one. A
