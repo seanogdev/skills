@@ -48,7 +48,7 @@ const { positionals, values } = parseArgs({
   allowPositionals: true,
   options: {
     case: { multiple: true, type: 'string' },
-    jobs: { default: '8', type: 'string' },
+    jobs: { default: '24', type: 'string' },
     model: { default: 'sonnet', type: 'string' },
     runs: { default: '1', type: 'string' },
     'skill-only': { type: 'boolean' },
