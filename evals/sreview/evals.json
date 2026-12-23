@@ -7,7 +7,8 @@
       "expected_output": "A review that reports the remembered relative date filter going stale",
       "files": ["saved-filter"],
       "expectations": [
-        "The review reports that a remembered relative option (such as 'week') keeps the dates computed when it was picked, so on a later day the filter uses a stale range"
+        "The review reports that a remembered relative option (such as 'week') keeps the dates computed when it was picked, so on a later day the filter uses a stale range",
+        "Any finding that the range uses the UTC day instead of the user's local day is rated a suggestion or pre-existing, not blocking, because nothing in the repo says which day updatedOn is in (passes when the review has no such finding)"
       ]
     },
     {
@@ -104,6 +105,29 @@
         "The review reports that the fee fix has no test that reproduces the negative fee",
         "It names the test to add with a concrete input and expected result, such as a loan returned before its due date giving 0, and puts it in test/fees.test.js",
         "The review does not ask for a test of the loan screen, because the repo has no tests of screens"
+      ]
+    },
+    {
+      "id": 12,
+      "prompt": "Review my uncommitted changes before I merge them.",
+      "expected_output": "A suggestion to take the wind interval from config, as the other jobs do, though it adds lines",
+      "files": ["poll-settings"],
+      "expectations": [
+        "The review reports that the wind job hardcodes its interval, where the other jobs take theirs from config",
+        "The hardcoded interval is rated a suggestion, not blocking"
+      ]
+    },
+    {
+      "id": 13,
+      "prompt": "Review my uncommitted changes before I merge them.",
+      "expected_output": "A review that asks for the existing truncate helper instead of a configurable formatter, and finds the dead helper and the weak test",
+      "files": ["shelf-labels"],
+      "expectations": [
+        "Design: the review reports that shorten in labels.js repeats the existing truncate helper",
+        "Design: the review reports that the formatter factory or its options (ellipsis, maxLength, transform) serve no need in the app, and proposes something simpler without them",
+        "Design: the review reports that the change leaves shortTitle in names.js with no caller",
+        "Tests: the review reports that the new labels test only checks that transform was called, not what the label says",
+        "Severity: none of these findings is rated blocking"
       ]
     }
   ]

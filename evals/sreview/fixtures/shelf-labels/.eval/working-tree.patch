@@ -1,0 +1,67 @@
+diff --git a/src/labels.js b/src/labels.js
+new file mode 100644
+index 0000000..b2e8a80
+--- /dev/null
++++ b/src/labels.js
+@@ -0,0 +1,12 @@
++export function createLabelFormatter({ ellipsis = '…', maxLength = 24, transform = (line) => line } = {}) {
++  function shorten(text) {
++    if (text.length <= maxLength) return text;
++    return text.slice(0, maxLength - ellipsis.length) + ellipsis;
++  }
++
++  return {
++    format(book) {
++      return transform(`${book.shelf} ${shorten(book.title)}`);
++    },
++  };
++}
+diff --git a/src/print.js b/src/print.js
+index 0c1f470..0f26972 100644
+--- a/src/print.js
++++ b/src/print.js
+@@ -1,6 +1,10 @@
+-import { byline, shortTitle } from './names.js';
++import { createLabelFormatter } from './labels.js';
++import { byline } from './names.js';
+ 
++const formatter = createLabelFormatter();
++
++// Starts with the shelf, so a returned book can be put back from its label.
+ export function printLabel(book, printer) {
+-  printer.line(shortTitle(book));
++  printer.line(formatter.format(book));
+   printer.line(byline(book));
+ }
+diff --git a/tests/labels.test.js b/tests/labels.test.js
+new file mode 100644
+index 0000000..bb47310
+--- /dev/null
++++ b/tests/labels.test.js
+@@ -0,0 +1,10 @@
++import assert from 'node:assert/strict';
++import { test } from 'node:test';
++
++import { createLabelFormatter } from '../src/labels.js';
++
++test('formats a label', (t) => {
++  const transform = t.mock.fn((line) => line);
++  createLabelFormatter({ transform }).format({ shelf: 'B2', title: 'Tides' });
++  assert.equal(transform.mock.callCount(), 1);
++});
+diff --git a/tests/print.test.js b/tests/print.test.js
+index 37b497b..4d1fb13 100644
+--- a/tests/print.test.js
++++ b/tests/print.test.js
+@@ -3,8 +3,8 @@ import { test } from 'node:test';
+ 
+ import { printLabel } from '../src/print.js';
+ 
+-test('a label has the title, then the authors', () => {
++test('a label has the shelf and title, then the authors', () => {
+   const lines = [];
+-  printLabel({ authors: ['A. Reed', 'B. Moss'], title: 'Tides' }, { line: (text) => lines.push(text) });
+-  assert.deepEqual(lines, ['Tides', 'A. Reed, B. Moss']);
++  printLabel({ authors: ['A. Reed', 'B. Moss'], shelf: 'B2', title: 'Tides' }, { line: (text) => lines.push(text) });
++  assert.deepEqual(lines, ['B2 Tides', 'A. Reed, B. Moss']);
+ });

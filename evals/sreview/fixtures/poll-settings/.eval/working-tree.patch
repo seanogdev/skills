@@ -1,0 +1,26 @@
+diff --git a/src/jobs/wind.js b/src/jobs/wind.js
+new file mode 100644
+index 0000000..52a727f
+--- /dev/null
++++ b/src/jobs/wind.js
+@@ -0,0 +1,5 @@
++import { every } from '../schedule.js';
++
++export function watchWind(sensors, show) {
++  return every(5 * 60_000, async () => show('wind', await sensors.read('wind')));
++}
+diff --git a/src/main.js b/src/main.js
+index 017721e..baf73a6 100644
+--- a/src/main.js
++++ b/src/main.js
+@@ -1,8 +1,9 @@
+ import { watchFrost } from './jobs/frost.js';
+ import { watchSoil } from './jobs/soil.js';
+ import { watchTank } from './jobs/tank.js';
++import { watchWind } from './jobs/wind.js';
+ 
+ export function start(sensors, show) {
+-  const stops = [watchSoil(sensors, show), watchTank(sensors, show), watchFrost(sensors, show)];
++  const stops = [watchSoil, watchTank, watchFrost, watchWind].map((watch) => watch(sensors, show));
+   return () => stops.forEach((stop) => stop());
+ }
