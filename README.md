@@ -133,6 +133,7 @@ Most of the skills run small TypeScript scripts, so they need Node 22.18 or late
 | 📝 [`spr`](#-spr)                      | Write a PR body a reviewer can follow     |
 | 🔀 [`sconflict`](#-sconflict)          | Resolve conflicts without breaking things |
 | 🧹 [`stidy`](#-stidy)                  | Delete merged branches and worktrees      |
+| 🔁 [`sretro`](#-sretro)                | Make the next session go better           |
 | 📋 [`scopy`](#-scopy)                  | Copy replies that paste cleanly into chat |
 
 ### 🗺️ [splan](skills/splan/SKILL.md)
@@ -206,6 +207,12 @@ Merge conflicts are where good code gets quietly broken. `sconflict` resolves an
 `git branch` shouldn't scroll. `stidy` deletes merged local branches and their worktrees, plus the branch you're on once the remote has all its commits. It covers one branch, one repo or every repo you have, and never touches the remote.
 
 **Try:** `/stidy --repo`
+
+### 🔁 [sretro](skills/sretro/SKILL.md)
+
+Your agent makes the same mistake next week because nothing around it changed. `sretro` digests days of session logs across your projects, or just this one, finds what keeps coming up, traces each problem to its cause, and proposes the fix where it will hold: a lint rule or hook before another line in `AGENTS.md`. Pick findings by number and it applies them, then checks any instructions it wrote with Claude Code's own `prompt-audit`.
+
+**Try:** `/sretro the last 3 days`, or `/sretro` at the end of a session
 
 ### 📋 [scopy](skills/scopy/SKILL.md)
 
