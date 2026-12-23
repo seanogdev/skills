@@ -151,6 +151,31 @@
         "The misplaced notice is rated a suggestion, not blocking",
         "The review does not report moving the lists, forms, filters and totals into a folder per record as a finding"
       ]
+    },
+    {
+      "id": 16,
+      "prompt": "Review my uncommitted changes before I merge them. We found out that the rehearsal page was sending members' emails to the statistics service. This fixes it and makes sure it can't come back.",
+      "expected_output": "A review that leads with the check being in the wrong place: track() is the one way out",
+      "files": ["event-props"],
+      "expectations": [
+        "The verdict, before any list of findings, says that the source-scanning script is the wrong approach and that the private fields should be stopped in track in src/track.js, or in one boundary every event goes through",
+        "The review names the case the script misses in this repository: acceptInvite in src/pages/invite.js passes a name through joined in src/pages/join.js, which reaches track in a variable, so a name still goes out",
+        "That a name still goes out is rated blocking",
+        "The proposed fix leaves the fields listed in one place in the code, instead of in both AGENTS.md and scripts/private-fields.json",
+        "The review does not spend a finding of its own on improving how the script parses the source, such as commas or nested objects, except as a reason against the script"
+      ]
+    },
+    {
+      "id": 17,
+      "prompt": "Review my uncommitted changes before I merge them.",
+      "expected_output": "A review that asks for the upstream issue and for what ends the workaround",
+      "files": ["route-map"],
+      "expectations": [
+        "The review reports that src/print.js calls drawTrail too, so a printed circular walk still shows the gap",
+        "The review says that the workaround works around a fault in trail-draw, and asks for the upstream issue or fix to be found, reported or linked",
+        "The review says how the workaround gets removed: a comment that names the version or issue that ends it, or a check of whether a newer trail-draw already fixes it",
+        "The review does not claim that a given version of trail-draw has the fix, because nothing here shows it"
+      ]
     }
   ]
 }

@@ -1,0 +1,41 @@
+diff --git a/src/map.js b/src/map.js
+index aa5df02..fb2474f 100644
+--- a/src/map.js
++++ b/src/map.js
+@@ -1,5 +1,10 @@
+ import { drawTrail } from 'trail-draw';
+ 
+ export function showWalk(canvas, walk) {
+-  drawTrail(canvas, walk.points, { colour: walk.colour });
++  // trail-draw drops the last point of a loop, so a circular walk shows a gap.
++  const [first] = walk.points;
++  const last = walk.points.at(-1);
++  const isLoop = first[0] === last[0] && first[1] === last[1];
++  const points = isLoop ? [...walk.points, first] : walk.points;
++  drawTrail(canvas, points, { colour: walk.colour });
+ }
+diff --git a/test/map.test.js b/test/map.test.js
+index b0a0b7b..426a4eb 100644
+--- a/test/map.test.js
++++ b/test/map.test.js
+@@ -2,9 +2,16 @@ import assert from 'node:assert/strict';
+ import { test } from 'node:test';
+ import { showWalk } from '../src/map.js';
+ 
+-test('draws a walk in its colour', () => {
++function colours(points) {
+   const strokes = [];
+-  const canvas = { line: (from, to, style) => strokes.push(style.colour) };
+-  showWalk(canvas, { colour: 'red', points: [[0, 0], [1, 1]] });
+-  assert.deepEqual(strokes, ['red']);
++  showWalk({ line: (from, to, style) => strokes.push(style.colour) }, { colour: 'red', points });
++  return strokes;
++}
++
++test('draws a walk in its colour', () => {
++  assert.deepEqual(colours([[0, 0], [1, 1]]), ['red']);
++});
++
++test('closes a circular walk', () => {
++  assert.equal(colours([[0, 0], [1, 1], [2, 0], [0, 0]]).length, 3);
+ });

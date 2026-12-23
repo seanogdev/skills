@@ -1,0 +1,79 @@
+diff --git a/AGENTS.md b/AGENTS.md
+index 9ad013d..ab725d4 100644
+--- a/AGENTS.md
++++ b/AGENTS.md
+@@ -2,3 +2,6 @@
+ 
+ - Pages call `track` from `src/track.js`. Nothing else talks to the statistics service.
+ - A member's name, email and phone never leave our own server.
++- `npm run check` fails when a `track` call sends a private field. Pass the fields in the call itself, not
++  through a variable, or the check can't see them. The fields are `name`, `email` and `phone`: when you add
++  one, add it here and in `scripts/private-fields.json`.
+diff --git a/package.json b/package.json
+index 774c0d0..421b0cc 100644
+--- a/package.json
++++ b/package.json
+@@ -1 +1 @@
+-{ "name": "choir-site", "type": "module", "scripts": { "check": "node --test" } }
++{ "name": "choir-site", "type": "module", "scripts": { "check": "node scripts/check-events.js && node --test" } }
+diff --git a/scripts/check-events.js b/scripts/check-events.js
+new file mode 100644
+index 0000000..506a3a9
+--- /dev/null
++++ b/scripts/check-events.js
+@@ -0,0 +1,36 @@
++import { readdirSync, readFileSync } from 'node:fs';
++import path from 'node:path';
++
++const fields = JSON.parse(readFileSync('scripts/private-fields.json', 'utf8'));
++const problems = [];
++
++// Finds the end of the call that opens at `start`, so nested brackets stay inside it.
++function callText(source, start) {
++  let depth = 0;
++  for (let i = start; i < source.length; i += 1) {
++    if (source[i] === '(') depth += 1;
++    if (source[i] === ')') depth -= 1;
++    if (depth === 0) return source.slice(start, i + 1);
++  }
++  return source.slice(start);
++}
++
++function keysOf(call) {
++  const body = call.slice(call.indexOf('{') + 1, call.lastIndexOf('}'));
++  return body.split(',').map((part) => part.split(':')[0].trim());
++}
++
++for (const file of readdirSync('src', { recursive: true }).filter((name) => name.endsWith('.js'))) {
++  const source = readFileSync(path.join('src', file), 'utf8');
++  for (const match of source.matchAll(/\btrack\(/g)) {
++    const call = callText(source, match.index + 'track'.length);
++    for (const key of keysOf(call)) {
++      if (fields.includes(key)) problems.push(`${file}: track sends ${key}`);
++    }
++  }
++}
++
++if (problems.length > 0) {
++  console.error(problems.join('\n'));
++  process.exit(1);
++}
+diff --git a/scripts/private-fields.json b/scripts/private-fields.json
+new file mode 100644
+index 0000000..3a1329f
+--- /dev/null
++++ b/scripts/private-fields.json
+@@ -0,0 +1 @@
++["name", "email", "phone"]
+diff --git a/src/pages/rehearsal.js b/src/pages/rehearsal.js
+index 2b64857..d1e842f 100644
+--- a/src/pages/rehearsal.js
++++ b/src/pages/rehearsal.js
+@@ -1,5 +1,5 @@
+ import { track } from '../track.js';
+ 
+-export function replied(member, rehearsal, answer) {
+-  track('replied', { rehearsal: rehearsal.id, answer, email: member.email });
++export function replied(rehearsal, answer) {
++  track('replied', { rehearsal: rehearsal.id, answer });
+ }
