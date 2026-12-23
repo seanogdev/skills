@@ -10,4 +10,8 @@ Then report:
 - What each review found and what happened to each finding, in the table that `sfix` gives.
 - What QA the change needed and why, with the verdict and the report when it ran.
 - Each phase after the first push: what changed and what you did, in one line each.
+- An offer to do each of these that applies, for the user to accept in one word:
+  - request a review from the code's owners, when nobody has been asked;
+  - create a follow-up task for each workaround or temporary limit the change ships, naming what ends it, and for each point put off as out of scope;
+  - report a fault that sits in someone else's code or service to its owner.
 - What still needs their call: a question no reviewer answered, with its link, a check that also fails on the base, or files you left out of a commit.
