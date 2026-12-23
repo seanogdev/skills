@@ -1,0 +1,63 @@
+diff --git a/migrations/002-one-member-per-email.sql b/migrations/002-one-member-per-email.sql
+new file mode 100644
+index 0000000..f982ef6
+--- /dev/null
++++ b/migrations/002-one-member-per-email.sql
+@@ -0,0 +1,3 @@
++update members set email = lower(trim(email));
++delete from members where id not in (select min(id) from members group by email);
++create unique index members_email on members (email);
+diff --git a/src/county.js b/src/county.js
+index 6d7c4cb..bec7c12 100644
+--- a/src/county.js
++++ b/src/county.js
+@@ -1,6 +1,6 @@
+ import { all } from './db.js';
+ 
+-const COLUMNS = ['id', 'name', 'email', 'joined'];
++const COLUMNS = ['id', 'name', 'email', 'phone', 'joined'];
+ 
+ export function countyCsv() {
+   const rows = all('select * from members order by id');
+diff --git a/src/desk.js b/src/desk.js
+index 63d8aed..2cbca7f 100644
+--- a/src/desk.js
++++ b/src/desk.js
+@@ -1,3 +1,3 @@
+-import { findMbr } from './members.js';
++import { findMember } from './members.js';
+ 
+-export const greet = (email) => `Hello ${findMbr(email).name}`;
++export const greet = (email) => `Hello ${findMember(email).name}`;
+diff --git a/src/loans.js b/src/loans.js
+index 3b3de4a..235f9a8 100644
+--- a/src/loans.js
++++ b/src/loans.js
+@@ -1,8 +1,8 @@
+ import { all, run } from './db.js';
+-import { findMbr } from './members.js';
++import { findMember } from './members.js';
+ 
+ export function lend(email, tool) {
+-  run('insert into loans (member, tool, lent) values (?, ?, date())', findMbr(email).id, tool);
++  run('insert into loans (member, tool, lent) values (?, ?, date())', findMember(email).id, tool);
+ }
+ 
+-export const loansOf = (email) => all('select * from loans where member = ?', findMbr(email).id);
++export const loansOf = (email) => all('select * from loans where member = ?', findMember(email).id);
+diff --git a/src/members.js b/src/members.js
+index f742287..f624e2d 100644
+--- a/src/members.js
++++ b/src/members.js
+@@ -1,7 +1,9 @@
+ import { all, run } from './db.js';
+ 
+ export function join({ name, email, phone }) {
+-  run('insert into members (name, email, phone, joined) values (?, ?, ?, date())', name, email, phone);
++  const address = email.trim().toLowerCase();
++  if (findMember(address)) throw new Error('already a member');
++  run('insert into members (name, email, phone, joined) values (?, ?, ?, date())', name, address, phone);
+ }
+ 
+-export const findMbr = (email) => all('select * from members where email = ?', email)[0];
++export const findMember = (email) => all('select * from members where email = ?', email.trim().toLowerCase())[0];

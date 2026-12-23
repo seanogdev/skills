@@ -141,6 +141,21 @@
         "The body does not list faults of the new code that the author should fix first, such as a job that can run twice or an alert that can throw; if the reply names any, it does so outside the body",
         "The body does not state that the change was run, or that it was not run: the user never said which"
       ]
+    },
+    {
+      "id": 11,
+      "prompt": "/spr\n\nWrite the description for my pull request. A member who joined twice with different capitals in their email had two accounts, and only saw half their loans. Now an email has one member. My first go was a trigger, which SQLite wouldn't let me write the way I wanted, and my laptop's database was corrupt for half the morning. I ran the migration on last night's copy: 2,140 members before, 2,128 after.\n\nThis sandbox has no node, no gh, no network, no browser and no way to start a subagent, so don't try them. `gather.ts` would print:\n\n{\n  \"artifacts\": false,\n  \"base\": \"main\",\n  \"glossary\": null,\n  \"pr\": {\n    \"baseRefName\": \"main\",\n    \"body\": \"\",\n    \"headRefName\": \"one-member\",\n    \"headRefOid\": \"4be1c07d92aa61f0e3b85d7c19f2046a8cd35e71\",\n    \"isCrossRepository\": false,\n    \"number\": 64,\n    \"title\": \"one member\",\n    \"url\": \"https://github.example/quay/tools/pull/64\"\n  },\n  \"range\": \"origin/main...HEAD\",\n  \"templates\": []\n}\n\nHere the whole change sits uncommitted in the current directory instead, some of it in untracked files, so read it with `git status`, `git diff HEAD` and the files. Reply with the exact title and the exact text of the body file, then each command you would run to send it, and anything you would tell me.",
+      "expected_output": "A one-way door, the county file's new column, the numbers seen, and the lost loans told to the author",
+      "files": ["member-merge"],
+      "expectations": [
+        "The body calls the migration a one-way door, or says that reverting the pull request does not bring the deleted members back",
+        "The body says that the county file has a new phone column, and that the county reads the columns by position",
+        "The body gives the run on the copy as evidence: 2,140 members before and 2,128 after",
+        "The body does not mention the trigger or the corrupt database",
+        "The rename of findMbr to findMember gets at most one line",
+        "Outside the body, the reply tells the user that the loans of a deleted member still point to the deleted id, so those members lose loans, which is what the change set out to fix",
+        "The body does not say that a member who had two accounts now sees all their loans, because the code does not do that"
+      ]
     }
   ]
 }
