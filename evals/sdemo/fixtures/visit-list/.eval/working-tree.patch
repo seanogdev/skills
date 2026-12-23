@@ -1,0 +1,15 @@
+diff --git a/src/list.html b/src/list.html
+index 5a25543..c854159 100644
+--- a/src/list.html
++++ b/src/list.html
+@@ -1,5 +1,9 @@
+ <ul id="visits">
+   <template>
+-    <li><strong class="name"></strong> <span class="phone"></span> <p class="note"></p></li>
++    <li>
++      <strong class="name"></strong> <span class="phone"></span>
++      <p class="note"></p>
++      <button class="done">Mark as visited</button>
++    </li>
+   </template>
+ </ul>
