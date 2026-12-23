@@ -25,10 +25,15 @@ const ROOT = path.join(import.meta.dirname, '..');
 
 const { positionals, values } = parseArgs({
   allowPositionals: true,
-  options: { model: { default: 'sonnet', type: 'string' }, runs: { default: '1', type: 'string' } },
+  options: {
+    case: { multiple: true, type: 'string' },
+    model: { default: 'sonnet', type: 'string' },
+    runs: { default: '1', type: 'string' },
+    'skill-only': { type: 'boolean' },
+  },
 });
 const [skill] = positionals;
-if (!skill) throw new Error('usage: pnpm evals <skill> [--model <model>] [--runs <n>]');
+if (!skill) throw new Error('usage: pnpm evals <skill> [--model <model>] [--runs <n>] [--case <id>]... [--skill-only]');
 
 const skillDir = path.join(ROOT, 'skills', skill);
 const evalsDir = path.join(ROOT, 'evals', skill);
@@ -132,9 +137,12 @@ function run(ev: Case, withSkill: boolean) {
   }
 }
 
-const results = evals.flatMap((ev) =>
+const selected = values.case ? evals.filter((ev) => values.case?.includes(String(ev.id))) : evals;
+const arms = values['skill-only'] ? [true] : [true, false];
+
+const results = selected.flatMap((ev) =>
   Array.from({ length: Number(values.runs) }, (_, i) =>
-    [true, false].map((withSkill) => {
+    arms.map((withSkill) => {
       const outcome = Object.assign(run(ev, withSkill), { eval: ev.id, fixtures: ev.files, run: i + 1, withSkill });
       const score = `${outcome.passed.filter(Boolean).length}/${outcome.passed.length}`;
       console.log(`${ev.files.join(', ')} ${withSkill ? 'with   ' : 'without'} ${score}  $${outcome.cost.toFixed(2)}`);
