@@ -583,6 +583,43 @@ test('ship.ts next reads the PR in four gh calls, and fetches the base when the 
   }
 });
 
+test('ship.ts next sends an all-number owner and repo as strings, and acts on a thread among the newest 100', () => {
+  const s = sandbox();
+  const url = 'https://github.com/2048/360/pull/1';
+  function reply(pr: GqlPr): string {
+    return JSON.stringify({ data: { repository: { pullRequest: pr }, viewer: me } });
+  }
+  const waiting = { nodes: [threadBy(false, 'them', `${url}#discussion_r101`)] };
+  const gh = fakeGh([
+    { match: ['pr', 'view'], stdout: JSON.stringify({ author: me, baseRefName: 'main', number: 1, url }) },
+    { match: ['reviewThreads(last:100)'], stdout: reply(gql({ reviewThreads: waiting })) },
+    // Any other page of threads misses the newest one.
+    { match: ['graphql'], stdout: reply(gql()) },
+    { match: ['actions/runs'], stdout: '[]' },
+    { match: ['activity'], stdout: '' },
+  ]);
+  try {
+    writeFileSync('.git/info/exclude', 'origin.git\n');
+    s.commit('b.txt', 'b\n');
+    s.sh('push', '-q', 'origin', 'feature');
+    const run = spawnSync('node', [SHIP, 'next'], {
+      encoding: 'utf8',
+      env: { ...gh.env, XDG_CACHE_HOME: path.join(tmpdir(), 'ship-no-cache') },
+    });
+    const out = JSON.parse(run.stdout) as { phase: string; pr: { unanswered: number } };
+    assert.deepEqual([out.phase, out.pr.unanswered], ['address', 1]);
+    // gh turns a -F value of digits into a number, which GitHub refuses for a String.
+    const { args } = gh.calls().find((call) => call.args.includes('graphql'))!;
+    assert.deepEqual(
+      ['o=2048', 'r=360'].map((field) => args[args.indexOf(field) - 1]),
+      ['-f', '-f'],
+    );
+  } finally {
+    gh.cleanup();
+    s.done();
+  }
+});
+
 test('decide asks for the branch back when HEAD is detached, and for a new branch on the base', () => {
   const local = { onBase: true, pr: null, unheld: 1 };
   assert.match(decide(facts({ ...local, detached: true })).reason, /^HEAD is detached/u);
