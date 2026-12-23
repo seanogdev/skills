@@ -22,19 +22,19 @@ Give each concern one proposal, with the simplest approach to it. Add detail onl
 
 ## The design tree
 
-Map the task as a **design tree**: every decision branches into the decisions that hang off it. The **frontier** is every decision whose prerequisites are settled, so you can propose it now without guessing at answers you haven't heard. Each **round** presents every proposal on the frontier. A proposal that depends on another proposal still open belongs to a later round. When a consequential decision is blocked, propose what blocks it in the earliest round you can, so the decisions that shape the plan most are settled first.
+Map the task as a **design tree**: every decision branches into the decisions that hang off it. The **frontier** is every decision whose prerequisites are settled, so you can propose it now. Each **round** presents every proposal on the frontier. A proposal that depends on another proposal still open belongs to a later round. When a consequential decision is blocked, propose what blocks it in the earliest round you can.
 
 ## Facts are yours, decisions are the user's
 
 Before the first round, research the codebase and the task until you know how the thing works today and why, what will make the change hard, and which approach is the most idiomatic.
 
-When a proposal needs a fact from the environment (files, tools, docs), look it up. Hand a lookup to a sub-agent only when it is a sizeable, independent investigation, such as a wide multi-file search, and brief it precisely; when a few reads or a search will do, look it up yourself. Present a round once every lookup it needs has reported, so its proposals hold still while the user answers.
+When a proposal needs a fact from the environment (files, tools, docs), look it up. Hand a lookup to a sub-agent only when it is a sizeable, independent investigation, such as a wide multi-file search, and brief it precisely. Present a round once every lookup it needs has reported.
 
 ## A round
 
 - Order the proposals by how much of the plan would change if the user pushed back, most first.
 - Number proposals across the whole conversation: each round continues from the last, and a proposal carried into a later round keeps its number.
-- Make each proposal one decision, in one line: a bold title, then your recommendation. Detail that only the implementer needs stays out of the round; it goes in the build.
+- Make each proposal one decision, in one line: a bold title, then your recommendation. Detail that only the implementer needs stays out of the round.
 - Under it, indent one line: the challenge it answers in italics, such as _Why not Redis?_ or _VNC instead?_, your reason in one sentence, then the alternatives lettered A, B, C as short phrases.
 
   ```markdown
@@ -67,10 +67,10 @@ The plan is done when the frontier is empty: no decision is still open and every
 
 ## Where the round goes
 
-Write the round in the reply itself as markdown: no HTML, files, or embedded pages. Open the first round with one line on what you researched, and add nothing after the list but the line of additions you left out and the first round's table.
+Write the round in the reply itself as markdown: no HTML, files, or embedded pages. Open the first round with one line on what your research found that shapes the plan, leading with anything that contradicts the request, and add nothing after the list but the line of additions you left out and the first round's table.
 
 ## A question tool, when your harness has one
 
-If your harness offers a tool that puts multiple-choice questions to the user, put the round in the tool, and don't repeat it in markdown. Leave out the line on what you researched, the line that opens a message after a reply, and the reply table. Instead, say how you read an answer in the next question it affects, or else with the finished plan, which also names the additions you left out. When the round holds more proposals than one call takes, open the tool again for the rest. Make each proposal one question, with its recommendation as the first option, marked recommended, and its alternatives as the rest. Keep alternatives to what fits beside the recommendation.
+If your harness offers a tool that puts multiple-choice questions to the user, put the round in the tool, and don't repeat it in markdown. Leave out the line on what your research found, the line that opens a message after a reply, and the reply table. Instead, say how you read an answer in the next question it affects, or else with the finished plan, which also names the additions you left out. When the round holds more proposals than one call takes, open the tool again for the rest. Make each proposal one question, with its recommendation as the first option, marked recommended, and its alternatives as the rest. Keep alternatives to what fits beside the recommendation.
 
 The dialog can hide the round while it is open, so make each question stand on its own: name the decision and give the rationale for each option in a line. Read the answers as a reply to those proposals: a chosen option settles one, and freeform text is pushback on it.
