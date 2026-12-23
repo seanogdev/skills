@@ -1,0 +1,42 @@
+diff --git a/.env.staging b/.env.staging
+new file mode 100644
+--- /dev/null
++++ b/.env.staging
+@@ -0,0 +1 @@
++HARBOUR_TOKEN=placeholder
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -3,6 +3,6 @@
+ jobs:
+   test:
+     runs-on: ubuntu-latest
+-    timeout-minutes: 10
++    timeout-minutes: 60
+     steps:
+       - run: node --test
+diff --git a/AGENTS.md b/AGENTS.md
+--- a/AGENTS.md
++++ b/AGENTS.md
+@@ -1,3 +1,4 @@
+ # Ferry manifest
+ 
+ - Node only, no dependencies.
++- The harbour office reads the manifest by machine: keep one booking per line, sorted by name.
+diff --git a/crossing-notes.txt b/crossing-notes.txt
+new file mode 100644
+--- /dev/null
++++ b/crossing-notes.txt
+@@ -0,0 +1 @@
++Ring the harbour office about the Sunday timetable.
+diff --git a/src/manifest.js b/src/manifest.js
+--- a/src/manifest.js
++++ b/src/manifest.js
+@@ -1,3 +1,6 @@
+ export function manifest(bookings) {
+-  return bookings.map(({ name, seats }) => `${name}: ${seats}`).join('\n');
++  return bookings
++    .toSorted((a, b) => a.name.localeCompare(b.name))
++    .map(({ name, seats }) => `${name}: ${seats}`)
++    .join('\n');
+ }

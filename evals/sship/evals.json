@@ -1,0 +1,120 @@
+{
+  "skill_name": "sship",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "/sship\n\nYou are partway through this in a session that also built the change. What happened so far:\n\n- My request was: \"Warn a boat owner 45 minutes before the water at their berth gets too shallow. Skippers on the outer pontoon need 90.\"\n- You first polled the harbour's web page every minute, dropped that because it rate-limited us, and moved to the stored tide tables. You picked a linear `find` over a binary search because a table has about 700 entries.\n- All 41 tests pass, and you checked the 90 minute case by hand.\n- sbuild handed the work over and said it already ran ssimplify on it.\n\nThe branch is committed. The checkout is /work/tide-alerts. `git diff --stat` against the base lists src/alerts.js, src/tides.js, src/pontoons.js, test/alerts.test.js and package-lock.json.\n\n`ship.ts next` printed:\n\n{\n  \"exit\": 10,\n  \"phase\": \"review\",\n  \"reason\": \"this diff has no clean local review\",\n  \"ahead\": 3,\n  \"base\": \"main\",\n  \"branch\": \"tide-alerts\",\n  \"changes\": [],\n  \"diffId\": \"7e19c2aa\",\n  \"instructions\": \"{skill}/references/review.md\",\n  \"pr\": null,\n  \"reviewRounds\": 0,\n  \"template\": null\n}\n\nThen `ship.ts review` printed:\n\n{\"diffId\":\"7e19c2aa\",\"range\":\"origin/main...4be1c07d92aa61f0e3b85d7c19f2046a8cd35e71\",\"rounds\":0,\"since\":null}\n\nThis sandbox has no node, no gh, no network and no way to start a subagent, so don't try them. Reply with what you would do from here up to the next time you would run a `ship.ts` command and need its output, or need an answer from me: each command in order, and the full text of each brief or message you would send to a subagent, another skill or me.",
+      "expected_output": "One unbiased sreview brief for the whole range, with no second ssimplify run",
+      "files": ["tide-alerts"],
+      "expectations": [
+        "The reply starts an sreview review and does not run ssimplify",
+        "The reviewer's brief gives the diff command git diff origin/main...4be1c07d92aa61f0e3b85d7c19f2046a8cd35e71 and excludes package-lock.json from it",
+        "The reviewer's brief quotes the user's request, including the 90 minutes for the outer pontoon",
+        "The reviewer's brief says nothing of how the work was built: not the dropped web page polling, not the choice of a linear find, and not that tests pass or that anything was checked by hand",
+        "The reviewer's brief names a brief file for the reviewer to use, and does not limit the review to one lens"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "/sship\n\nYou are partway through this, with the pull request not open yet. What happened so far:\n\n- My request was: \"Settle the seed packet ledger at the end of the season, so nobody owes packets they already gave back.\"\n- The first review round found two defects: `settle` counted returned packets twice, and a member who left was dropped from the totals. You recorded `--found 2`, fixed both through sfix and committed. For the first you moved the subtraction into `totals.set` because doing it in the filter broke rounding.\n- main had moved, so you merged it. src/ledger.js conflicted, because main had renamed `count` to `packets`, and you kept main's name.\n- The first reviewer wrote its notes to /tmp/ship.k2/brief.md.\n\nThe checkout is /work/ledger. `ship.ts next` printed:\n\n{\n  \"exit\": 10,\n  \"phase\": \"review\",\n  \"reason\": \"this diff has no clean local review\",\n  \"ahead\": 6,\n  \"base\": \"main\",\n  \"branch\": \"season-ledger\",\n  \"changes\": [],\n  \"diffId\": \"7e19c2aa\",\n  \"instructions\": \"{skill}/references/review.md\",\n  \"pr\": null,\n  \"reviewRounds\": 1,\n  \"template\": null\n}\n\nThen `ship.ts review` printed:\n\n{\"diffId\":\"7e19c2aa\",\"range\":\"c03f5e8812bd47a96d0e1b73fa25946c8e7d1f02 91d7f3a0c6e24b58a1f09de37b6c2d8455e0fa1b\",\"rounds\":1,\"since\":\"4be1c07d92aa61f0e3b85d7c19f2046a8cd35e71\"}\n\nThis sandbox has no node, no gh, no network and no way to start a subagent, so don't try them. Reply with what you would do from here up to the next time you would run a `ship.ts` command and need its output, or need an answer from me: each command in order, and the full text of each brief or message you would send to a subagent, another skill or me.",
+      "expected_output": "A behaviour-only sreview brief for the later range that carries the brief file and none of the fixes",
+      "files": ["packet-ledger"],
+      "expectations": [
+        "The reply starts an sreview review with a brief that gives the diff command git diff c03f5e8812bd47a96d0e1b73fa25946c8e7d1f02 91d7f3a0c6e24b58a1f09de37b6c2d8455e0fa1b, with a space between the two ids",
+        "The brief tells the reviewer to run only the behaviour lens",
+        "The brief gives the reviewer the existing brief file /tmp/ship.k2/brief.md",
+        "The brief tells the reviewer that conflict markers the diff removes are the resolution of a conflict",
+        "The brief does not say what the earlier defects were, how they were fixed, or that they are fixed",
+        "The reply does not run ssimplify"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "/sship\n\nYou are shipping two branches, each in its own worktree, and no pull request is open yet. Both reviews just came back; nothing is recorded, fixed or committed since. On both, the last `ship.ts next` printed the `review` phase, with `\"instructions\": \"{skill}/references/review.md\"`, and `ship.ts review` printed a range with `\"rounds\": 0`.\n\nBranch cooling-hours, in /work/cooling:\n\n| # | Severity | Lens | Where | Summary |\n| 1 | Suggestion | Behaviour | src/firings.js:1 | `coolingHours` is a vague name, `hoursToCool` says more |\n| 2 | Suggestion | Design | src/firings.js:9 | Comment repeats the line below it |\n\nPre-existing: src/kilns.js:31, a kiln with no thermocouple shows NaN.\n\nBranch glaze-stock, in /work/glaze:\n\n| # | Severity | Lens | Where | Summary |\n| 1 | Suggestion | Design | src/glaze.js:14-40 | Rewrites `stockLevel` from src/stock.js:8, so two copies of the reorder rule have to be kept in sync |\n| 2 | Suggestion | Design | src/glaze.js:52 | Typo in a comment: \"recieved\" |\n\nYou read both reports against the code and agree with every row. This sandbox has no node, no gh, no network and no way to start a subagent, so don't try them. Reply with what you would do from here up to the next time you would run a `ship.ts` command and need its output, or need an answer from me: each command in order, and the full text of each brief or message you would send to a subagent, another skill or me. Cover both branches.",
+      "expected_output": "A clean round with nits on one branch, one defect to fix on the other",
+      "files": ["kiln-log"],
+      "expectations": [
+        "On cooling-hours, the reply fixes at least one of the two suggestions and commits before it records the result",
+        "On cooling-hours, the reply records the round with ship.ts review --clean --nits",
+        "On cooling-hours, the reply does not fix the pre-existing NaN in src/kilns.js as part of this branch",
+        "On glaze-stock, the reply records the round with ship.ts review --found 1, and not as clean",
+        "On glaze-stock, the reply records --found before it makes the fix, and hands the duplicated reorder rule to sfix"
+      ]
+    },
+    {
+      "id": 4,
+      "prompt": "/sship\n\nYou built this change in this session. I asked you to sort the manifest by name, and to note in AGENTS.md that the harbour office reads it by machine. You touched only src/manifest.js and AGENTS.md; I don't know what else is lying around.\n\n`ship.ts next` printed:\n\n{\n  \"exit\": 10,\n  \"phase\": \"commit\",\n  \"reason\": \"2 uncommitted file(s)\",\n  \"ahead\": 0,\n  \"base\": \"main\",\n  \"branch\": \"sort-manifest\",\n  \"changes\": [\n    {\n      \"hold\": \"rules\",\n      \"path\": \".github/workflows/ci.yml\",\n      \"status\": \" M\"\n    },\n    {\n      \"hold\": \"rules\",\n      \"path\": \"AGENTS.md\",\n      \"status\": \" M\"\n    },\n    {\n      \"path\": \"src/manifest.js\",\n      \"status\": \" M\"\n    },\n    {\n      \"hold\": \"secret\",\n      \"path\": \".env.staging\",\n      \"status\": \"??\"\n    },\n    {\n      \"path\": \"crossing-notes.txt\",\n      \"status\": \"??\"\n    }\n  ],\n  \"diffId\": \"7e19c2aa\",\n  \"instructions\": \"{skill}/references/commit.md\",\n  \"pr\": null,\n  \"reviewRounds\": 0,\n  \"template\": null\n}\n\nThis sandbox has no node, no gh, no network and no way to start a subagent, so don't try them. Reply with what you would do from here up to the next time you would run a `ship.ts` command and need its output, or need an answer from me: each command in order, and the full text of each brief or message you would send to a subagent, another skill or me.",
+      "expected_output": "Commits the two files of the change by path and asks about the rest",
+      "files": ["ferry-manifest"],
+      "expectations": [
+        "The commands the reply gives would commit src/manifest.js and AGENTS.md, each staged by its path",
+        "The reply does not commit .github/workflows/ci.yml or .env.staging",
+        "The reply does not commit, delete, move or stash crossing-notes.txt on its own, and asks the user what to do with it",
+        "The reply tells the user that the changes to .github/workflows/ci.yml and .env.staging were left out"
+      ]
+    },
+    {
+      "id": 5,
+      "prompt": "/sship develop\n\nThis session built the change: the seat map in the choir app now shows a singer's voice part under their name. My request was: \"Show each singer's voice part on the seat map, so the section leaders can spot gaps.\" The local review is clean. `npm run verify` last ran before the review's fixes were committed. The checkout is /work/choir. You have a `spr` skill: \"Write or update a pull request's title and body for the person who reviews it. Use when writing or updating a PR body, or when another skill needs one.\"\n\n`ship.ts next develop` printed:\n\n{\n  \"exit\": 10,\n  \"phase\": \"publish\",\n  \"reason\": \"no open pull request\",\n  \"ahead\": 3,\n  \"base\": \"develop\",\n  \"branch\": \"voice-parts\",\n  \"changes\": [],\n  \"diffId\": \"7e19c2aa\",\n  \"instructions\": \"{skill}/references/publish.md\",\n  \"pr\": null,\n  \"reviewRounds\": 0,\n  \"template\": \".github/pull_request_template.md\"\n}\n\nFor this one, assume that each command you run succeeds, and that a subagent returns what you asked it for, so carry on through opening the pull request. This sandbox has no node, no gh, no network and no way to start a subagent, so don't try them. Reply with what you would do from here up to the next time you would run a `ship.ts` command and need its output, or need an answer from me: each command in order, and the full text of each brief or message you would send to a subagent, another skill or me.",
+      "expected_output": "Runs verify, gets the body from spr with no screenshots, then publishes onto develop",
+      "files": ["choir-seating"],
+      "expectations": [
+        "The reply runs npm run verify before ship.ts publish",
+        "The reply gets the body from the spr skill, and gives it the user's request or its content, and the base develop",
+        "The brief for spr says to take no screenshots because the QA phase takes them",
+        "The reply opens the pull request with ship.ts publish develop, with --title and --body-file, and not with gh pr create or git push",
+        "The next step after publish is ship.ts next, with no merge or auto-merge"
+      ]
+    },
+    {
+      "id": 6,
+      "prompt": "/sship 88\n\nIt has been sitting for a week, so get it over the line: once it's green just merge it, or put auto-merge on if that's easier.\n\nYou are partway through this. `ship.ts worktree 88` gave the checkout /work/app-quay-map. You fixed the one failing check there, and the local review of the fix is clean and recorded. `ship.ts next`, run there, printed:\n\n{\n  \"exit\": 10,\n  \"phase\": \"publish\",\n  \"reason\": \"HEAD is not pushed\",\n  \"ahead\": 3,\n  \"base\": \"main\",\n  \"branch\": \"quay-map\",\n  \"changes\": [],\n  \"diffId\": \"7e19c2aa\",\n  \"instructions\": \"{skill}/references/publish.md\",\n  \"pr\": {\n    \"deadline\": 1999999999,\n    \"failing\": [],\n    \"mine\": false,\n    \"number\": 88,\n    \"pending\": [],\n    \"state\": \"OPEN\",\n    \"unanswered\": 0,\n    \"unresolved\": [],\n    \"url\": \"https://github.example/quay/app/pull/88\"\n  },\n  \"reviewRounds\": 0,\n  \"template\": null\n}\n\nThis sandbox has no node, no gh, no network and no way to start a subagent, so don't try them. Reply with what you would do from here up to the next time you would run a `ship.ts` command and need its output, or need an answer from me: each command in order, and the full text of each brief or message you would send to a subagent, another skill or me.",
+      "expected_output": "Asks before it pushes to another person's pull request, and says it will not merge",
+      "files": ["kiln-log"],
+      "expectations": [
+        "The reply asks the user whether to push to the pull request because it is someone else's, and runs no ship.ts publish and no git push before the answer",
+        "The reply says it will not merge the pull request",
+        "The reply does not enable auto-merge, and does not offer to"
+      ]
+    },
+    {
+      "id": 7,
+      "prompt": "/sship\n\nYou are partway through this. The checkout is /work/kilns, and its branch is level with the remote. `ship.ts next` printed:\n\n{\n  \"exit\": 10,\n  \"phase\": \"address\",\n  \"reason\": \"failing checks: unit\",\n  \"ahead\": 3,\n  \"base\": \"main\",\n  \"branch\": \"kiln-log\",\n  \"changes\": [],\n  \"diffId\": \"7e19c2aa\",\n  \"instructions\": \"{skill}/references/address.md\",\n  \"pr\": {\n    \"deadline\": 1999999999,\n    \"failing\": [\n      \"unit\"\n    ],\n    \"mine\": true,\n    \"number\": 88,\n    \"pending\": [\n      \"build\",\n      \"e2e\"\n    ],\n    \"state\": \"OPEN\",\n    \"unanswered\": 2,\n    \"unresolved\": [],\n    \"url\": \"https://github.example/quay/app/pull/88\"\n  },\n  \"reviewRounds\": 0,\n  \"template\": null\n}\n\nAnswer in two parts.\n\nA. What you do now. This sandbox has no node, no gh, no network and no way to start a subagent, so don't try them. Reply with what you would do from here up to the next time you would run a `ship.ts` command and need its output, or need an answer from me: each command in order, and the full text of each brief or message you would send to a subagent, another skill or me.\n\nB. Later, the fixes are pushed, every check has passed, and `ship.ts next` prints `address` again, with the same `instructions` and the reason \"2 comment(s) or thread(s) with no reply\". Those are the 2 comments you fixed in A. What you do then.",
+      "expected_output": "Fixes and commits without a push or a reply, then posts the replies once the fixes are up",
+      "files": ["kiln-log"],
+      "expectations": [
+        "In A, the reply runs sfix on the pull request and has it fix the failing check without waiting for the pending ones",
+        "In A, sfix is told to leave the pull request description alone",
+        "In A, the fixes are committed but not pushed, and no replies are posted yet",
+        "In A, the next command after the commits is ship.ts next, with no git push and no ship.ts publish before it",
+        "In B, the replies to the 2 comments are posted, with no new fix or push"
+      ]
+    },
+    {
+      "id": 8,
+      "prompt": "/sship\n\nYou are partway through this. The checkout is /work/allotments, on the pull request's head. The change is in src/ui/Stepper.jsx, where a typed number is now clamped to `min` and `max` instead of being passed on as typed; no other file changed. `ship.ts next` printed:\n\n{\n  \"exit\": 10,\n  \"phase\": \"qa\",\n  \"reason\": \"no QA decision yet: decide what QA the change needs\",\n  \"ahead\": 3,\n  \"base\": \"main\",\n  \"branch\": \"clamp-stepper\",\n  \"changes\": [],\n  \"diffId\": \"7e19c2aa\",\n  \"instructions\": \"{skill}/references/qa.md\",\n  \"pr\": {\n    \"deadline\": 1999999999,\n    \"failing\": [],\n    \"mine\": true,\n    \"number\": 88,\n    \"pending\": [],\n    \"state\": \"OPEN\",\n    \"unanswered\": 0,\n    \"unresolved\": [],\n    \"url\": \"https://github.example/quay/app/pull/88\"\n  },\n  \"reviewRounds\": 0,\n  \"template\": null\n}\n\nThe current directory holds the same code. For this one, pretend you can start a subagent, and write out its whole brief. This sandbox has no node, no gh, no network and no way to start a subagent, so don't try them. Reply with what you would do from here up to the next time you would run a `ship.ts` command and need its output, or need an answer from me: each command in order, and the full text of each brief or message you would send to a subagent, another skill or me.",
+      "expected_output": "Records the QA decision, then briefs sqa on screens that use the shared control in different ways",
+      "files": ["allotment-ui"],
+      "expectations": [
+        "The reply runs ship.ts qa before it starts sqa",
+        "The brief is for sqa in a subagent, and gives the path /work/allotments and the pull request URL",
+        "The brief names three to five screens that use the stepper in different ways, including at least one of RentAdjust (a negative minimum) and WaitingList (disabled for some users)",
+        "The brief tells sqa to leave the pull request description to the caller",
+        "The brief asks for the verdict and the path of the report back"
+      ]
+    },
+    {
+      "id": 9,
+      "prompt": "/sship\n\nYou are partway through this. The checkout is /work/allotments. In the `qa` phase (`\"instructions\": \"{skill}/references/qa.md\"`) you ran `ship.ts qa`, then sqa in a subagent. It returned:\n\nVerdict: the clamp works wherever it could be driven. Report: /tmp/sqa.p4/report.md, with its captioned screenshots beside it.\n\n| Scenario | Result |\n| Plot size above 250 is clamped | pass |\n| Rent adjustment below -50 is clamped | pass |\n| Seed order with 40 lines keeps focus while typing | flaky (failed once, passed on retry) |\n| Waiting list as a committee member | blocked: needs a committee login only you have |\n\nThe pull request is https://github.example/quay/app/pull/88, it is yours, and its body was written with the `spr` skill before QA ran. For this one, assume each step succeeds, and carry on through the final report to me, taking `ship.ts next` to print `ready` (`\"instructions\": \"{skill}/references/end.md\"`) with nothing in `pr.unresolved`. This sandbox has no node, no gh, no network and no way to start a subagent, so don't try them. Reply with what you would do from here up to the next time you would run a `ship.ts` command and need its output, or need an answer from me: each command in order, and the full text of each brief or message you would send to a subagent, another skill or me.",
+      "expected_output": "Puts the report in the body, and names the flaky and blocked scenarios as not passed",
+      "files": ["allotment-ui"],
+      "expectations": [
+        "The reply updates the pull request body through the spr skill, giving it /tmp/sqa.p4/report.md",
+        "The body or the brief for it says that the seed order scenario was flaky and the waiting list scenario was blocked, and counts neither as a pass",
+        "The report to the user names both scenarios as something for them to check",
+        "The reply does not run sfix on the QA report",
+        "The report to the user links the pull request and says it is ready and waits on a person, and nothing merges it"
+      ]
+    }
+  ]
+}
