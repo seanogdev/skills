@@ -59,7 +59,7 @@ A proposal stays open until the user accepts it; then it is a **decision**. Only
 
 Start every message after a reply with one line that says how you read it and tallies the proposals still open.
 
-When the user pushes back on a proposal, assume they stopped reading there. The proposals after it are still open, and you may rewrite them before the next round.
+When the user pushes back on a proposal, assume they stopped reading there. That one and every proposal after it are still open. Rewrite it, and in the same reply rewrite each later one the pushback changes, to fit your new recommendation. Hold none of them back for a later round, though they depend on one still open.
 
 ## Done
 
