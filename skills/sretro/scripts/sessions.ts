@@ -9,7 +9,7 @@ import { digest, oneLine, rank, rows, sum } from './lib.ts';
 import type { Digest, Row } from './lib.ts';
 
 const USAGE = `usage: sessions.ts --out <dir> (--days <n> | --since <date> | --session <id>...)
-  [--project <part of its folder's path>]... [--match <regex in its log>]... [--headless]`;
+  [--project <part of its folder's path>]... [--skill <name>]... [--match <regex in its log>]... [--headless]`;
 
 const { values } = parseArgs({
   options: {
@@ -20,6 +20,7 @@ const { values } = parseArgs({
     project: { default: [], multiple: true, type: 'string' },
     session: { default: [], multiple: true, type: 'string' },
     since: { type: 'string' },
+    skill: { default: [], multiple: true, type: 'string' },
   },
 });
 
@@ -62,6 +63,14 @@ function unseen(row: Row): boolean {
   return isNew;
 }
 
+// A plugin's skill is logged as `plugin:skill`.
+function usedWanted(skills: Set<string>): boolean {
+  return (
+    values.skill.length === 0 ||
+    [...skills].some((used) => values.skill.some((name) => used === name || used.endsWith(`:${name}`)))
+  );
+}
+
 let headless = 0;
 function read(file: string): (Digest & { file: string; id: string })[] {
   const raw = readFileSync(file, 'utf8');
@@ -87,7 +96,10 @@ function read(file: string): (Digest & { file: string; id: string })[] {
     : [];
 }
 
-const sessions = files.flatMap(({ file }) => read(file)).toSorted((a, b) => b.read - a.read);
+const sessions = files
+  .flatMap(({ file }) => read(file))
+  .filter((session) => usedWanted(session.skills))
+  .toSorted((a, b) => b.read - a.read);
 
 function list(items: Set<string>): string {
   return [...items].join(', ') || 'none';
@@ -124,7 +136,7 @@ const prompts = sessions
 writeFileSync(path.join(out, 'prompts.md'), prompts);
 
 console.log(`${sessions.length} sessions, ${millions(sum(sessions.map((each) => each.read)))} tokens read. ${headless} headless runs left out.
-A digest of each: ${out}/<session>.md. Every prompt: ${out}/prompts.md
+A digest of each: ${out}/<session>.md. Every prompt: ${out}/prompts.md, ${Math.round(prompts.length / 1000)}k characters
 
 | Session | Title | Folder | Last active (UTC) | Prompts | Turns | Tokens read | Peak context | Subagents | Failures | Subagent failures | Skills |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |`);

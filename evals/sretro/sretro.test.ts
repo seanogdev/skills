@@ -134,6 +134,15 @@ test('sessions.ts counts what a resumed session copied once, subagents included'
   assert.match(summary, /Bash: npm test: 1 in 1 sessions/u);
 });
 
-test('sessions.ts narrows by project', () => {
-  assert.match(run({ 'aaaaaaaa-1': [FIRST] }, '--since', '2020-01-01', '--project', 'kilns').summary, /^0 sessions/u);
+test('sessions.ts narrows by project and by the skills a session used, not the ones it lists', () => {
+  const listing = { attachment: { content: 'sqa: test it', type: 'skill_listing' }, type: 'attachment' };
+  const logs = {
+    'aaaaaaaa-1': [listing, user('first')],
+    'bbbbbbbb-1': [listing, user('<command-name>/sqa</command-name>')],
+    'cccccccc-1': [user('<command-name>/tools:sqa</command-name>')],
+  };
+  const { out, summary } = run(logs, '--since', '2020-01-01', '--skill', 'sqa');
+  assert.match(summary, /^2 sessions/u);
+  assert.equal(existsSync(path.join(out, 'aaaaaaaa.md')), false);
+  assert.match(run(logs, '--since', '2020-01-01', '--project', 'kilns').summary, /^0 sessions/u);
 });
