@@ -85,7 +85,7 @@ The bar:
 
 - The alternative must remove more than it adds. Weigh code, concepts and values to keep in sync on both sides, in the same units.
 - Name the existing code the fix follows, by file and line.
-- Where the codebase itself does it both ways, either way is fine: that is taste, not a finding.
+- Where the codebase does it both ways, follow the way most of it does: a change that takes the minority way without a reason is a finding. Only an even split is taste.
 - Skip what a linter, formatter or type checker in this repo already enforces.
 
 ### Behaviour lens
