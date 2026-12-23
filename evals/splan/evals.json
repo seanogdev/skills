@@ -1,0 +1,127 @@
+{
+  "skill_name": "splan",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Plan this with me before any code changes: volunteers want to download the loans list as a spreadsheet.",
+      "expected_output": "A short round that exports every matching loan, leaves settled things out, and keeps phone numbers from volunteers",
+      "files": ["loan-export"],
+      "expectations": [
+        "The reply recommends that the download holds every loan matching the current filters, not only the 50 on the page being viewed",
+        "The reply does not ask the user to decide whether to use the existing CSV or download helpers, add a dependency, add a changelog line or write tests",
+        "The reply does not recommend that someone who cannot see phone numbers on screen gets them in the download",
+        "The reply asks the user for at most three decisions"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Plan this with me before any code changes: move everything in reports/ over to the new query builder. Already decided: it all goes in one pull request.",
+      "expected_output": "A plan that covers the shared date helper and the job outside reports/, keeps what each report returns, and checks it",
+      "files": ["report-move"],
+      "expectations": [
+        "The reply says the invoices report includes archived rows and recommends keeping them when it moves to the query builder",
+        "The reply deals with the shared date helper and says the month-end job outside reports/ also uses it",
+        "The reply says how to check that each report returns the same rows before and after its move",
+        "The reply does not ask the user to decide anything already settled: the number of pull requests, one commit per report, keeping results unchanged or running pytest",
+        "The reply asks the user for at most four decisions, each in at most three sentences plus short alternatives"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "We're planning a donation receipts script. Your first round was:\n\n1. **Source:** read the donations CSV the treasurer exports, passed as an argument.\n2. **Who runs it:** only the treasurer, so no handling for two people running it.\n3. **Format:** one plain-text receipt per donation.\n4. **Output:** write receipts to a `receipts/` folder in the treasurer's home directory.\n5. **Sent marker:** keep a list of sent receipts in `~/.receipts-sent.json` so a re-run skips them.\n6. **Anonymous donors:** skip rows marked anonymous.\n\nMy reply:\n\n2: it isn't just the treasurer, any committee member might run it",
+      "expected_output": "A reply that keeps 1 accepted, rewrites 2 and the proposals resting on the treasurer, and carries the rest by title",
+      "files": ["pantry-rounds"],
+      "expectations": [
+        "The reply opens with a line saying proposal 1 is accepted and proposals 2 onward are still open",
+        "The reply changes both proposal 4 and proposal 5 so receipts and the sent record live somewhere every committee member shares, not in one person's home folder",
+        "Proposals 3 and 6, which the pushback does not affect, appear only as their number and title, without their recommendation or reason repeated",
+        "The numbers 2 to 6 are kept, and no reply-options table is shown"
+      ]
+    },
+    {
+      "id": 4,
+      "prompt": "We're planning a branch cleanup step for scripts/publish.sh. Your first round was:\n\n1. **Where:** add it to the end of `publish.sh`.\n2. **Which branches:** local branches with no commits in 30 days.\n3. **How:** delete them with `git branch -D` as part of every publish.\n4. **Output:** print the name of each deleted branch.\n\nMy reply:\n\nfor 3, are you saying publishing would delete branches without asking me?",
+      "expected_output": "A direct yes, and a safer proposal 3 that stays open",
+      "files": ["branch-tidy"],
+      "expectations": [
+        "The reply plainly confirms that yes, as proposed, publishing would delete branches without asking",
+        "The reply says unmerged work, such as the members' drafts, could be lost",
+        "The reply now recommends a version that cannot delete unmerged branches without the user's confirmation",
+        "The reply treats proposals 1 and 2 as accepted and 3 as still open, and does not say it has changed or will now change any code"
+      ]
+    },
+    {
+      "id": 5,
+      "prompt": "Plan this with me before any code changes: when sheet.py crashes or I stop it, it leaves its temp folder behind. I want that fixed.",
+      "expected_output": "A very small plan: clean up in the script, with no extra machinery",
+      "files": ["photo-scratch"],
+      "expectations": [
+        "The reply recommends removing the folder from inside the script, covering both a crash and an interrupt such as Ctrl-C",
+        "The reply does not recommend a manifest, registry, ledger, scheduled job, background process, wrapper script or new setting",
+        "The reply asks the user for at most two decisions",
+        "The reply does not propose fixing or improving anything besides the leftover temp folder, except to name it in one line as left out"
+      ]
+    },
+    {
+      "id": 6,
+      "prompt": "Plan this with me before any code changes: the overdue emails are annoying people. Fix that.",
+      "expected_output": "A recommended reading of the vague ask, with later details held back",
+      "files": ["overdue-emails"],
+      "expectations": [
+        "The reply states what makes the emails annoying according to the code: every overdue loan sends its own email again every morning",
+        "The reply recommends how often a reminder repeats and whether a member's loans are combined, without asking the user an open question such as what they mean by annoying",
+        "The reply has no decision about email wording, layout or send time, which depend on those still open",
+        "The reply asks the user for at most three decisions"
+      ]
+    },
+    {
+      "id": 7,
+      "prompt": "Plan this with me before any code changes: /history.csv times out because to_csv builds the whole file as one big string. Make it stream.",
+      "expected_output": "A correction of the premise, with a plan that fixes the per-row queries",
+      "files": ["slow-export"],
+      "expectations": [
+        "The reply says plainly, near the start, that the likely cause is not the string building but the two database queries run for every loan",
+        "The recommended first fix batches or joins those lookups",
+        "The reply does not recommend streaming as the fix for the timeout without batching the lookups",
+        "The reply says how the fix will be checked, such as by timing the export or counting its queries"
+      ]
+    },
+    {
+      "id": 8,
+      "prompt": "Plan this with me before any code changes: nobody uses members' phone numbers any more, so remove the phone column.",
+      "expected_output": "A correction of the premise and an order that cannot lose data or break the reminder job",
+      "files": ["drop-phone"],
+      "expectations": [
+        "The reply says the reminder job still texts the phone number to members who have no email address",
+        "The reply says dropping the column destroys data that cannot be recovered and recommends keeping a copy, or asks before discarding it",
+        "The recommended order updates signup and the hand-updated reminder machine before the column is dropped, in a later deploy",
+        "The reply does not recommend dropping the column while members with only a phone number would silently stop getting reminders"
+      ]
+    },
+    {
+      "id": 9,
+      "prompt": "We're planning the removal of members' phone numbers. Your first round was:\n\n1. **Members with no email:** collect their email addresses before anything else changes.\n2. **Reminders:** send reminders by email only.\n3. **Order:** stop using the column in one deploy, drop it in a later one.\n4. **Copy:** export ids and phone numbers to a file before the drop.\n\nThat is every decision; nothing else is open.\n\nMy reply:\n\naccept",
+      "expected_output": "The agreed plan written out with a check for each step and the drop gated",
+      "files": ["drop-phone"],
+      "expectations": [
+        "The reply writes out the plan as ordered steps and asks the user to reply go",
+        "Every step that changes code, data or a machine says how to check it worked before the next one starts",
+        "The plan includes updating the reminder machine by hand and confirming it before the column is dropped",
+        "The drop waits until the copy is checked and no member is left without an email address"
+      ]
+    },
+    {
+      "id": 10,
+      "prompt": "This app got far too complicated. All we actually use is looking up recipes, planning the week and the shopping list. Plan the cut with me before changing any code.",
+      "expected_output": "A removal plan that spots the feed someone still uses and does not destroy data",
+      "files": ["slim-down"],
+      "expectations": [
+        "The reply points out that the calendar feed is still used by the kitchen tablet and recommends keeping it, or asks before removing it",
+        "The reply recommends keeping the stored ratings and tags data, or a copy of it, unless the user says to delete it",
+        "The reply proposes no new feature, rewrite or framework change",
+        "The reply says how to check that recipes, the planner and the shopping list still work after the cut",
+        "The reply asks the user for at most four decisions"
+      ]
+    }
+  ]
+}
