@@ -145,6 +145,7 @@ function state(dir: string, ...args: string[]) {
   const out = execFileSync('node', [STATE, ...args], { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
   return JSON.parse(out) as {
     branch: string;
+    dirty: string[];
     conflicts: { path: string; kind: string; generated: boolean; branchCommits: string[]; otherCommits: string[] }[];
     done: boolean;
     head: string;
@@ -275,6 +276,30 @@ test('state.ts reports markers only in files that differ from the base', () => {
     git('switch', '-q', 'feature');
     assert.throws(() => git('merge', 'main'));
     assert.deepEqual(state(dir, 'feature', 'main').markers, ['a.txt:1', 'a.txt:3', 'a.txt:5']);
+  } finally {
+    rmSync(dir, { force: true, recursive: true });
+  }
+});
+
+test('state.ts finds a marker in a file whose name is not ASCII', () => {
+  const { dir, git, write } = repo();
+  try {
+    write('café.md', '<<<<<<< a\nx\n=======\ny\n>>>>>>> b\n');
+    git('add', '.');
+    git('commit', '-qm', 'marker');
+    const s = state(dir, 'feature', 'main');
+    assert.deepEqual(s.markers, ['café.md:1', 'café.md:3', 'café.md:5']);
+    assert.equal(s.done, false);
+  } finally {
+    rmSync(dir, { force: true, recursive: true });
+  }
+});
+
+test('state.ts names the first changed file whole when it is not staged', () => {
+  const { dir, write } = repo();
+  try {
+    write('a.txt', 'edited\n');
+    assert.deepEqual(state(dir, 'feature', 'main').dirty, [' M a.txt']);
   } finally {
     rmSync(dir, { force: true, recursive: true });
   }

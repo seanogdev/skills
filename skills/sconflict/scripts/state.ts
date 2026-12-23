@@ -32,9 +32,9 @@ const run = promisify(execFile);
 
 let cwd = process.cwd();
 
-async function git(args: string[]): Promise<string> {
+async function git(args: string[], { raw = false } = {}): Promise<string> {
   const { stdout } = await run('git', args, { cwd, maxBuffer: 64 * 1024 * 1024 });
-  return stdout.trim();
+  return raw ? stdout : stdout.trim();
 }
 
 async function gh(args: string[]): Promise<string> {
@@ -252,9 +252,11 @@ const MAX_MARKER_PATHS = 1000;
 // base already has, such as a markdown heading underlined with =======, is not one.
 async function changedFiles(base: string | undefined): Promise<string[] | undefined> {
   if (!base) return undefined;
-  const fromOrigin = await attempt(async () => git(['diff', '--name-only', '--diff-filter=d', `origin/${base}`]));
-  const out = fromOrigin ?? (await attempt(async () => git(['diff', '--name-only', '--diff-filter=d', base])));
-  return out?.split('\n').filter(Boolean);
+  // -z, because git otherwise quotes a name such as café.md, and the quoted name matches no file.
+  const args = ['diff', '--name-only', '--diff-filter=d', '-z'];
+  const fromOrigin = await attempt(async () => git([...args, `origin/${base}`], { raw: true }));
+  const out = fromOrigin ?? (await attempt(async () => git([...args, base], { raw: true })));
+  return out?.split('\0').filter(Boolean);
 }
 
 async function markers(baseTask: Promise<Base>): Promise<string[]> {
@@ -262,12 +264,14 @@ async function markers(baseTask: Promise<Base>): Promise<string[]> {
   const files = await changedFiles(base);
   if (files?.length === 0) return [];
   const paths = files && files.length <= MAX_MARKER_PATHS ? ['--', ...files] : [];
-  return parseMarkers((await gitAnswer(['grep', '-I', '-nE', '^(<<<<<<<|=======|>>>>>>>)( |$)', ...paths])) ?? '');
+  const grep = ['-c', 'core.quotePath=false', 'grep', '-I', '-nE', '^(<<<<<<<|=======|>>>>>>>)( |$)'];
+  return parseMarkers((await gitAnswer([...grep, ...paths])) ?? '');
 }
 
 // Unmerged files are in the index, so skipping the scan for untracked ones loses no conflict.
 async function status(): Promise<StatusEntry[]> {
-  return parseStatus(await git(['status', '--porcelain=v1', '-z', '--untracked-files=no']));
+  // raw: the first entry can start with a space, which is half of its status.
+  return parseStatus(await git(['status', '--porcelain=v1', '-z', '--untracked-files=no'], { raw: true }));
 }
 
 // A base given as an argument needs no PR, so nothing waits on gh for it.
