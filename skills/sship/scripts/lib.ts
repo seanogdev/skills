@@ -404,19 +404,27 @@ export interface Facts {
   skipQa?: boolean;
 }
 
-export type Phase =
-  | 'stop'
-  | 'done'
-  | 'branch'
-  | 'commit'
-  | 'pull'
-  | 'publish'
-  | 'address'
-  | 'review'
-  | 'park'
-  | 'qa'
-  | 'ready'
-  | 'watch';
+// The file under references/ that says how to do each phase.
+export const REFERENCES = {
+  address: 'address.md',
+  branch: 'commit.md',
+  commit: 'commit.md',
+  done: 'end.md',
+  park: 'end.md',
+  publish: 'publish.md',
+  pull: 'commit.md',
+  qa: 'qa.md',
+  ready: 'end.md',
+  review: 'review.md',
+  stop: 'end.md',
+  watch: 'watch.md',
+} as const;
+
+export type Phase = keyof typeof REFERENCES;
+
+export function instructionsPath(phase: Phase): string {
+  return nodePath.join(import.meta.dirname, '../references', REFERENCES[phase]);
+}
 
 export interface Decision {
   phase: Phase;

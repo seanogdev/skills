@@ -3,7 +3,7 @@
 // user's cache folder: each diff that passed a local review, so that each new diff gets one.
 // Usage:
 //   ship.ts next [base] [--skip-local-review] [--review-rounds <n>] [--skip-qa]
-//                                                       the phase to do now, as JSON; exit 10 act, 20 wait, 0 end
+//                                                       the phase to do now and the path of its instructions, as JSON; exit 10 act, 20 wait, 0 end
 //   ship.ts publish <base> [--title <t> --body-file <f> [--attach <file#alt>]...] push, open or edit the PR, wait for GitHub to show HEAD
 //   ship.ts review [base] [--clean [--nits] | --found <n>]  the range to review; record the result
 //   ship.ts qa [base]                                   record that QA was decided on HEAD
@@ -26,6 +26,7 @@ import {
   gh,
   git,
   gitWithInput,
+  instructionsPath,
   isPrRef,
   NO_REVIEWS,
   parsePrUrl,
@@ -257,6 +258,9 @@ function prSummary(gathered: Gathered, pr: PrFacts | null) {
 
 function report(gathered: Gathered, facts = gathered.facts): number {
   const decision = decide(facts);
+  const instructions = instructionsPath(decision.phase);
+  if (!existsSync(instructions))
+    die(`no instructions for the ${decision.phase} phase at ${instructions}: reinstall the skill`);
   const output = {
     ...decision,
     ahead: facts.ahead,
@@ -264,6 +268,7 @@ function report(gathered: Gathered, facts = gathered.facts): number {
     branch: gathered.branch,
     changes: gathered.changes,
     diffId: facts.diffId,
+    instructions,
     pr: prSummary(gathered, facts.pr),
     reviewRounds: facts.review.rounds,
     template: TEMPLATES.find((template) => existsSync(path.join(gathered.root, template))) ?? null,

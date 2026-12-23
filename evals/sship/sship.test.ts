@@ -1,7 +1,7 @@
 /* eslint-disable import/no-relative-parent-imports -- tests live outside the skill folder */
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
@@ -11,6 +11,7 @@ import {
   CI_START_MINUTES,
   decide,
   holdReason,
+  instructionsPath,
   MAX_ROUNDS,
   NO_REVIEWS,
   PR_ROUNDS,
@@ -20,12 +21,13 @@ import {
   parseStatus,
   parseWorktrees,
   pickBase,
+  REFERENCES,
   reviewRange,
   toPrFacts,
   unplacedAttachments,
   worktreePath,
 } from '../../skills/sship/scripts/lib.ts';
-import type { Facts, GqlPr, PrFacts } from '../../skills/sship/scripts/lib.ts';
+import type { Facts, GqlPr, Phase, PrFacts } from '../../skills/sship/scripts/lib.ts';
 import { fakeGh } from '../_shared/fake-gh.ts';
 import git from '../_shared/git.ts';
 
@@ -614,6 +616,54 @@ test('ship.ts qa records the commit that QA was decided on, so next ends ready',
   } finally {
     gh.cleanup();
     rmSync(cache, { force: true, recursive: true });
+    s.done();
+  }
+});
+
+test('every phase has a file of instructions, and every file belongs to a phase', () => {
+  const phases = Object.keys(REFERENCES) as Phase[];
+  for (const phase of phases) assert.ok(existsSync(instructionsPath(phase)), phase);
+  const files = readdirSync(path.dirname(instructionsPath('review')));
+  assert.deepEqual(files.toSorted(), [...new Set(Object.values(REFERENCES))].toSorted());
+});
+
+function checks(status: string, conclusion: string | null): string {
+  const contexts = { nodes: [{ conclusion, name: 'unit', status }] };
+  const committedDate = new Date().toISOString();
+  const head = { nodes: [{ commit: { committedDate, statusCheckRollup: { contexts } } }] };
+  return JSON.stringify({ data: { repository: { pullRequest: gql({ head }) }, viewer: me } });
+}
+
+test('ship.ts next and watch print the path of the phase instructions', () => {
+  const s = sandbox();
+  const url = 'https://github.com/o/r/pull/1';
+  function phase(command: string[], graphql: string): { instructions: string; phase: string } {
+    const gh = fakeGh([
+      { match: ['pr', 'view'], stdout: JSON.stringify({ author: me, baseRefName: 'main', number: 1, url }) },
+      { match: ['graphql'], stdout: graphql },
+      { match: ['actions/runs'], stdout: '[]' },
+      { match: ['activity'], stdout: '' },
+    ]);
+    try {
+      const run = spawnSync('node', [SHIP, ...command], {
+        encoding: 'utf8',
+        env: { ...gh.env, XDG_CACHE_HOME: path.join(tmpdir(), 'ship-no-cache') },
+      });
+      const out = JSON.parse(run.stdout) as { instructions: string; phase: string };
+      return { instructions: out.instructions, phase: out.phase };
+    } finally {
+      gh.cleanup();
+    }
+  }
+  try {
+    writeFileSync('.git/info/exclude', 'origin.git\n');
+    s.commit('b.txt', 'b\n');
+    s.sh('push', '-q', 'origin', 'feature');
+    const running = checks('IN_PROGRESS', null);
+    assert.deepEqual(phase(['next'], running), { instructions: instructionsPath('watch'), phase: 'watch' });
+    const failed = checks('COMPLETED', 'FAILURE');
+    assert.deepEqual(phase(['watch'], failed), { instructions: instructionsPath('address'), phase: 'address' });
+  } finally {
     s.done();
   }
 });
