@@ -45,7 +45,7 @@ Flag code in the body of work that re-implements something the codebase already 
 
 Ask of every piece: can it go, and if not, what simpler form does the same job? Report each piece once, with the largest cut that holds. Look in three places:
 
-- **What the work adds.** Redundant or derivable state, deep nesting, needless indirection, an abstraction with one caller, a parameter or option nothing passes, a parameter wider than the function uses. Look hardest at code written early, before the design settled: a structure that hedged against a direction the work never took.
+- **What the work adds.** Redundant or derivable state, deep nesting, needless indirection, an abstraction with one caller, a parameter or option nothing passes, or only its own test does (cut both), a parameter wider than the function uses. Look hardest at code written early, before the design settled: a structure that hedged against a direction the work never took.
 - **What earlier attempts left**, using the history as the map. Code the final design no longer reaches: functions, branches, exports, flags, config keys, types and tests for paths that were removed or never shipped. Debug logging, commented-out code, temporary files, renamed copies, compatibility shims for something that never existed, and imports or dependencies nothing uses.
 - **What the work makes removable in the code it touches**, past its own lines. The old path that a new one replaces, a helper the change left with one caller, an option that every caller now passes the same, a branch or type the change made unreachable, a special case that the new mechanism covers. Then ask whether the change could have been smaller by reshaping the code that was there instead of adding beside it, and name that smaller change.
 
@@ -64,6 +64,7 @@ Check that each change fixes the root cause, done properly, instead of patching 
 - special cases layered on shared infrastructure, and a narrow special case where the general one was needed: prefer the simpler, more general change to the underlying mechanism;
 - new `TODO`, `FIXME` and `HACK` markers, and hardcoded values that belong in config or constants;
 - type escapes (`any`, casts, `@ts-ignore`, `# type: ignore`) and lint or check suppressions;
+- a value converted, cast or defaulted only to suit a consumer: when the repo owns the consumer, change the consumer to take the value as it is, after tracing what each one does with it, default parameters and strict comparisons included;
 - skipped, weakened or deleted tests, and mocks standing in for the real thing;
 - swallowed errors, and sleeps and retries papering over ordering.
 
@@ -82,7 +83,7 @@ Before applying anything, run the project's own checks (tests, type check, lint,
 - A shortcut done properly may reach past the touched lines; follow it as far as the task's own scope goes. A cut reaches as far as the modules the body of work touches.
 - When a fix needs a decision only the user can make (a new dependency, a public API change, a product behaviour, a new pattern or structure), leave it and put the decision in the summary.
 - Skip a Reuse, Cut or Efficiency fix that changes anything a caller or user can observe, order included. Noting the change doesn't make it safe.
-- Skip a finding if its fix would change intended behaviour or reach well outside the task's scope, or if you judge it a false positive. Code in a touched module that was there before this work is no reason to skip, and neither is a first attempt that broke a check: find the fix that passes. Keep each skip to one line, naming the fix a real finding still needs.
+- Skip a finding if its fix would change intended behaviour or reach well outside the task's scope, or if you judge it a false positive. None of these is a reason to skip: code in a touched module that was there before this work, a consumer in this repo that expects the old form, or a first attempt that broke a check. Find the fix that passes. Keep each skip to one line, naming the fix a real finding still needs.
 
 Then run the checks again and fix what your changes broke. Phase 2 is done when every finding is fixed or listed as skipped, and every check passes or failed in the first run too (say which).
 
