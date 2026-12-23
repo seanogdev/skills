@@ -32,10 +32,25 @@ async function firstResolving(refs: string[]): Promise<string | undefined> {
 
 interface Viewed {
   baseRefName: string;
+  baseRefOid: string;
   headRefName: string;
   headRefOid: string;
   number: number;
   url: string;
+}
+
+// GitHub refuses the diff of a PR with more than 300 files, so git makes that one.
+async function prDiff(target: string, { baseRefOid, headRefOid }: Viewed): Promise<string> {
+  try {
+    return `${await gh(['pr', 'diff', target])}\n`;
+  } catch (error) {
+    try {
+      await git(['fetch', '--quiet', 'origin', baseRefOid, headRefOid]);
+      return await git(['diff', `${baseRefOid}...${headRefOid}`], { raw: true });
+    } catch (gitError) {
+      return die(`no diff for '${target}': ${errText(error)}; from git: ${errText(gitError)}`);
+    }
+  }
 }
 
 async function prWork({ base, dir, paths, target }: WorkArgs & { target: string }) {
@@ -43,13 +58,13 @@ async function prWork({ base, dir, paths, target }: WorkArgs & { target: string 
   let viewed: Viewed;
   try {
     viewed = JSON.parse(
-      await gh(['pr', 'view', target, '--json', 'baseRefName,headRefName,headRefOid,number,url']),
+      await gh(['pr', 'view', target, '--json', 'baseRefName,baseRefOid,headRefName,headRefOid,number,url']),
     ) as Viewed;
   } catch (error) {
     die(`no PR for '${target}': ${errText(error)}`);
   }
   const committed = path.join(dir, 'committed.diff');
-  writeFileSync(committed, `${await gh(['pr', 'diff', target])}\n`);
+  writeFileSync(committed, await prDiff(target, viewed));
   const [owner, repo] = new URL(viewed.url).pathname.split('/').slice(1, 3);
   return {
     base: viewed.baseRefName,
@@ -78,7 +93,10 @@ async function baseOf(head: string, candidates: string[]) {
 async function uncommittedWork(dir: string, pathspec: string[]) {
   const [diff, untracked] = await Promise.all([
     git(['diff', 'HEAD', ...pathspec], { raw: true }),
-    git(['ls-files', '--others', '--exclude-standard', '-z', ...pathspec], { raw: true }),
+    // Without a path, ls-files lists only what is under the current folder.
+    git(['ls-files', '--others', '--exclude-standard', '-z', ...(pathspec.length > 0 ? pathspec : ['--', ':/'])], {
+      raw: true,
+    }),
   ]);
   const uncommitted = path.join(dir, 'uncommitted.diff');
   writeFileSync(uncommitted, diff);

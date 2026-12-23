@@ -207,6 +207,42 @@ test('work.ts reads a PR through gh and names its head for post.ts', () => {
   }
 });
 
+test('work.ts makes the diff with git when GitHub refuses one for its size', () => {
+  const s = sandbox();
+  const base = git(s.repo, 'rev-parse', 'HEAD');
+  git(s.repo, 'checkout', '-qb', 'feature');
+  s.commit('b.txt', 'b\n');
+  const head = git(s.repo, 'rev-parse', 'HEAD');
+  git(s.repo, 'remote', 'add', 'origin', s.repo);
+  const url = 'https://github.com/o/r/pull/7';
+  const view = { baseRefName: 'main', baseRefOid: base, headRefName: 'feature', headRefOid: head, number: 7, url };
+  const gh = fakeGh([
+    { match: ['pr', 'view'], stdout: JSON.stringify(view) },
+    { code: 1, match: ['pr', 'diff'], stderr: 'HTTP 406: the diff exceeded the maximum number of files (300)' },
+  ]);
+  try {
+    assert.match(readFileSync(s.work('ssimplify', ['7'], gh.env).committed, 'utf8'), /^\+b$/mu);
+  } finally {
+    gh.cleanup();
+    s.done();
+  }
+});
+
+test('work.ts lists untracked files of the whole repository from a folder in it', () => {
+  const s = sandbox();
+  try {
+    writeFileSync(path.join(s.repo, 'scratch.js'), '');
+    mkdirSync(path.join(s.repo, 'sub'));
+    const run = spawnSync('node', [script('ssimplify', 'work.ts'), s.out], {
+      cwd: path.join(s.repo, 'sub'),
+      encoding: 'utf8',
+    });
+    assert.deepEqual((JSON.parse(run.stdout) as Work).untracked, ['../scratch.js']);
+  } finally {
+    s.done();
+  }
+});
+
 test('ssimplify post.ts moves a comment off the diff into the body of the review it would post', () => {
   const s = sandbox();
   const gh = fakeGh([
