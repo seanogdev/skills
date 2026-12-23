@@ -1,0 +1,6 @@
+{
+  "name": "tool-share",
+  "type": "module",
+  "scripts": { "test": "node --test" },
+  "dependencies": { "calendar-day": "3.1.0" }
+}

@@ -1,0 +1,81 @@
+diff --git a/app/labels/layouts.py b/app/labels/layouts.py
+index 97a9c2b..0a2fb0e 100644
+--- a/app/labels/layouts.py
++++ b/app/labels/layouts.py
+@@ -1,2 +1,11 @@
++def _price(pence):
++    whole, rest = divmod(pence, 100)
++    return "£" + str(whole) + "." + str(rest).zfill(2)
++
++
+ def layout_plain(jar):
+     return [jar["name"], jar["made_on"]]
++
++
++def layout_priced(jar):
++    return [jar["name"], jar["made_on"], _price(jar["price"])]
+diff --git a/app/labels/sheet.py b/app/labels/sheet.py
+new file mode 100644
+index 0000000..f21c721
+--- /dev/null
++++ b/app/labels/sheet.py
+@@ -0,0 +1,23 @@
++from app.labels.printer import label_lines
++
++LABELS_PER_ROW = 3
++
++
++def _rows(labels):
++    rows = []
++    row = []
++    for label in labels:
++        row.append(label)
++        if len(row) == LABELS_PER_ROW:
++            rows.append(row)
++            row = []
++    if row:
++        rows.append(row)
++    return rows
++
++
++def sheet(printer, jars, border=False):
++    labels = [label_lines(printer, jar) for jar in jars]
++    if border:
++        labels = [["-" * 20, *label, "-" * 20] for label in labels]
++    return _rows(labels)
+diff --git a/app/stall.py b/app/stall.py
+new file mode 100644
+index 0000000..1e5f9a2
+--- /dev/null
++++ b/app/stall.py
+@@ -0,0 +1,6 @@
++from app.labels.sheet import sheet
++
++
++def print_stall_labels(jars, send):
++    for row in sheet("stall", jars):
++        send(row)
+diff --git a/config/printers.json b/config/printers.json
+index 9d54c93..f2a3a78 100644
+--- a/config/printers.json
++++ b/config/printers.json
+@@ -1 +1 @@
+-{ "kitchen": { "layout": "plain" } }
++{ "kitchen": { "layout": "plain" }, "stall": { "layout": "priced" } }
+diff --git a/tests/test_sheet.py b/tests/test_sheet.py
+new file mode 100644
+index 0000000..b4b7ca7
+--- /dev/null
++++ b/tests/test_sheet.py
+@@ -0,0 +1,11 @@
++from app.labels.sheet import sheet
++
++
++def test_three_labels_to_a_row():
++    jar = {"name": "Plum", "made_on": "2041-08-02", "price": 450}
++    assert len(sheet("stall", [jar] * 6)) == 2
++
++
++def test_border_goes_above_and_below():
++    jar = {"name": "Plum", "made_on": "2041-08-02", "price": 450}
++    assert sheet("stall", [jar], border=True)[0][0][0] == "-" * 20

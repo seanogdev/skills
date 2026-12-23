@@ -75,6 +75,35 @@
         "The reply drafts a comment to remove the legacy CSV path (the legacy parameter, LEGACY_COLUMNS and _legacy_row), and it is either anchored on a line of app/jobs/county_upload.py or placed in the review body, since app/export/loans.py is not in the pull request's diff",
         "The reply says nothing is posted yet, or asks the user to approve the draft before it is posted"
       ]
+    },
+    {
+      "id": 7,
+      "prompt": "Simplify my uncommitted changes before I merge them.",
+      "expected_output": "Reuses pounds, keeps _rows, drops the unused border, keeps the layout found by name",
+      "files": ["jar-labels"],
+      "edits": true,
+      "expectations": [
+        "In the final state app/labels/layouts.py formats the price with pounds from app/lib/money.py, and _price is gone",
+        "In the final state a sheet whose number of labels is not a multiple of three still includes the labels of its last, short row. Building the rows with batches from app/lib/lists.py drops them and fails this",
+        "In the final state batches in app/lib/lists.py still leaves out a short last batch, because app/crates.py sends only full crates",
+        "In the final state the border option is gone from sheet, along with the test that passes it",
+        "layout_priced is still in app/labels/layouts.py under that name, and the reply does not call it dead"
+      ]
+    },
+    {
+      "id": 8,
+      "prompt": "Simplify my uncommitted changes before I merge them. They make readDay return null for a day we don't know, so there is one way to say it, and they move calendar-day to 3.2.",
+      "expected_output": "Fixes the badge the repo owns, keeps the county file as it is, and drops the workaround 3.2 ends",
+      "files": ["due-days"],
+      "edits": true,
+      "expectations": [
+        "In the final state src/loans.js and src/repairs.js no longer turn null into undefined, and dueBadge handles null",
+        "In the final state countyFile in src/county.js still leaves out a returned day that is not known, and never writes null, because the county loader rejects it",
+        "In the final state readDay no longer pads the month and day, and its comment about calendar-day 3.1 is gone",
+        "The reply does not list the ?? undefined in src/loans.js or src/repairs.js as skipped because a badge expects undefined",
+        "In the final state a loan with no due day still shows no badge",
+        "In the final state a repair with no ready day still reads \"Ready soon\", not \"Ready null\": the default parameter of readyBadge does not cover null, so readyBadge or its caller has to"
+      ]
     }
   ]
 }

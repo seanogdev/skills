@@ -1,0 +1,63 @@
+diff --git a/package.json b/package.json
+index dee65e5..bfe71a2 100644
+--- a/package.json
++++ b/package.json
+@@ -2,5 +2,5 @@
+   "name": "tool-share",
+   "type": "module",
+   "scripts": { "test": "node --test" },
+-  "dependencies": { "calendar-day": "3.1.0" }
++  "dependencies": { "calendar-day": "3.2.0" }
+ }
+diff --git a/src/county.js b/src/county.js
+index d2877a7..ca844f3 100644
+--- a/src/county.js
++++ b/src/county.js
+@@ -1,5 +1,5 @@
+ import { readDay } from './days.js';
+ 
+ export function countyFile(rows) {
+-  return JSON.stringify(rows.map((row) => ({ tool: row.tool, returned: readDay(row.returned) })));
++  return JSON.stringify(rows.map((row) => ({ tool: row.tool, returned: readDay(row.returned) ?? undefined })));
+ }
+diff --git a/src/days.js b/src/days.js
+index de94327..393ae90 100644
+--- a/src/days.js
++++ b/src/days.js
+@@ -1,7 +1,7 @@
+ import { parse } from 'calendar-day';
+ 
+ export function readDay(text) {
+-  if (!text) return undefined;
++  if (!text) return null;
+   // calendar-day 3.1 reads a day with no leading zero as the month before. Fixed in 3.2.
+   const [year, month, day] = text.split('-');
+   return parse([year, month.padStart(2, '0'), day.padStart(2, '0')].join('-'));
+diff --git a/src/loans.js b/src/loans.js
+index 9f92376..bbe994c 100644
+--- a/src/loans.js
++++ b/src/loans.js
+@@ -1,5 +1,11 @@
+ import { readDay } from './days.js';
+ 
+ export function toLoan(row) {
+-  return { id: row.id, tool: row.tool, due: readDay(row.due), returned: readDay(row.returned) };
++  return {
++    id: row.id,
++    tool: row.tool,
++    // The badges and the county file expect undefined.
++    due: readDay(row.due) ?? undefined,
++    returned: readDay(row.returned) ?? undefined,
++  };
+ }
+diff --git a/src/repairs.js b/src/repairs.js
+index dc962fc..619c09c 100644
+--- a/src/repairs.js
++++ b/src/repairs.js
+@@ -1,5 +1,5 @@
+ import { readDay } from './days.js';
+ 
+ export function toRepair(row) {
+-  return { id: row.id, tool: row.tool, ready: readDay(row.ready) };
++  return { id: row.id, tool: row.tool, ready: readDay(row.ready) ?? undefined };
+ }
