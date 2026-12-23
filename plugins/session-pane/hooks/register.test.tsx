@@ -469,7 +469,7 @@ test('the SESSION_LABEL band heads the pane', async ($, on) => {
   const band = await ui.find({ text: /^WORK$/u, type: 'Text' });
   expect(band?.props).toMatchObject({
     backgroundColor: '#1e2a5e',
-    bold: true,
+    weight: 'semibold',
   });
   await ui.unmount();
 });

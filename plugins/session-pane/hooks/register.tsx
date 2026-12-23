@@ -688,8 +688,9 @@ function failure(result: { exitCode: number; stdout: string; stderr: string }) {
 }
 
 async function removeWorktree($: Api, cwd: string) {
-  function git(...args: string[]) {
-    return $.process.run(['git', '-C', cwd, ...args], { timeoutMs: 15_000 });
+  async function git(...args: string[]) {
+    const result = await $.process.run(['git', '-C', cwd, ...args], { timeoutMs: 15_000 });
+    return result;
   }
   const [gitDir, commonDir] = await Promise.all([
     git('rev-parse', '--absolute-git-dir'),
@@ -709,7 +710,7 @@ async function endSession($: Api, session: Session, configDir?: string) {
     (await removeWorktree($, session.cwd)) ??
     failure(await $.process.run(claude(configDir, 'rm', session.id), { timeoutMs: 30_000 }));
   if (reason) {
-    await $.ui.toast(`Stopped ${session.name} but couldn't remove it: ${reason}`);
+    $.ui.toast(`Stopped ${session.name} but couldn't remove it: ${reason}`);
     return;
   }
   await update($, sessions, (list) => list.filter((other) => other.id !== session.id));
@@ -726,7 +727,7 @@ async function readChanges($: Api, root: string): Promise<Change[]> {
 async function openDiff($: Api, root: string, change: Change) {
   const tool = await $.process.run(['git', 'config', 'diff.tool'], { cwd: root });
   if (!tool.stdout.trim()) {
-    await $.ui.toast("Set git's diff.tool to open a file's diff.");
+    $.ui.toast("Set git's diff.tool to open a file's diff.");
     return;
   }
   await $.process.run(difftool(change), { cwd: root, timeoutMs: DIFFTOOL_MS }).catch(() => null);
@@ -734,7 +735,7 @@ async function openDiff($: Api, root: string, change: Change) {
 
 async function openTerminal($: Api, argv: string[]) {
   const { exitCode, stderr } = await $.process.run(argv, { timeoutMs: 10_000 });
-  if (exitCode !== 0) await $.ui.toast(`Couldn't open a terminal: ${stderr.trim() || `exit ${exitCode}`}`);
+  if (exitCode !== 0) $.ui.toast(`Couldn't open a terminal: ${stderr.trim() || `exit ${exitCode}`}`);
 }
 
 const DETACH =
@@ -788,7 +789,7 @@ async function attachTo($: Api, target: Session, from: SwitchFrom) {
 
 async function switchSession($: Api, target: Session, from: SwitchFrom) {
   const why = await attachTo($, target, from);
-  if (why) await $.ui.toast(`Can't switch to ${target.name}: ${why}`);
+  if (why) $.ui.toast(`Can't switch to ${target.name}: ${why}`);
 }
 
 export function toggled(panels: readonly PanelId[], panel: PanelId) {
@@ -812,7 +813,7 @@ async function openSplit(
   from: { program: string | undefined; background: Session | undefined },
 ) {
   if (!argv) {
-    await $.ui.toast(`Splits need Rex or Ghostty, not ${from.program || 'an unknown terminal'}.`);
+    $.ui.toast(`Splits need Rex or Ghostty, not ${from.program || 'an unknown terminal'}.`);
     return;
   }
   if (!from.background) {
@@ -822,7 +823,7 @@ async function openSplit(
   const [rex = 'rex', command = 'split', ...rest] = argv;
   const focused = await focusedRexBlock($, rex, from.background.pid ?? 0);
   if (!focused?.client) {
-    await $.ui.toast("Couldn't split: the focused Rex block is not a Claude client.");
+    $.ui.toast("Couldn't split: the focused Rex block is not a Claude client.");
     return;
   }
   await openTerminal($, [rex, command, '-b', focused.block, ...rest]);
@@ -882,7 +883,7 @@ function agentSkillPrompt(command: string) {
 
 async function sendSkill($: Api, agent: { id: string; name: string }, command: string) {
   const sent = await $.session.send({ text: agentSkillPrompt(command), to: { agentId: agent.id } });
-  await $.ui.toast(
+  $.ui.toast(
     sent.isDelivered
       ? `Sent /${command} to ${agent.name}`
       : `Couldn't send /${command} to ${agent.name}: ${sent.reason}`,
@@ -919,7 +920,9 @@ async function put<T>(held: Promise<T>, value: T, write: (value: T) => Promise<u
 
 async function refreshSessions($: Api) {
   const list = await readSessions($);
-  await put(read($, sessions), list, (fresh) => update($, sessions, () => fresh));
+  await put(read($, sessions), list, async (fresh) => {
+    await update($, sessions, () => fresh);
+  });
 }
 
 let isBehind = false;
@@ -929,15 +932,23 @@ async function refresh($: Api) {
   const running = refreshSessions($);
   const [previous, current] = await Promise.all([read($, repo), readRepo($)]);
   async function putPr(open: Pr | null) {
-    return put(read($, pr), open, (fresh) => update($, pr, () => fresh));
+    return put(read($, pr), open, async (fresh) => {
+      await update($, pr, () => fresh);
+    });
   }
   if (previous?.root !== current?.root || previous?.branch !== current?.branch) await putPr(null);
-  await put(Promise.resolve(previous), current, (fresh) => update($, repo, () => fresh));
+  await put(Promise.resolve(previous), current, async (fresh) => {
+    await update($, repo, () => fresh);
+  });
   async function putPorts(found: number[]) {
-    return put(read($, ports), found, (fresh) => update($, ports, () => fresh));
+    return put(read($, ports), found, async (fresh) => {
+      await update($, ports, () => fresh);
+    });
   }
   async function putChanges(edited: Change[]) {
-    return put(read($, changes), edited, (fresh) => update($, changes, () => fresh));
+    return put(read($, changes), edited, async (fresh) => {
+      await update($, changes, () => fresh);
+    });
   }
   await Promise.all([
     running,
@@ -1084,7 +1095,7 @@ function header($: Api, view: PaneView, heading: Heading) {
         >
           <Text dimColor>{isShown ? '▾ ' : '▸ '}</Text>
           <Text color={ACCENT}>{`${heading.icon} `}</Text>
-          <Text bold color={ACCENT} wrap="truncate-end">
+          <Text weight="semibold" color={ACCENT} wrap="truncate-end">
             {heading.title}
           </Text>
         </Button>
@@ -1128,7 +1139,7 @@ function sessionBadge(ui: Ui, colour: string | undefined, name: string | undefin
     background &&
     title && (
       <Box width="100%" justifyContent="center" backgroundColor={background}>
-        <Text bold size="title" color={LABEL_TEXT} backgroundColor={background}>
+        <Text weight="semibold" size="title" color={LABEL_TEXT} backgroundColor={background}>
           {title.toUpperCase()}
         </Text>
       </Box>
@@ -1147,7 +1158,7 @@ function sessionRow($: Api, view: PaneView, other: Session) {
       </Text>
       <Box flexShrink={1}>
         {other.isCurrent ? (
-          <Text bold wrap="truncate-end">
+          <Text weight="semibold" wrap="truncate-end">
             {other.name}
           </Text>
         ) : (
@@ -1209,7 +1220,7 @@ function reviewTab($: Api, view: PaneView, tab: { value: ReviewScope; text: stri
         if (!view.lists[value]) void refreshReviews($, value);
       }}
     >
-      <Text bold={isSelected} color={isSelected ? ACCENT : undefined} dimColor={!isSelected}>
+      <Text weight={isSelected ? 'semibold' : undefined} color={isSelected ? ACCENT : undefined} dimColor={!isSelected}>
         {caption}
       </Text>
     </Button>
@@ -1220,7 +1231,7 @@ function reviewRow(view: PaneView, review: Review) {
   const { Box, Link, Text } = view.ui;
   return (
     <Box key={review.url} flexDirection="column">
-      <Text bold dimColor={review.isDraft} wrap="truncate-end">
+      <Text weight="semibold" dimColor={review.isDraft} wrap="truncate-end">
         {review.title}
       </Text>
       <Box gap={1}>
@@ -1323,8 +1334,12 @@ function prStatus(view: PaneView, open: Pr | null) {
   const review = open && REVIEWS[open.review];
   return open ? (
     <Box gap={1}>
-      <Text bold color="black" backgroundColor={stateColour(open.state)}>{` ${stateLabel(open.state)} `}</Text>
-      <Text bold>{`#${open.number}`}</Text>
+      <Text
+        weight="semibold"
+        color="black"
+        backgroundColor={stateColour(open.state)}
+      >{` ${stateLabel(open.state)} `}</Text>
+      <Text weight="semibold">{`#${open.number}`}</Text>
       {review && <Text color={review.colour}>{review.text}</Text>}
     </Box>
   ) : (
@@ -1399,7 +1414,7 @@ function changeRow($: Api, view: RepoView, change: Change) {
   const { root } = view.current;
   return (
     <Box key={change.path} gap={1}>
-      <Text bold color={statusColour(change.status)} dimColor={!statusColour(change.status)}>
+      <Text weight="semibold" color={statusColour(change.status)} dimColor={!statusColour(change.status)}>
         {change.status}
       </Text>
       <Box flexGrow={1} flexShrink={1}>
