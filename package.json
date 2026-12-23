@@ -9,7 +9,7 @@
     "lint": "oxlint --type-aware --fix --max-warnings 0 --ignore-path .gitignore",
     "format": "oxfmt",
     "format:check": "oxfmt --check",
-    "test": "node --test 'tests/*.test.ts'",
+    "test": "node --test 'evals/**/*.test.ts'",
     "typecheck": "tsrs --noEmit"
   },
   "devDependencies": {

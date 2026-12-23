@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { runSessions, sqaSessions } from '../skills/sqa/scripts/lib.ts';
+import { runSessions, sqaSessions } from '../../skills/sqa/scripts/lib.ts';
 
 test('sqaSessions keeps only the sessions named sqa-', () => {
   const listing = JSON.stringify({ data: { sessions: ['sqa-shots', 'mine', 'x-sqa-1', 'sqa-a'] }, success: true });

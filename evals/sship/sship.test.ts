@@ -24,13 +24,12 @@ import {
   toPrFacts,
   unplacedAttachments,
   worktreePath,
-} from '../skills/sship/scripts/lib.ts';
-import type { Facts, GqlPr, PrFacts } from '../skills/sship/scripts/lib.ts';
+} from '../../skills/sship/scripts/lib.ts';
+import type { Facts, GqlPr, PrFacts } from '../../skills/sship/scripts/lib.ts';
+import { fakeGh } from '../_shared/fake-gh.ts';
+import git from '../_shared/git.ts';
 
-import { fakeGh } from './fake-gh.ts';
-import git from './git.ts';
-
-const SHIP = path.join(import.meta.dirname, '../skills/sship/scripts/ship.ts');
+const SHIP = path.join(import.meta.dirname, '../../skills/sship/scripts/ship.ts');
 
 const me = { login: 'me' };
 const them = { login: 'them' };

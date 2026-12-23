@@ -34,7 +34,7 @@ export default defineConfig({
       },
     },
     {
-      files: ['tests/**/*.ts'],
+      files: ['evals/**/*.ts'],
       rules: {
         'typescript/no-floating-promises': 'off',
       },

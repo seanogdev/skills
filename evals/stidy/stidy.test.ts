@@ -6,14 +6,13 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 
-import { classify, localName, parseWorktrees, readArgs, repoFlags } from '../skills/stidy/scripts/lib.ts';
-import type { Context, Refs } from '../skills/stidy/scripts/lib.ts';
+import { classify, localName, parseWorktrees, readArgs, repoFlags } from '../../skills/stidy/scripts/lib.ts';
+import type { Context, Refs } from '../../skills/stidy/scripts/lib.ts';
+import { fakeGh } from '../_shared/fake-gh.ts';
+import type { Call } from '../_shared/fake-gh.ts';
+import git from '../_shared/git.ts';
 
-import { fakeGh } from './fake-gh.ts';
-import type { Call } from './fake-gh.ts';
-import git from './git.ts';
-
-const PRUNE = path.join(import.meta.dirname, '../skills/stidy/scripts/prune.ts');
+const PRUNE = path.join(import.meta.dirname, '../../skills/stidy/scripts/prune.ts');
 
 function repo(root: string, name: string, branches: string[]): string {
   const dir = path.join(root, name);

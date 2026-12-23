@@ -10,8 +10,8 @@ import {
   parseJudgment,
   silentFixes,
   tally,
-} from '../.claude/skills/update-sfix/scripts/lib.ts';
-import type { GqlComment, GqlPr } from '../.claude/skills/update-sfix/scripts/lib.ts';
+} from '../../.claude/skills/update-sfix/scripts/lib.ts';
+import type { GqlComment, GqlPr } from '../../.claude/skills/update-sfix/scripts/lib.ts';
 
 const ME = 'author';
 

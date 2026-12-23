@@ -6,15 +6,14 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 
-import { allMine, baseCandidates, parseWorkArgs } from '../skills/ssimplify/scripts/lib.ts';
-
-import { fakeGh } from './fake-gh.ts';
-import git from './git.ts';
+import { allMine, baseCandidates, parseWorkArgs } from '../../skills/ssimplify/scripts/lib.ts';
+import { fakeGh } from '../_shared/fake-gh.ts';
+import git from '../_shared/git.ts';
 
 // ssimplify and sreview each carry their own copy, since each skill installs alone.
 const SKILLS = ['ssimplify', 'sreview'];
 function script(skill: string, name: string): string {
-  return path.join(import.meta.dirname, `../skills/${skill}/scripts/${name}`);
+  return path.join(import.meta.dirname, `../../skills/${skill}/scripts/${name}`);
 }
 
 interface Work {

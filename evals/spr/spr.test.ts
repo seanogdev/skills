@@ -6,13 +6,12 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 
-import { bodyProblems, fillArtifactLinks, ghOutput, localRefs, newestByName } from '../skills/spr/scripts/lib.ts';
+import { bodyProblems, fillArtifactLinks, ghOutput, localRefs, newestByName } from '../../skills/spr/scripts/lib.ts';
+import { fakeGh } from '../_shared/fake-gh.ts';
+import type { Reply } from '../_shared/fake-gh.ts';
 
-import { fakeGh } from './fake-gh.ts';
-import type { Reply } from './fake-gh.ts';
-
-const GATHER = path.join(import.meta.dirname, '../skills/spr/scripts/gather.ts');
-const SEND = path.join(import.meta.dirname, '../skills/spr/scripts/send.ts');
+const GATHER = path.join(import.meta.dirname, '../../skills/spr/scripts/gather.ts');
+const SEND = path.join(import.meta.dirname, '../../skills/spr/scripts/send.ts');
 
 function gather(cwd: string, env: NodeJS.ProcessEnv) {
   const run = spawnSync('node', [GATHER, '1'], { cwd, encoding: 'utf8', env });

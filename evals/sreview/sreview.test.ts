@@ -13,10 +13,9 @@ import {
   prTarget,
   refsIn,
   reviewPayload,
-} from '../skills/sreview/scripts/lib.ts';
-import type { Commentable, DraftComment, Review } from '../skills/sreview/scripts/lib.ts';
-
-import { fakeGh } from './fake-gh.ts';
+} from '../../skills/sreview/scripts/lib.ts';
+import type { Commentable, DraftComment, Review } from '../../skills/sreview/scripts/lib.ts';
+import { fakeGh } from '../_shared/fake-gh.ts';
 
 test('refsIn finds #n, owner/repo#n and URLs once each, in order', () => {
   const text = [
@@ -184,7 +183,7 @@ test('fetch.ts reads a PR named by url without gh pr view', () => {
     },
   ]);
   try {
-    const fetch = path.join(import.meta.dirname, '../skills/sreview/scripts/fetch.ts');
+    const fetch = path.join(import.meta.dirname, '../../skills/sreview/scripts/fetch.ts');
     const out = JSON.parse(execFileSync('node', [fetch, pr.url], { encoding: 'utf8', env: gh.env })) as {
       authorMergedPRs: number;
     };

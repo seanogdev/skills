@@ -19,12 +19,11 @@ import {
   sideRefs,
   suggestStrategy,
   worktreeOf,
-} from '../skills/sconflict/scripts/lib.ts';
+} from '../../skills/sconflict/scripts/lib.ts';
+import { fakeGh } from '../_shared/fake-gh.ts';
+import gitIn from '../_shared/git.ts';
 
-import { fakeGh } from './fake-gh.ts';
-import gitIn from './git.ts';
-
-const STATE = new URL('../skills/sconflict/scripts/state.ts', import.meta.url).pathname;
+const STATE = new URL('../../skills/sconflict/scripts/state.ts', import.meta.url).pathname;
 
 test('sideRefs names the branch side and the incoming side of each operation', () => {
   assert.deepEqual(sideRefs('merge'), { branch: 'HEAD', other: 'MERGE_HEAD' });

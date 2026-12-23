@@ -19,14 +19,13 @@ import {
   rounds,
   leftOpen,
   validateDecisions,
-} from '../skills/sfix/scripts/lib.ts';
-import type { Action, Check, Decision, Feedback, Fetched, Thread } from '../skills/sfix/scripts/lib.ts';
-
-import { fakeGh } from './fake-gh.ts';
+} from '../../skills/sfix/scripts/lib.ts';
+import type { Action, Check, Decision, Feedback, Fetched, Thread } from '../../skills/sfix/scripts/lib.ts';
+import { fakeGh } from '../_shared/fake-gh.ts';
 
 const URL = 'https://github.com/o/r/pull/1';
-const FETCH = path.join(import.meta.dirname, '../skills/sfix/scripts/fetch.ts');
-const CHECKS = path.join(import.meta.dirname, '../skills/sfix/scripts/checks.ts');
+const FETCH = path.join(import.meta.dirname, '../../skills/sfix/scripts/fetch.ts');
+const CHECKS = path.join(import.meta.dirname, '../../skills/sfix/scripts/checks.ts');
 
 function thread(id: string, overrides: Partial<Thread> = {}): Thread {
   return {

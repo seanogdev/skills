@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 
-const CLIP = path.join(import.meta.dirname, '../skills/scopy/scripts/clip.ts');
+const CLIP = path.join(import.meta.dirname, '../../skills/scopy/scripts/clip.ts');
 
 const UNTOUCHED = 'copied before';
 
