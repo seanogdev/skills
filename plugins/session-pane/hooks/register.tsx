@@ -896,7 +896,10 @@ async function endLater($: Api, self: Session) {
 }
 
 async function endCurrentSession($: Api, self: Session, current: Repo) {
-  if (!hasBranchToClean(current)) return endLater($, self);
+  if (!hasBranchToClean(current)) {
+    await endLater($, self);
+    return;
+  }
   await update($, ending, () => true);
   if (!(await runSkill($, 'stidy'))) await update($, ending, () => false);
 }
