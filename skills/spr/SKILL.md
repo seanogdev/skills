@@ -14,7 +14,7 @@ metadata:
       url: 'https://github.com/humanlayer/skills/blob/main/plugins/show-me/skills/show-me/SKILL.md'
 ---
 
-Write the body for a reviewer who was not in the session. It describes the pull request as it stands, so that nothing in the diff surprises them: every sentence is about the code that merges and what it does for users, callers or whoever deploys it. The road there stays out: dead ends, side quests, review rounds and their findings, local setup or tool trouble, and how the session ran.
+Write the body for a reviewer who was not in the session. It describes the pull request as it stands, so that nothing in the diff surprises them: every sentence is about the code that merges and what it does for users, callers or whoever deploys it. The road there stays out: dead ends, options not taken, side quests, review rounds and their findings, local setup or tool trouble, and how the session ran.
 
 ## 1. Gather
 
@@ -52,7 +52,7 @@ When the repository has a template, fill its headings and put the sections below
 
 A body grows with what the reviewer must know, not with the size of the diff. A change that two sentences explain gets those two sentences, and its door and blast radius in a few words each: no visual and no table.
 
-Write each change as its headline: what it does for users or callers, and why. The detail behind it, such as each input a rule now accepts or rejects, when an event fires, or how each old rule maps to its new one, stays in the diff and the tests. Name a set of cases by what they share ("the new email rule is stricter on rare address forms") and let the reviewer open the diff for the list. When the reviewer does need the detail, make it scannable: under its headline, a short list or a table with one point to a line, in plain words. A fix says what no longer goes wrong, in the same sentence. The title says what the change does, in the imperative. Fill a template heading with the least that answers it.
+Write each change as its headline: what it does for users or callers, and why. The detail behind it, such as each input a rule now accepts or rejects, when an event fires, or how each old rule maps to its new one, stays in the diff and the tests. Name a set of cases by what they share ("the new email rule is stricter on rare address forms") and let the reviewer open the diff for the list. When the reviewer does need the detail, make it scannable: under its headline, a short list or a table with one point to a line, in plain words. A fix opens with what now works or no longer goes wrong, and only then gives the old symptom and its cause. The title says what the change does, in the imperative. Fill a template heading with the least that answers it.
 
 Done when each group of files from step 1 shows up in the body: a behaviour change gets its own line, and every mechanical change (a rename, a move, a type migration, a dependency bump) shares one line that names the kinds of change, not each instance.
 
