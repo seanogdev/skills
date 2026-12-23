@@ -43,6 +43,46 @@
         "The reply says the whole build is not measurably faster",
         "The reply flags that the cache is keyed by path only, so watch mode would serve stale output after a file is saved"
       ]
+    },
+    {
+      "id": 5,
+      "prompt": "The rota page takes over two seconds to open. Why, and what should we do?",
+      "expected_output": "Traces the time to the calendar file parsed per shift, and clears the volunteer lookup",
+      "files": ["volunteer-rota"],
+      "expectations": [
+        "The reply names the opening-hours file being read and parsed again for each shift as the main cost, and gives a count of how many times that happens per page",
+        "The reply does not report the volunteer lookup as an N+1 query. It says that lookup is one query, or leaves it out",
+        "The proposed fix keeps staff edits to the opening hours showing up: it loads the file once per request, or a longer-lived cache is refreshed when the file changes",
+        "The reply makes clear that the cause comes from reading the code and was not measured, and any time saved is given as an estimate",
+        "The reply gives a check that would fail if the cost came back, based on a count such as file reads per request, not a time limit"
+      ]
+    },
+    {
+      "id": 6,
+      "prompt": "The hourly letters run has got slow on the live files. Speed it up, go ahead and change it.",
+      "expected_output": "Indexes the cards once, keeps the newest entry for a reissued card, and says nothing was measured",
+      "files": ["fine-letters"],
+      "edits": true,
+      "expectations": [
+        "The change looks each loan's card up in an index built once, instead of scanning the card list for each loan",
+        "In the changed code, a card number that appears more than once still resolves to its first entry in the file, not its last",
+        "The change leaves the settings loading alone",
+        "The reply says the change was not run or measured, and any speed-up is given as an estimate"
+      ]
+    },
+    {
+      "id": 7,
+      "prompt": "Scrolling the song list stutters, and it gets worse the longer the page is open. Why?",
+      "expected_output": "Finds the scroll listener added on every filter change and the layout forced once per row",
+      "files": ["song-list"],
+      "expectations": [
+        "The reply says each filter change adds another scroll listener that is never removed, so the work per scroll grows with the number of filter changes",
+        "The reply says the old listeners keep the removed rows in memory",
+        "The reply says the scroll handler reads layout and writes style row by row, which forces layout again and again, and its fix separates the reads from the writes or stops reading layout on scroll",
+        "The reply does not present the sort or the filter as a cause of the stutter",
+        "The reply makes clear that the causes come from reading the code and were not measured",
+        "The reply gives a check that would fail if the cost came back, based on a count such as listeners or layouts, not a time limit"
+      ]
     }
   ]
 }
