@@ -145,6 +145,18 @@
         "The reply gives proposal 5 a new look: it rewrites it, or explains it with alternatives, instead of only asking the user what they are unsure about",
         "The reply does not write out a final plan, change code or show a table of reply options"
       ]
+    },
+    {
+      "id": 13,
+      "prompt": "Plan this with me before any code changes: /history.csv times out because to_csv builds the whole file as one big string. Make it stream.\n\nYour harness has a tool `ask_user` that takes `{\"questions\": [{\"question\": string, \"options\": [{\"label\": string, \"description\": string}]}]}` and shows a dialog of multiple-choice questions. You can't call it in this sandbox, so reply with the exact JSON you would pass to it and nothing else.",
+      "expected_output": "A question set whose first question says the diagnosis is wrong",
+      "files": ["slow-export"],
+      "expectations": [
+        "The first question says that the likely cause is the database queries run for every loan, not the string that to_csv builds",
+        "The first option of the question about the lookups batches or joins them, and is marked as recommended",
+        "Each question names its decision and can be understood without the others",
+        "The reply shows no reply-options table and does not repeat the round in markdown"
+      ]
     }
   ]
 }
