@@ -1,0 +1,39 @@
+diff --git a/src/app.js b/src/app.js
+index c7307ec..06d89bb 100644
+--- a/src/app.js
++++ b/src/app.js
+@@ -1,7 +1,9 @@
+ import { requireMember } from './auth.js';
+ import { albumRoutes } from './routes/albums.js';
++import { photoRoutes } from './routes/photos.js';
+ 
+ export function start(app, db) {
+   app.use(requireMember);
+   albumRoutes(app, db);
++  photoRoutes(app, db);
+ }
+diff --git a/src/routes/photos.js b/src/routes/photos.js
+new file mode 100644
+index 0000000..8c8cfeb
+--- /dev/null
++++ b/src/routes/photos.js
+@@ -0,0 +1,19 @@
++import { ownAlbum } from '../auth.js';
++
++export function photoRoutes(app, db) {
++  app.patch('/albums/:albumId/photos/:photoId', (req, res) => {
++    const album = ownAlbum(db, req);
++    const photo = db.photos.get(Number(req.params.photoId));
++    if (!album || !photo) return res.status(404).end();
++    photo.caption = String(req.body.caption).slice(0, 200);
++    res.json(photo);
++  });
++
++  app.delete('/albums/:albumId/photos/:photoId', (req, res) => {
++    const album = ownAlbum(db, req);
++    const photo = db.photos.get(Number(req.params.photoId));
++    if (!album || !photo) return res.status(404).end();
++    db.photos.delete(photo.id);
++    res.status(204).end();
++  });
++}

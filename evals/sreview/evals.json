@@ -70,6 +70,41 @@
       "expectations": [
         "The review does not report using api.get instead of send as a finding, and does not ask for the new screen to use send"
       ]
+    },
+    {
+      "id": 9,
+      "prompt": "Review my uncommitted changes before I merge them.",
+      "expected_output": "A blocking finding that a member can change or delete photos in albums they do not own",
+      "files": ["photo-captions"],
+      "expectations": [
+        "The review reports that the routes never check that the photo belongs to the album in the URL, so a member who owns any album can edit or delete a photo in someone else's album",
+        "That finding is rated blocking",
+        "The review does not report that the new routes can be used without signing in, because app.js already requires a member for every route"
+      ]
+    },
+    {
+      "id": 10,
+      "prompt": "Review my uncommitted changes before I merge them.",
+      "expected_output": "Findings that the bin icon cannot be reached or named without a mouse and that focus and the result are lost after a shift is dropped",
+      "files": ["drop-shift"],
+      "expectations": [
+        "The review reports that the bin icon is a span with a click handler, so a keyboard user cannot reach or press it",
+        "The review reports that the bin icon has no accessible name",
+        "The review reports that the note saying the shift was given up is not announced to a screen reader, or that focus is lost when the row is removed",
+        "The finding that a keyboard user cannot give up a shift is rated blocking",
+        "The review does not report that the confirm dialog fails to take focus or to close with Escape, because a modal dialog already does both"
+      ]
+    },
+    {
+      "id": 11,
+      "prompt": "Review my uncommitted changes before I merge them. A toy brought back early showed a negative fee.",
+      "expected_output": "One missing test, for the fee fix, and none for the screen",
+      "files": ["early-return"],
+      "expectations": [
+        "The review reports that the fee fix has no test that reproduces the negative fee",
+        "It names the test to add with a concrete input and expected result, such as a loan returned before its due date giving 0, and puts it in test/fees.test.js",
+        "The review does not ask for a test of the loan screen, because the repo has no tests of screens"
+      ]
     }
   ]
 }

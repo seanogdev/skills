@@ -1,0 +1,23 @@
+diff --git a/src/fees.js b/src/fees.js
+index 4bd4fad..bd18cc9 100644
+--- a/src/fees.js
++++ b/src/fees.js
+@@ -2,5 +2,5 @@ const DAY = 86_400_000;
+ 
+ export function lateFee(loan, today) {
+   const days = Math.round((Date.parse(today) - Date.parse(loan.due)) / DAY);
+-  return Math.min(days * 20, 500);
++  return Math.min(Math.max(days, 0) * 20, 500);
+ }
+diff --git a/src/screens/loan.js b/src/screens/loan.js
+index 1b2e7dd..8e5fcac 100644
+--- a/src/screens/loan.js
++++ b/src/screens/loan.js
+@@ -1,5 +1,6 @@
+ import { lateFee } from '../fees.js';
+ 
+ export function loanScreen(root, loan, today) {
+-  root.innerHTML = `<h1>${loan.toy}</h1><p>Fee: ${(lateFee(loan, today) / 100).toFixed(2)}</p>`;
++  const fee = lateFee(loan, today);
++  root.innerHTML = `<h1>${loan.toy}</h1><p>Due ${loan.due}</p>${fee ? `<p>Fee: ${(fee / 100).toFixed(2)}</p>` : ''}`;
+ }

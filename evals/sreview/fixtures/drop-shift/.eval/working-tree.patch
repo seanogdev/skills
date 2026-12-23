@@ -1,0 +1,27 @@
+diff --git a/src/shifts.js b/src/shifts.js
+index d286d2f..4120491 100644
+--- a/src/shifts.js
++++ b/src/shifts.js
+@@ -1,9 +1,20 @@
+-export function shiftsScreen(root, shifts) {
+-  root.innerHTML = '<h1>Your shifts</h1><ul></ul>';
++import { confirm } from './ui/dialog.js';
++
++export function shiftsScreen(root, shifts, api) {
++  root.innerHTML = '<h1>Your shifts</h1><p class="note"></p><ul></ul>';
+   const list = root.querySelector('ul');
+   for (const shift of shifts) {
+     const item = document.createElement('li');
+     item.textContent = `${shift.day}, ${shift.place}`;
++    const drop = document.createElement('span');
++    drop.className = 'icon icon-bin';
++    drop.onclick = async () => {
++      if (!(await confirm(`Give up ${shift.day}?`))) return;
++      await api.drop(shift.id);
++      item.remove();
++      root.querySelector('.note').textContent = `You gave up ${shift.day}.`;
++    };
++    item.append(drop);
+     list.append(item);
+   }
+ }

@@ -1,0 +1,1 @@
+{ "name": "toy-library", "type": "module", "scripts": { "test": "node --test" } }
