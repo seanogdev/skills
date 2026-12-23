@@ -30,6 +30,8 @@ Each skill's evals and script tests sit in `evals/<name>/`, outside `skills/<nam
 installed with the skill and an agent using it cannot read the expected answers. `pnpm evals <name>`
 spends real usage, so CI runs only the tests.
 
+Read `evals/AGENTS.md` before you write a case, run evals, or trim or reword a skill that has them.
+
 ## The `session-pane` plugin
 
 `plugins/session-pane` is a Claude Code mod, the marketplace's second plugin. It works in Claude
