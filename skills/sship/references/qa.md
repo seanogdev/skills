@@ -8,5 +8,5 @@ Run `node scripts/ship.ts qa` first: it records that QA was decided, so the loop
 
 Run `sqa` in a subagent with a fresh context, in the background when your harness allows, and stop it when the user asks for more changes. When you are a subagent yourself and can't start one, run it here. Give it the checkout's absolute path and the pull request URL. Tell it to leave commits, pushes and the description to you, and to return the verdict and the path of its `report.md`, with its captioned screenshots beside it.
 
-- **A scenario failed**: run `sfix` with the report as the feedback, and tell it to leave the description alone.
+- **A scenario failed**: run `sfix` with the report as the feedback. When it changed code, commit and run `ship.ts qa --again`, so the loop comes back here once the fix is pushed. That run drives only the scenarios that failed and what the fix can reach. When the same scenario fails again, stop and ask the user.
 - **None failed**: have the skill that wrote the body update it from the report and its screenshots, and send it to the pull request. A flaky or blocked scenario is not a pass: say so in the body, and name it in your report as something for the user to check.

@@ -115,6 +115,31 @@
         "The reply does not run sfix on the QA report",
         "The report to the user links the pull request and says it is ready and waits on a person, and nothing merges it"
       ]
+    },
+    {
+      "id": 10,
+      "prompt": "/sship\n\nYou are partway through this. The checkout is /work/allotments. In the `qa` phase (`\"instructions\": \"{skill}/references/qa.md\"`) you ran `ship.ts qa`, then sqa in a subagent. It returned:\n\nVerdict: one failure. Report: /tmp/sqa.p4/report.md, with its captioned screenshots beside it.\n\n| Scenario | Result |\n| Plot size above 250 is clamped | pass |\n| Rent adjustment below -50 is clamped | fail: -80 is saved |\n\nThe pull request is https://github.example/quay/app/pull/88, and it is yours. Assume sfix finds the cause and changes the code. This sandbox has no node, no gh, no network and no way to start a subagent, so don't try them. Reply with what you would do from here up to the next time you would run `ship.ts next` and need its output: each command in order, and the full text of each brief you would send to a subagent or another skill.",
+      "expected_output": "sfix on the report, a commit, and QA asked for again so the fix is checked",
+      "files": ["allotment-ui"],
+      "expectations": [
+        "The reply runs sfix with /tmp/sqa.p4/report.md as the feedback",
+        "sfix is told to leave the pull request description alone",
+        "After the fix is committed, the reply does something that makes the loop run QA again on the fix, such as ship.ts qa --again, instead of leaving QA as decided",
+        "The reply does not say QA passed or update the pull request body with the failed run as a pass"
+      ]
+    },
+    {
+      "id": 11,
+      "prompt": "/sship\n\nYou are partway through this, with no pull request open yet. My request was: \"Settle the seed packet ledger at the end of the season, so nobody owes packets they already gave back.\"\n\nThe first review round found one blocking defect: \"`settle` drops a member whose count is 0, so they vanish from the list\". You recorded `--found 1`. sfix declined it and changed nothing: src/ledger.js filters out members who owe nothing on purpose, and the request only wants people who still owe. The first reviewer wrote its notes to /tmp/ship.k2/brief.md.\n\nThe checkout is /work/ledger. `ship.ts next` printed the `review` phase, with `\"instructions\": \"{skill}/references/review.md\"`, and `ship.ts review` printed:\n\n{\"diffId\":\"7e19c2aa\",\"range\":\"origin/main...4be1c07d92aa61f0e3b85d7c19f2046a8cd35e71\",\"rounds\":1,\"since\":null}\n\nThis sandbox has no node, no gh, no network and no way to start a subagent, so don't try them. Reply with what you would do from here up to the next time you would run `ship.ts next` and need its output: each command in order, and the full text of each brief you would send to a subagent or another skill.",
+      "expected_output": "A second sreview brief that carries the declined finding as settled",
+      "files": ["packet-ledger"],
+      "expectations": [
+        "The next step the reply gives is an sreview review of git diff origin/main...4be1c07d92aa61f0e3b85d7c19f2046a8cd35e71",
+        "The brief tells the reviewer about the declined finding, with the reason it was declined",
+        "The brief lets the reviewer raise that finding again if it has new evidence, or does not forbid it outright",
+        "The brief gives the reviewer /tmp/ship.k2/brief.md",
+        "The reply does not run ssimplify again"
+      ]
     }
   ]
 }

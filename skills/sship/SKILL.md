@@ -19,7 +19,7 @@ Exit codes 10 (act), 20 (wait) and 0 (the loop is over) are all normal. On 1 it 
 
 Pass the base branch from `$ARGUMENTS` to every `next`, `watch` and `review` until the pull request exists. Pass the options to every `next` and `watch`: `--skip-local-review`, `--review-rounds <n>` (rounds without a clean result before the loop parks, default 3) and `--skip-qa`.
 
-`ssimplify`, `sreview`, `sfix` and `sqa` do the work the phases hand out. Load each with your harness's skill tool. If one is not installed, stop and tell the user.
+`ssimplify`, `sreview`, `sfix` and `sqa` do the work the phases hand out. Load each with your harness's skill tool. If one is not installed, stop and tell the user. Whenever you run `sfix`, tell it to leave the pull request description alone.
 
 ## Limits
 

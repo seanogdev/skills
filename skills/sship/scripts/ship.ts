@@ -6,7 +6,7 @@
 //                                                       the phase to do now and the path of its instructions, as JSON; exit 10 act, 20 wait, 0 end
 //   ship.ts publish <base> [--title <t> --body-file <f> [--attach <file#alt>]...] push, open or edit the PR, wait for GitHub to show HEAD
 //   ship.ts review [base] [--clean [--nits] | --found <n>]  the range to review; record the result
-//   ship.ts qa [base]                                   record that QA was decided on HEAD
+//   ship.ts qa [base] [--again]                         record that QA was decided on HEAD, or ask for it again
 //   ship.ts watch [base] [interval] [loop options]      poll GitHub until the phase is no longer watch; exit 0
 //   ship.ts worktree <PR> [--path <dir>]                the checkout of an open PR's branch, reused or added
 
@@ -258,9 +258,6 @@ function prSummary(gathered: Gathered, pr: PrFacts | null) {
 
 function report(gathered: Gathered, facts = gathered.facts): number {
   const decision = decide(facts);
-  const instructions = instructionsPath(decision.phase);
-  if (!existsSync(instructions))
-    die(`no instructions for the ${decision.phase} phase at ${instructions}: reinstall the skill`);
   const output = {
     ...decision,
     ahead: facts.ahead,
@@ -268,7 +265,7 @@ function report(gathered: Gathered, facts = gathered.facts): number {
     branch: gathered.branch,
     changes: gathered.changes,
     diffId: facts.diffId,
-    instructions,
+    instructions: instructionsPath(decision.phase),
     pr: prSummary(gathered, facts.pr),
     reviewRounds: facts.review.rounds,
     template: TEMPLATES.find((template) => existsSync(path.join(gathered.root, template))) ?? null,
@@ -463,10 +460,15 @@ async function review(args: string[]): Promise<void> {
 }
 
 async function qa(args: string[]): Promise<void> {
-  const g = await gather(args[0]);
+  const { values, positionals } = parseArgs({
+    allowPositionals: true,
+    args,
+    options: { again: { type: 'boolean' } },
+  });
+  const g = await gather(positionals[0]);
   if (!g.facts.pr || !g.viewed || !g.record) die('no open pull request to QA: run next');
   const head = await git(['rev-parse', 'HEAD']);
-  await writeRecord(g.record, { ...g.facts.review, qa: head });
+  await writeRecord(g.record, { ...g.facts.review, qa: values.again ? null : head });
   console.log(JSON.stringify({ head, url: g.viewed.url }));
 }
 

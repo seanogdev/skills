@@ -591,7 +591,7 @@ test('decide asks for the branch back when HEAD is detached, and for a new branc
   assert.equal(decide(facts(local)).reason, 'the work is on the base branch');
 });
 
-test('ship.ts qa records the commit that QA was decided on, so next ends ready', () => {
+test('ship.ts qa records the commit that QA was decided on, so next ends ready, and --again asks for it once more', () => {
   const s = sandbox();
   const url = 'https://github.com/o/r/pull/1';
   const gh = fakeGh([
@@ -613,6 +613,9 @@ test('ship.ts qa records the commit that QA was decided on, so next ends ready',
     assert.equal(record.qa, head);
     const next = spawnSync('node', [SHIP, 'next', '--skip-local-review'], { encoding: 'utf8', env });
     assert.equal((JSON.parse(next.stdout) as { phase: string }).phase, 'ready', next.stderr);
+    spawnSync('node', [SHIP, 'qa', '--again'], { env });
+    const again = spawnSync('node', [SHIP, 'next', '--skip-local-review'], { encoding: 'utf8', env });
+    assert.equal((JSON.parse(again.stdout) as { phase: string }).phase, 'qa', again.stderr);
   } finally {
     gh.cleanup();
     rmSync(cache, { force: true, recursive: true });

@@ -301,7 +301,7 @@ export interface ReviewRecord {
   // What `ship.ts review` last sent to a reviewer: a result is recorded for this commit, never for a later one.
   pending: { diffId: string; head: string } | null;
   rounds: number;
-  // The commit QA started on: a pull request gets one QA run.
+  // The commit QA was decided on: a pull request gets one QA run, and another after a fix for what it found.
   qa: string | null;
 }
 

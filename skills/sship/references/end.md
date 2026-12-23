@@ -1,6 +1,6 @@
 # ready, done, stop, park
 
-**ready** with threads in `pr.unresolved`: the last comment on each is yours. Run `sfix` on the pull request once, leaving the description alone: it resolves the settled ones and leaves the questions open. Tell the user to run `/sship` again when a reviewer answers.
+**ready** with threads in `pr.unresolved`: the last comment on each is yours. Run `sfix` on the pull request once: it resolves the settled ones and leaves the questions open. Tell the user to run `/sship` again when a reviewer answers.
 
 **park**: show the user the findings that keep coming back and ask how to proceed. To accept the change as it is, run `ship.ts review`, then `ship.ts review --clean`, and go back to the loop.
 
