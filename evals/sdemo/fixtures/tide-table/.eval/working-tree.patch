@@ -1,0 +1,9 @@
+--- a/src/tides.css
++++ b/src/tides.css
+@@ -3,5 +3,5 @@
+   gap: 8px;
+ }
+ .tide-low {
+-  color: #9aa5ad;
++  color: #3d4a52;
+ }

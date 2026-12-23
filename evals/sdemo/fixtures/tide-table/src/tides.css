@@ -1,0 +1,7 @@
+.tide {
+  display: flex;
+  gap: 8px;
+}
+.tide-low {
+  color: #9aa5ad;
+}

@@ -1,0 +1,13 @@
+--- a/src/nightly.js
++++ b/src/nightly.js
+@@ -1,6 +1,8 @@
+ import { total } from './weights.js';
+ 
+ export async function nightly(db) {
+-  const parcels = await db.parcels.all();
+-  await db.reports.save({ grams: total(parcels) });
++  let grams = 0;
++  // One page at a time, since the full table no longer fits in memory.
++  for await (const page of db.parcels.pages(1000)) grams += total(page);
++  await db.reports.save({ grams });
+ }

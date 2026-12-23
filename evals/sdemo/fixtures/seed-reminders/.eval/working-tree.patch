@@ -1,0 +1,15 @@
+--- a/src/reminders.js
++++ b/src/reminders.js
+@@ -2,5 +2,12 @@
+ for (const seed of seeds) {
+   const item = document.createElement('li');
+   item.textContent = seed.name;
++  const remind = document.createElement('button');
++  remind.textContent = seed.reminder ? 'Reminder on' : 'Remind me';
++  remind.onclick = async () => {
++    await fetch(`/api/seeds/${seed.id}/reminder`, { method: 'PUT' });
++    remind.textContent = 'Reminder on';
++  };
++  item.append(remind);
+   document.querySelector('#seeds').append(item);
+ }

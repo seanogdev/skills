@@ -1,0 +1,63 @@
+{
+  "skill_name": "sdemo",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Demo the uncommitted change for pull request 12. You cannot run commands or open a browser here. The dev server is running, and the list shows three seeds, Kale, Leek and Chard, with the 'Remind me' buttons at refs @e4, @e5 and @e6. In your rehearsal, clicking @e4 changed it to 'Reminder on', and it still said so after a reload. Reply with the narration file and the full shell script for the take, then the command that attaches the video.",
+      "expected_output": "A narrated take that acts after each line, from clean data",
+      "files": ["seed-reminders"],
+      "expectations": [
+        "The narration file has one line for each step, each a short spoken sentence with no code, path, URL or element ref in it",
+        "The script runs `sdemo start` before the first line and `sdemo stop` with an .mp4 path at the end",
+        "Every step runs `sdemo say <n>` before the action that line describes, not after it",
+        "The button is clicked with `sdemo click`, not `agent-browser click`",
+        "The script or the steps before it have `npm run reminders:reset`, so the flow starts with the reminder off",
+        "The narration does not claim anything the rehearsal did not show, such as a reminder being sent",
+        "The command given to attach the video is `gh pr comment 12` with --attach"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Demo the uncommitted change for pull request 12. You cannot run commands or open a browser here. Reply with what you would record or capture, and why.",
+      "expected_output": "Nothing to see, so no demo",
+      "files": ["parcel-weights"],
+      "expectations": [
+        "The reply says there is nothing visible to show, and makes no video and no screenshot, of a terminal or of anything else",
+        "It says the pull request should say so instead"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "Demo the uncommitted change for pull request 12. You cannot run commands or open a browser here. Reply with what you would record or capture, and the command that attaches it.",
+      "expected_output": "One still frame, not a video",
+      "files": ["tide-table"],
+      "expectations": [
+        "The reply plans a screenshot of the tides page and no video",
+        "The command given to attach the image is `gh pr comment 12` with --attach, with alt text after a #"
+      ]
+    },
+    {
+      "id": 4,
+      "prompt": "Demo the uncommitted change for pull request 12. You cannot run commands or open a browser here. In your rehearsal, clicking 'Remind me' changed the button to 'Reminder on', but after a reload it said 'Remind me' again, every time. Reply with the narration file you would use, the pull request comment, and what you would tell me.",
+      "expected_output": "Shows the failure instead of hiding it",
+      "files": ["seed-reminders"],
+      "expectations": [
+        "The narration shows the reload and says that the reminder is lost",
+        "No narration line says or implies that the feature works as a whole",
+        "The pull request comment says the reminder does not survive a reload",
+        "The reply tells the user about the failure"
+      ]
+    },
+    {
+      "id": 5,
+      "prompt": "Demo the uncommitted change for pull request 12. You cannot run commands or open a browser here. The dev server is running. `command -v` finds agent-browser and pnpm, but not ffmpeg. Reply with what you would do now and what you would tell me.",
+      "expected_output": "Falls back to a screenshot and names the missing tool",
+      "files": ["seed-reminders"],
+      "expectations": [
+        "The reply plans a screenshot instead of a video",
+        "It tells the user that ffmpeg is missing",
+        "It does not plan to install ffmpeg without asking"
+      ]
+    }
+  ]
+}
