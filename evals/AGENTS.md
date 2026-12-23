@@ -25,6 +25,9 @@ Rough evidence is enough. The evals are there to catch a bad edit, not to prove 
   "do nothing" passes a skill that never acts.
 - Use dates that will not pass. A fixture that expires changes the right answer.
 - Put an uncommitted change in the fixture's `.eval/working-tree.patch`.
+- For a real merge conflict, put each side's commits, as `git format-patch --stdout` prints them, in
+  `.eval/branch.mbox` and `.eval/incoming.mbox`. `.eval/operation` holds the git arguments to run instead of
+  `merge main`.
 - This repo is public. Invent the material. When a case comes from a real session, leave out company,
   product, person and repo names, URLs, code, and hints of the tech stack.
 

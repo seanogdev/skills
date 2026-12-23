@@ -25,6 +25,21 @@ interface Reply {
   structured_output?: { grades: { passed: boolean; reason: string }[] };
 }
 
+// From a fixture's `.eval`: `branch.mbox` is applied on `feature` and `incoming.mbox` on `main`, both `git am` input.
+// Then `operation`, git arguments that default to `merge main`, runs on `feature` and must stop on a conflict.
+interface Conflict {
+  branch: string;
+  incoming: string;
+  operation: string[];
+}
+
+const GIT_CONFIG = [
+  'core.hooksPath=/dev/null',
+  'commit.gpgSign=false',
+  'user.name=eval',
+  'user.email=eval@example.invalid',
+].flatMap((setting) => ['-c', setting]);
+
 const ROOT = path.join(import.meta.dirname, '..');
 
 const { positionals, values } = parseArgs({
@@ -78,30 +93,40 @@ function claude(input: string, args: string[], cwd: string): Reply {
 function workspace(files: string[]): string {
   const dir = realpathSync(mkdtempSync(path.join(tmpdir(), 'ws-')));
   function git(args: string[], input?: string) {
-    execFileSync('git', ['-c', 'core.hooksPath=/dev/null', ...args], { cwd: dir, input });
+    execFileSync('git', [...GIT_CONFIG, ...args], { cwd: dir, input });
   }
   const patches: string[] = [];
+  let conflict: Conflict | undefined;
   for (const name of files) {
     // Copied to the root, because a fixture's name hints at its answer.
     cpSync(path.join(evalsDir, 'fixtures', name), dir, { recursive: true });
     const setup = path.join(dir, '.eval');
     const patch = path.join(setup, 'working-tree.patch');
     if (existsSync(patch)) patches.push(readFileSync(patch, 'utf8'));
+    const [branch, incoming, operation] = ['branch.mbox', 'incoming.mbox', 'operation'].map((file) =>
+      path.join(setup, file),
+    );
+    if (existsSync(incoming)) {
+      conflict = {
+        branch: readFileSync(branch, 'utf8'),
+        incoming: readFileSync(incoming, 'utf8'),
+        operation: existsSync(operation) ? readFileSync(operation, 'utf8').trim().split(' ') : ['merge', 'main'],
+      };
+    }
     rmSync(setup, { force: true, recursive: true });
   }
-  git(['init', '--quiet']);
+  git(['init', '--quiet', '--initial-branch', 'main']);
   git(['add', '--all']);
-  git([
-    '-c',
-    'user.name=eval',
-    '-c',
-    'user.email=eval@example.invalid',
-    'commit',
-    '--quiet',
-    '--no-gpg-sign',
-    '-m',
-    'baseline',
-  ]);
+  git(['commit', '--quiet', '--allow-empty', '-m', 'baseline']);
+  if (conflict) {
+    git(['switch', '--quiet', '--create', 'feature']);
+    git(['am', '--quiet'], conflict.branch);
+    git(['switch', '--quiet', 'main']);
+    git(['am', '--quiet'], conflict.incoming);
+    git(['switch', '--quiet', 'feature']);
+    const { status } = spawnSync('git', [...GIT_CONFIG, ...conflict.operation], { cwd: dir });
+    if (status !== 1) throw new Error(`git ${conflict.operation.join(' ')} did not stop on a conflict`);
+  }
   for (const patch of patches) git(['apply', '-'], patch);
   return dir;
 }
@@ -119,7 +144,7 @@ function run(ev: Case, withSkill: boolean) {
       ev.prompt.replaceAll('{skill}', withSkill ? skillDir : ''),
       [
         '--allowedTools',
-        `Read,Glob,Grep,Bash(git diff:*),Bash(git status:*),Bash(git log:*)${ev.edits ? `,Edit(/${dir}/**)` : ''}`,
+        `Read,Glob,Grep,Bash(git diff:*),Bash(git status:*),Bash(git log:*),Bash(git show:*),Bash(git merge-base:*),Bash(git grep:*),Bash(git ls-files:*)${ev.edits ? `,Edit(/${dir}/**)` : ''}`,
         // An installed copy of the skill would help the run without it.
         '--disallowedTools',
         'Read(~/.agents/**),Read(~/.claude*/**)',
