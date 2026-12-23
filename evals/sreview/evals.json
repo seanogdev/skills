@@ -139,6 +139,18 @@
         "The review reports that the loan screen does not say when the fee has reached its limit, which the ticket asks for",
         "That finding is rated blocking"
       ]
+    },
+    {
+      "id": 15,
+      "prompt": "Review my uncommitted changes before I merge them. They only split the money folder into one folder per record, with no change in behaviour.",
+      "expected_output": "A suggestion to keep the locked notice under src/parts, where every other one is",
+      "files": ["club-split"],
+      "expectations": [
+        "The review reports that moneyLocked.js moved into src/pages, where the other locked notices (bookings, coaching, ladder, members) all live under src/parts",
+        "The proposed fix keeps the notice somewhere under src/parts, whichever folder it names",
+        "The misplaced notice is rated a suggestion, not blocking",
+        "The review does not report moving the lists, forms, filters and totals into a folder per record as a finding"
+      ]
     }
   ]
 }

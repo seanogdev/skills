@@ -1,0 +1,258 @@
+diff --git a/src/pages/money/depositsPage.js b/src/pages/money/depositsPage.js
+index f5d8087..1ca31b8 100644
+--- a/src/pages/money/depositsPage.js
++++ b/src/pages/money/depositsPage.js
+@@ -1,6 +1,6 @@
+-import { depositsFilter } from '../../parts/money/depositsFilter.js';
+-import { depositsList } from '../../parts/money/depositsList.js';
+-import { moneyLocked } from '../../parts/money/moneyLocked.js';
++import { depositsFilter } from '../../parts/deposits/depositsFilter.js';
++import { depositsList } from '../../parts/deposits/depositsList.js';
++import { moneyLocked } from './moneyLocked.js';
+ 
+ export function depositsPage(club, words) {
+   return club.plan.deposits ? depositsList(depositsFilter(club.deposits, words)) : moneyLocked(club);
+diff --git a/src/pages/money/feesPage.js b/src/pages/money/feesPage.js
+index ce884ba..781c2c2 100644
+--- a/src/pages/money/feesPage.js
++++ b/src/pages/money/feesPage.js
+@@ -1,6 +1,6 @@
+-import { feesFilter } from '../../parts/money/feesFilter.js';
+-import { feesList } from '../../parts/money/feesList.js';
+-import { moneyLocked } from '../../parts/money/moneyLocked.js';
++import { feesFilter } from '../../parts/fees/feesFilter.js';
++import { feesList } from '../../parts/fees/feesList.js';
++import { moneyLocked } from './moneyLocked.js';
+ 
+ export function feesPage(club, words) {
+   return club.plan.fees ? feesList(feesFilter(club.fees, words)) : moneyLocked(club);
+diff --git a/src/pages/money/finesPage.js b/src/pages/money/finesPage.js
+index 3b962d7..1baaa76 100644
+--- a/src/pages/money/finesPage.js
++++ b/src/pages/money/finesPage.js
+@@ -1,6 +1,6 @@
+-import { finesFilter } from '../../parts/money/finesFilter.js';
+-import { finesList } from '../../parts/money/finesList.js';
+-import { moneyLocked } from '../../parts/money/moneyLocked.js';
++import { finesFilter } from '../../parts/fines/finesFilter.js';
++import { finesList } from '../../parts/fines/finesList.js';
++import { moneyLocked } from './moneyLocked.js';
+ 
+ export function finesPage(club, words) {
+   return club.plan.fines ? finesList(finesFilter(club.fines, words)) : moneyLocked(club);
+diff --git a/src/pages/money/grantsPage.js b/src/pages/money/grantsPage.js
+index 9825de3..35639bd 100644
+--- a/src/pages/money/grantsPage.js
++++ b/src/pages/money/grantsPage.js
+@@ -1,6 +1,6 @@
+-import { grantsFilter } from '../../parts/money/grantsFilter.js';
+-import { grantsList } from '../../parts/money/grantsList.js';
+-import { moneyLocked } from '../../parts/money/moneyLocked.js';
++import { grantsFilter } from '../../parts/grants/grantsFilter.js';
++import { grantsList } from '../../parts/grants/grantsList.js';
++import { moneyLocked } from './moneyLocked.js';
+ 
+ export function grantsPage(club, words) {
+   return club.plan.grants ? grantsList(grantsFilter(club.grants, words)) : moneyLocked(club);
+diff --git a/src/pages/money/invoicesPage.js b/src/pages/money/invoicesPage.js
+index 97a3243..5596a21 100644
+--- a/src/pages/money/invoicesPage.js
++++ b/src/pages/money/invoicesPage.js
+@@ -1,6 +1,6 @@
+-import { invoicesFilter } from '../../parts/money/invoicesFilter.js';
+-import { invoicesList } from '../../parts/money/invoicesList.js';
+-import { moneyLocked } from '../../parts/money/moneyLocked.js';
++import { invoicesFilter } from '../../parts/invoices/invoicesFilter.js';
++import { invoicesList } from '../../parts/invoices/invoicesList.js';
++import { moneyLocked } from './moneyLocked.js';
+ 
+ export function invoicesPage(club, words) {
+   return club.plan.invoices ? invoicesList(invoicesFilter(club.invoices, words)) : moneyLocked(club);
+diff --git a/src/parts/money/moneyLocked.js b/src/pages/money/moneyLocked.js
+similarity index 100%
+rename from src/parts/money/moneyLocked.js
+rename to src/pages/money/moneyLocked.js
+diff --git a/src/pages/money/payoutsPage.js b/src/pages/money/payoutsPage.js
+index 76afa88..04d0168 100644
+--- a/src/pages/money/payoutsPage.js
++++ b/src/pages/money/payoutsPage.js
+@@ -1,6 +1,6 @@
+-import { payoutsFilter } from '../../parts/money/payoutsFilter.js';
+-import { payoutsList } from '../../parts/money/payoutsList.js';
+-import { moneyLocked } from '../../parts/money/moneyLocked.js';
++import { payoutsFilter } from '../../parts/payouts/payoutsFilter.js';
++import { payoutsList } from '../../parts/payouts/payoutsList.js';
++import { moneyLocked } from './moneyLocked.js';
+ 
+ export function payoutsPage(club, words) {
+   return club.plan.payouts ? payoutsList(payoutsFilter(club.payouts, words)) : moneyLocked(club);
+diff --git a/src/pages/money/refundsPage.js b/src/pages/money/refundsPage.js
+index 8f0de92..3bfcad4 100644
+--- a/src/pages/money/refundsPage.js
++++ b/src/pages/money/refundsPage.js
+@@ -1,6 +1,6 @@
+-import { refundsFilter } from '../../parts/money/refundsFilter.js';
+-import { refundsList } from '../../parts/money/refundsList.js';
+-import { moneyLocked } from '../../parts/money/moneyLocked.js';
++import { refundsFilter } from '../../parts/refunds/refundsFilter.js';
++import { refundsList } from '../../parts/refunds/refundsList.js';
++import { moneyLocked } from './moneyLocked.js';
+ 
+ export function refundsPage(club, words) {
+   return club.plan.refunds ? refundsList(refundsFilter(club.refunds, words)) : moneyLocked(club);
+diff --git a/src/pages/money/vouchersPage.js b/src/pages/money/vouchersPage.js
+index 9fc0cd2..2db10c3 100644
+--- a/src/pages/money/vouchersPage.js
++++ b/src/pages/money/vouchersPage.js
+@@ -1,6 +1,6 @@
+-import { vouchersFilter } from '../../parts/money/vouchersFilter.js';
+-import { vouchersList } from '../../parts/money/vouchersList.js';
+-import { moneyLocked } from '../../parts/money/moneyLocked.js';
++import { vouchersFilter } from '../../parts/vouchers/vouchersFilter.js';
++import { vouchersList } from '../../parts/vouchers/vouchersList.js';
++import { moneyLocked } from './moneyLocked.js';
+ 
+ export function vouchersPage(club, words) {
+   return club.plan.vouchers ? vouchersList(vouchersFilter(club.vouchers, words)) : moneyLocked(club);
+diff --git a/src/pages/season/seasonMoneyPage.js b/src/pages/season/seasonMoneyPage.js
+index 41ea4b5..46b777b 100644
+--- a/src/pages/season/seasonMoneyPage.js
++++ b/src/pages/season/seasonMoneyPage.js
+@@ -1,6 +1,6 @@
+-import { invoicesList } from '../../parts/money/invoicesList.js';
+-import { moneyLocked } from '../../parts/money/moneyLocked.js';
+-import { refundsList } from '../../parts/money/refundsList.js';
++import { invoicesList } from '../../parts/invoices/invoicesList.js';
++import { moneyLocked } from '../money/moneyLocked.js';
++import { refundsList } from '../../parts/refunds/refundsList.js';
+ 
+ export function seasonMoneyPage(club, season) {
+   if (!club.plan.invoices && !club.plan.refunds) return moneyLocked(club);
+diff --git a/src/parts/money/depositsFilter.js b/src/parts/deposits/depositsFilter.js
+similarity index 100%
+rename from src/parts/money/depositsFilter.js
+rename to src/parts/deposits/depositsFilter.js
+diff --git a/src/parts/money/depositsForm.js b/src/parts/deposits/depositsForm.js
+similarity index 100%
+rename from src/parts/money/depositsForm.js
+rename to src/parts/deposits/depositsForm.js
+diff --git a/src/parts/money/depositsList.js b/src/parts/deposits/depositsList.js
+similarity index 100%
+rename from src/parts/money/depositsList.js
+rename to src/parts/deposits/depositsList.js
+diff --git a/src/parts/money/depositsTotal.js b/src/parts/deposits/depositsTotal.js
+similarity index 100%
+rename from src/parts/money/depositsTotal.js
+rename to src/parts/deposits/depositsTotal.js
+diff --git a/src/parts/money/feesFilter.js b/src/parts/fees/feesFilter.js
+similarity index 100%
+rename from src/parts/money/feesFilter.js
+rename to src/parts/fees/feesFilter.js
+diff --git a/src/parts/money/feesForm.js b/src/parts/fees/feesForm.js
+similarity index 100%
+rename from src/parts/money/feesForm.js
+rename to src/parts/fees/feesForm.js
+diff --git a/src/parts/money/feesList.js b/src/parts/fees/feesList.js
+similarity index 100%
+rename from src/parts/money/feesList.js
+rename to src/parts/fees/feesList.js
+diff --git a/src/parts/money/feesTotal.js b/src/parts/fees/feesTotal.js
+similarity index 100%
+rename from src/parts/money/feesTotal.js
+rename to src/parts/fees/feesTotal.js
+diff --git a/src/parts/money/finesFilter.js b/src/parts/fines/finesFilter.js
+similarity index 100%
+rename from src/parts/money/finesFilter.js
+rename to src/parts/fines/finesFilter.js
+diff --git a/src/parts/money/finesForm.js b/src/parts/fines/finesForm.js
+similarity index 100%
+rename from src/parts/money/finesForm.js
+rename to src/parts/fines/finesForm.js
+diff --git a/src/parts/money/finesList.js b/src/parts/fines/finesList.js
+similarity index 100%
+rename from src/parts/money/finesList.js
+rename to src/parts/fines/finesList.js
+diff --git a/src/parts/money/finesTotal.js b/src/parts/fines/finesTotal.js
+similarity index 100%
+rename from src/parts/money/finesTotal.js
+rename to src/parts/fines/finesTotal.js
+diff --git a/src/parts/money/grantsFilter.js b/src/parts/grants/grantsFilter.js
+similarity index 100%
+rename from src/parts/money/grantsFilter.js
+rename to src/parts/grants/grantsFilter.js
+diff --git a/src/parts/money/grantsForm.js b/src/parts/grants/grantsForm.js
+similarity index 100%
+rename from src/parts/money/grantsForm.js
+rename to src/parts/grants/grantsForm.js
+diff --git a/src/parts/money/grantsList.js b/src/parts/grants/grantsList.js
+similarity index 100%
+rename from src/parts/money/grantsList.js
+rename to src/parts/grants/grantsList.js
+diff --git a/src/parts/money/grantsTotal.js b/src/parts/grants/grantsTotal.js
+similarity index 100%
+rename from src/parts/money/grantsTotal.js
+rename to src/parts/grants/grantsTotal.js
+diff --git a/src/parts/money/invoicesFilter.js b/src/parts/invoices/invoicesFilter.js
+similarity index 100%
+rename from src/parts/money/invoicesFilter.js
+rename to src/parts/invoices/invoicesFilter.js
+diff --git a/src/parts/money/invoicesForm.js b/src/parts/invoices/invoicesForm.js
+similarity index 100%
+rename from src/parts/money/invoicesForm.js
+rename to src/parts/invoices/invoicesForm.js
+diff --git a/src/parts/money/invoicesList.js b/src/parts/invoices/invoicesList.js
+similarity index 100%
+rename from src/parts/money/invoicesList.js
+rename to src/parts/invoices/invoicesList.js
+diff --git a/src/parts/money/invoicesTotal.js b/src/parts/invoices/invoicesTotal.js
+similarity index 100%
+rename from src/parts/money/invoicesTotal.js
+rename to src/parts/invoices/invoicesTotal.js
+diff --git a/src/parts/money/payoutsFilter.js b/src/parts/payouts/payoutsFilter.js
+similarity index 100%
+rename from src/parts/money/payoutsFilter.js
+rename to src/parts/payouts/payoutsFilter.js
+diff --git a/src/parts/money/payoutsForm.js b/src/parts/payouts/payoutsForm.js
+similarity index 100%
+rename from src/parts/money/payoutsForm.js
+rename to src/parts/payouts/payoutsForm.js
+diff --git a/src/parts/money/payoutsList.js b/src/parts/payouts/payoutsList.js
+similarity index 100%
+rename from src/parts/money/payoutsList.js
+rename to src/parts/payouts/payoutsList.js
+diff --git a/src/parts/money/payoutsTotal.js b/src/parts/payouts/payoutsTotal.js
+similarity index 100%
+rename from src/parts/money/payoutsTotal.js
+rename to src/parts/payouts/payoutsTotal.js
+diff --git a/src/parts/money/refundsFilter.js b/src/parts/refunds/refundsFilter.js
+similarity index 100%
+rename from src/parts/money/refundsFilter.js
+rename to src/parts/refunds/refundsFilter.js
+diff --git a/src/parts/money/refundsForm.js b/src/parts/refunds/refundsForm.js
+similarity index 100%
+rename from src/parts/money/refundsForm.js
+rename to src/parts/refunds/refundsForm.js
+diff --git a/src/parts/money/refundsList.js b/src/parts/refunds/refundsList.js
+similarity index 100%
+rename from src/parts/money/refundsList.js
+rename to src/parts/refunds/refundsList.js
+diff --git a/src/parts/money/refundsTotal.js b/src/parts/refunds/refundsTotal.js
+similarity index 100%
+rename from src/parts/money/refundsTotal.js
+rename to src/parts/refunds/refundsTotal.js
+diff --git a/src/parts/money/vouchersFilter.js b/src/parts/vouchers/vouchersFilter.js
+similarity index 100%
+rename from src/parts/money/vouchersFilter.js
+rename to src/parts/vouchers/vouchersFilter.js
+diff --git a/src/parts/money/vouchersForm.js b/src/parts/vouchers/vouchersForm.js
+similarity index 100%
+rename from src/parts/money/vouchersForm.js
+rename to src/parts/vouchers/vouchersForm.js
+diff --git a/src/parts/money/vouchersList.js b/src/parts/vouchers/vouchersList.js
+similarity index 100%
+rename from src/parts/money/vouchersList.js
+rename to src/parts/vouchers/vouchersList.js
+diff --git a/src/parts/money/vouchersTotal.js b/src/parts/vouchers/vouchersTotal.js
+similarity index 100%
+rename from src/parts/money/vouchersTotal.js
+rename to src/parts/vouchers/vouchersTotal.js
