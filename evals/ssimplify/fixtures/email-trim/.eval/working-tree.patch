@@ -1,0 +1,12 @@
+diff --git a/app/auth/login.py b/app/auth/login.py
+index ca49a49..a9e3c6a 100644
+--- a/app/auth/login.py
++++ b/app/auth/login.py
+@@ -4,5 +4,6 @@ from app.members import find_member
+ 
+ 
+ def login(body):
+-    member = find_member(normalize_email(body["email"]))
++    # Phone keyboards add a trailing space after autocomplete.
++    member = find_member(normalize_email(body["email"].strip()))
+     return member if member and verify(member, body["password"]) else None

@@ -39,7 +39,7 @@ Phase 1 is done when every angle has findings, or a line saying what you searche
 
 ### Reuse
 
-Flag code in the body of work that re-implements something the codebase already has. Grep shared and utility modules and the files beside each change, and name the existing helper to call instead. Also flag logic the body of work itself repeats in two or more places, and name the shared helper it should become. Extract only when the copies mean the same thing; two blocks that merely look alike stay apart. A helper takes only what it uses: one that needs a whole context object to make a single call on it hides that call, so leave the call inline.
+Flag code in the body of work that re-implements something the codebase already has. Grep shared and utility modules and the files beside each change, and name the existing helper to call instead. Read its body: it must give the same results in the same order. Also flag logic the body of work itself repeats in two or more places, and name the shared helper it should become. Extract only when the copies mean the same thing; two blocks that merely look alike stay apart. A helper takes only what it uses: one that needs a whole context object to make a single call on it hides that call, so leave the call inline.
 
 ### Cut
 
@@ -85,6 +85,7 @@ Before applying anything, run the project's own checks (tests, type check, lint,
 - Remove dead code fully, with no comment saying it was there.
 - A shortcut done properly may reach past the touched lines; follow it as far as the task's own scope goes. A cut reaches as far as the modules the body of work touches.
 - When doing a shortcut properly needs a decision only the user can make (a new dependency, a public API change, a product behaviour, a new pattern or structure), leave it and put the decision in the summary.
+- Skip a Reuse, Cut or Efficiency fix that changes anything a caller or user can observe, order included. Noting the change doesn't make it safe.
 - Skip a finding if its fix would change intended behaviour or reach well outside the task's scope, or if you judge it a false positive. Code in a touched module that was there before this work is no reason to skip, and neither is a first attempt that broke a check: find the fix that passes. Keep each skip to one line, naming the fix a real finding still needs.
 
 Then run the checks again and fix what your changes broke. Phase 2 is done when every finding is fixed or listed as skipped, and every check passes or failed in the first run too (say which).

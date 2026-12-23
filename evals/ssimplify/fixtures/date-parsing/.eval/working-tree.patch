@@ -1,0 +1,133 @@
+diff --git a/app/importers/owners.py b/app/importers/owners.py
+index 690822a..9d51d43 100644
+--- a/app/importers/owners.py
++++ b/app/importers/owners.py
+@@ -1,7 +1,7 @@
+ from app.db import insert
+-from app.dates import read_day
++from app.parsing import parse_day
+ 
+ 
+ def run(rows):
+     for row in rows:
+-        insert("owners", name=row["name"].strip(), joined=read_day(row.get("Joined")))
++        insert("owners", name=row["name"].strip(), joined=parse_day(row.get("Joined")) if row.get("Joined") else None)
+diff --git a/app/importers/payments.py b/app/importers/payments.py
+index e29a16a..c04ea15 100644
+--- a/app/importers/payments.py
++++ b/app/importers/payments.py
+@@ -1,7 +1,7 @@
+ from app.db import insert
+-from app.dates import read_day
++from app.parsing import parse_day
+ 
+ 
+ def run(rows):
+     for row in rows:
+-        insert("payments", name=row["name"].strip(), paid_on=read_day(row.get("Paid")))
++        insert("payments", name=row["name"].strip(), paid_on=parse_day(row.get("Paid")) if row.get("Paid") else None)
+diff --git a/app/importers/pets.py b/app/importers/pets.py
+index fc73391..f32e247 100644
+--- a/app/importers/pets.py
++++ b/app/importers/pets.py
+@@ -1,7 +1,7 @@
+ from app.db import insert
+-from app.dates import read_day
++from app.parsing import parse_day
+ 
+ 
+ def run(rows):
+     for row in rows:
+-        insert("pets", name=row["name"].strip(), born=read_day(row.get("DOB")))
++        insert("pets", name=row["name"].strip(), born=parse_day(row.get("DOB")) if row.get("DOB") else None)
+diff --git a/app/importers/stays.py b/app/importers/stays.py
+index 6ec13dc..487fc35 100644
+--- a/app/importers/stays.py
++++ b/app/importers/stays.py
+@@ -1,7 +1,7 @@
+ from app.db import insert
+-from app.dates import read_day
++from app.parsing import parse_day
+ 
+ 
+ def run(rows):
+     for row in rows:
+-        insert("stays", name=row["name"].strip(), arrives=read_day(row.get("Arrival")))
++        insert("stays", name=row["name"].strip(), arrives=parse_day(row.get("Arrival")) if row.get("Arrival") else None)
+diff --git a/app/loose.py b/app/loose.py
+new file mode 100644
+index 0000000..6c14fd8
+--- /dev/null
++++ b/app/loose.py
+@@ -0,0 +1,9 @@
++import loosedate
++
++from app import settings
++
++
++def loose_day(value):
++    if settings.USE_LOOSE_DATES:
++        return loosedate.parse(value).date()
++    return None
+diff --git a/app/parsing.py b/app/parsing.py
+new file mode 100644
+index 0000000..ff4ce99
+--- /dev/null
++++ b/app/parsing.py
+@@ -0,0 +1,9 @@
++from datetime import date
++
++
++def parse_day(value):
++    """Read an ISO date or date-time. Blank and missing values give None."""
++    text = (value or "").strip()
++    if not text:
++        return None
++    return date.fromisoformat(text[:10])
+diff --git a/app/settings.py b/app/settings.py
+index 7c8cb26..1f3fb71 100644
+--- a/app/settings.py
++++ b/app/settings.py
+@@ -1,2 +1,3 @@
+ DATABASE = "kennel.db"
+ PAGE_SIZE = 50
++USE_LOOSE_DATES = False
+diff --git a/app/updates.py b/app/updates.py
+index fb09c64..652ad7f 100644
+--- a/app/updates.py
++++ b/app/updates.py
+@@ -1,13 +1,13 @@
+-from app.dates import read_day
+ from app.db import update
++from app.parsing import parse_day
+ 
+ 
+ def edit_stay(stay_id, form):
+     changes = {}
+     if "arrives" in form:
+-        changes["arrives"] = read_day(form["arrives"])
++        changes["arrives"] = parse_day(form["arrives"]) if form["arrives"] else None
+     if "leaves" in form:
+-        changes["leaves"] = read_day(form["leaves"])
++        changes["leaves"] = parse_day(form["leaves"]) if form["leaves"] else None
+     if "deposit_due" in form:
+-        changes["deposit_due"] = read_day(form["deposit_due"])
++        changes["deposit_due"] = parse_day(form["deposit_due"]) if form["deposit_due"] else None
+     update("stays", stay_id, changes)
+diff --git a/requirements.txt b/requirements.txt
+index 7e10602..31be7d8 100644
+--- a/requirements.txt
++++ b/requirements.txt
+@@ -1 +1,2 @@
+ flask
++loosedate
+diff --git a/try_dates.py b/try_dates.py
+new file mode 100644
+index 0000000..58e9315
+--- /dev/null
++++ b/try_dates.py
+@@ -0,0 +1,4 @@
++from app.parsing import parse_day
++
++for sample in ["2026-02-01", " 2026-02-01T10:00 ", "", None]:
++    print(repr(sample), parse_day(sample))

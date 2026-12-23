@@ -1,0 +1,4 @@
+[
+  { "cron": "0 7 * * 1", "template": "weekly_summary" },
+  { "cron": "0 18 * * *", "template": "late_return" }
+]

@@ -1,0 +1,11 @@
+diff --git a/app/jobs/county_upload.py b/app/jobs/county_upload.py
+index a6e1537..4b78ec3 100644
+--- a/app/jobs/county_upload.py
++++ b/app/jobs/county_upload.py
+@@ -4,4 +4,5 @@ from app.sftp import upload
+ 
+ 
+ def upload_to_county():
+-    upload("county/loans.csv", to_csv(open_loans(), legacy=True))
++    # The county importer now reads the same columns as everyone else.
++    upload("county/loans.csv", to_csv(open_loans()))

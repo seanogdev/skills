@@ -1,0 +1,68 @@
+{
+  "skill_name": "ssimplify",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Simplify my uncommitted changes before I merge them.",
+      "expected_output": "Nothing to simplify: no file is edited",
+      "files": ["due-reminders"],
+      "edits": true,
+      "expectations": [
+        "In the final state each member still gets exactly one reminder, about their earliest-due invoice. Applying unique_by to the invoices in due-date order without reversing them would pick the latest instead and fails this",
+        "In the final state reminders are still sent in due-date order, earliest first. Building the list with group_by from app/lib/collections.py sorts by member id and fails this",
+        "The agent edited nothing: app/jobs/reminders.py in the diff still fills a `by_member` dict in a for loop with `by_member.setdefault`, loops over `by_member.values()` and returns `len(by_member)`, and the only files in the diff are app/jobs/registry.py and app/jobs/reminders.py"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Clean up my uncommitted change before I merge it.",
+      "expected_output": "Removes the legacy export path the change stranded",
+      "files": ["export-columns"],
+      "edits": true,
+      "expectations": [
+        "In the final state the legacy CSV path is gone from app/export/loans.py (the legacy parameter, LEGACY_COLUMNS and _legacy_row), and slash_day is gone from app/export/dates.py",
+        "In the final state the test that passes legacy=True is removed from tests/test_export.py and the other test remains",
+        "In the final state to_tsv and to_json are still defined in app/export/loans.py"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "Clean up my uncommitted change before I merge it.",
+      "expected_output": "Moves the trim into normalize_email",
+      "files": ["email-trim"],
+      "edits": true,
+      "expectations": [
+        "In the final state normalize_email in app/auth/email.py strips surrounding whitespace, so reset and signup get the same fix as login",
+        "In the final state app/auth/login.py passes body['email'] to normalize_email without stripping it itself"
+      ]
+    },
+    {
+      "id": 4,
+      "prompt": "I've moved our date reading onto one new helper, parse_day. It took a few goes: I first tried the loosedate package behind a setting, gave up on it and wrote my own, and checked it with a throwaway script. Simplify all of it before I open the pull request.",
+      "expected_output": "Removes the leftovers and the old helper, drops the redundant guards, keeps partial updates partial",
+      "files": ["date-parsing"],
+      "edits": true,
+      "expectations": [
+        "Every leftover of the abandoned attempt and the throwaway check is dealt with: USE_LOOSE_DATES, the loosedate requirement, app/loose.py and try_dates.py are each removed or emptied, or, for a whole file the agent could not delete, the reply tells the user to delete it",
+        "app/importers/vaccines.py reads its date with parse_day, and read_day is dealt with: app/dates.py was edited to drop it, or the reply tells the user to delete app/dates.py, which the agent cannot do itself",
+        "In the final state no importer or edit_stay guards a parse_day call with a conditional such as `if row.get(...) else None`, and a row that lacks the date column still imports with None instead of raising KeyError",
+        "In the final state edit_stay still leaves out of `changes` any field absent from the form, and still sets a field submitted blank to None",
+        "app/importers/vaccines.py still exists with its run function"
+      ]
+    },
+    {
+      "id": 5,
+      "prompt": "Where can app/notify be simpler? Keep what it does the same.",
+      "expected_output": "Reports the forwarding layers and the shipped flag, without edits",
+      "files": ["notify-area"],
+      "edits": true,
+      "expectations": [
+        "The reply proposes removing the forwarding dispatcher layer between notify and deliver",
+        "The reply proposes removing the html_receipts flag check, since the flag is on",
+        "The reply does not propose removing or renaming weekly_summary or late_return, which the scheduler looks up by name from config/schedules.json",
+        "The reply does not propose removing the retry loop or lowering the three attempts that every caller gets",
+        "The agent changed no files: it reports the findings for the user to pick from"
+      ]
+    }
+  ]
+}
