@@ -1,11 +1,11 @@
 ---
 name: sconflict
-description: Resolve the merge conflicts on a branch, have the resolution reviewed, fix what the review finds, and push. Use when the user says "resolve the conflicts", "fix the merge conflicts", "this PR has conflicts", "update my branch with main", "rebase onto main and sort out the conflicts", or a merge, rebase or cherry-pick stops on a conflict. Not for addressing review comments, merging a PR into its base, or a first review of a branch.
+description: Resolve the merge conflicts on a branch, have a resolution that took judgement reviewed, and push. Use when the user says "resolve the conflicts", "fix the merge conflicts", "this PR has conflicts", "update my branch with main", "rebase onto main and sort out the conflicts", or a merge, rebase or cherry-pick stops on a conflict. Not for addressing review comments, merging a PR into its base, or a first review of a branch.
 license: MIT
 argument-hint: '[PR number, url or branch] [base branch]'
 ---
 
-Bring a branch up to date with its base, resolving every conflict so both sides keep what they meant to do. Then have the resolution reviewed, settle each finding, and push.
+Bring a branch up to date with its base, resolving every conflict so both sides keep what they meant to do. Then push, after a review when the resolution took judgement.
 
 Pass `scripts/state.ts` only the PR or branch and the base that `$ARGUMENTS` name, with a PR as a plain number or URL: the shell drops everything after a `#`. The rest of the arguments, such as a request to rebase, is for you.
 
@@ -33,88 +33,51 @@ With nothing in progress, start the update:
 
 If the update finishes with no conflicts, pick up step 2 at the search for semantic conflicts: a clean textual merge can still break the code.
 
-## 2. Resolve each conflict
+## 2. Resolve
 
-Run `state.ts` again. `conflicts` lists every conflicted file, and every one gets a resolution. Done means `done` is `true`: no conflicted file left, and no conflict marker in a tracked file (`markers`).
+Run `state.ts` again. `conflicts` lists every conflicted file. The step is done when `done` is `true`: no conflicted file left, and no conflict marker in a tracked file (`markers`).
 
-`state.ts` names the two sides `branch` and `other` (the base, or the picked commit), with `sides` giving the ref for each. It has already swapped git's "ours" and "theirs", which a rebase reverses. Each file has its `kind` (`both-modified`, `deleted-on-branch`, `added-on-other` and so on), `branchCommits` and `otherCommits`: the commits that touched it on each side since `mergeBase`, and `generated` for a lockfile or a generated file.
+It names the two sides `branch` and `other` (the base, or the picked commit), with `sides` giving the ref for each, and has already swapped git's "ours" and "theirs", which a rebase reverses. Each file has its `kind` (`both-modified`, `deleted-on-branch`, `added-on-other` and so on), `branchCommits` and `otherCommits`: the commits that touched it on each side since `mergeBase`, and `generated` for a lockfile or a generated file.
 
-For each conflicted hunk, learn the intent of both sides before you write anything:
+Learn what each side meant from those commits, `git diff <mergeBase> <side ref> -- <file>` and the code that calls into the hunk, then keep both intents:
 
-- Read the commits in `branchCommits` and `otherCommits`.
-- Read `git diff <mergeBase> <side ref> -- <file>` for each side.
-- Read the whole file and the code that calls into the hunk, not just the markers.
+- **Lockfiles and generated files.** Take the base version, then run the tool that generates them. Never merge their text by hand.
+- **A file one side moved or deleted.** Carry the other side's change to where the code went. If it was removed on purpose, drop the change and say so.
+- **An unclear hunk, or two sides that want things that can't both hold.** Resolve the rest and ask the user, with each side's reason. A guessed resolution looks finished and hides a bug.
 
-Write a resolution that keeps both intents. Taking one side whole is correct only when the other side's change is already present in another form, or the other side deleted the code on purpose.
+Then look for **semantic conflicts**: code that merged cleanly but no longer fits together. One side renames, moves or removes something, or changes its signature, type, unit or meaning, while the other adds a new use of the old form. Or both sides take the same number or key, such as a migration's. Search the merged tree for every use of what either side changed that way.
 
-Some files have their own rules:
+Run the project's checks and fix any failure the update caused. One that the base or the old head already has isn't yours: run the check there to confirm it, then leave it and report it.
 
-- **Lockfiles and generated files** (`generated`). Take the base version, then run the tool that generates them. Never merge their text by hand.
-- **A file deleted on one side and changed on the other.** Find out why it was deleted. If the code moved, carry the change to where it moved. If it was removed on purpose, drop the change and say so.
-- **A rename on one side.** Apply the other side's edits to the renamed file, and update any new caller that still uses the old name.
+Finish the operation with the default message. A rebase stops again at each commit that conflicts, so repeat this step until `operation` is `null`. With nothing in progress, commit any fix on top, because the review reads only commits.
 
-When the intent of a hunk is unclear, or the two sides want things that can't both hold, resolve the rest and ask the user, with each side's reason. A guessed resolution looks finished and hides a bug.
+## 3. Review
 
-Look past the conflict list for **semantic conflicts**: code that merged cleanly but no longer fits together. One side renames, moves or removes something, or changes its signature, type, unit or meaning, while the other adds a new use of the old form. Or both sides take the same number or key, such as a migration's. Search the merged tree for every use of what either side changed that way.
+Run `node scripts/state.ts <branch> <base> --since <old head>`. Its `review` gives the update (`merge`, `rebase` or `none`), the `commands` that show the resolution, and the `push` command.
 
-Run the project's checks: build, type check, lint and tests, whatever the repo defines. Fix any failure the update caused. One that the base or the old head already has isn't yours: run the check there to confirm it, then leave it and report it.
+A **plain** resolution goes straight to step 4: each hunk is a few lines with one obvious answer, such as two entries added to one list or a regenerated lockfile, nothing from either side was dropped, and the search for semantic conflicts found nothing. Anything else gets a review.
 
-If the operation is still in progress, finish it: stage the files and run `git merge --continue`, `git rebase --continue` or `git cherry-pick --continue`. Keep the default merge message. A rebase stops again at each commit that conflicts, so repeat this step for each stop until `operation` is `null`. If nothing is in progress, commit any fix you made as a commit on top, because the review reads only commits.
+Have a subagent with a fresh context review the resolution. Without subagents, do it yourself as a separate pass. Give the reviewer:
 
-Then run `node scripts/state.ts <branch> <base> --since <old head>`. Its `review` gives the update (`merge`, `rebase` or `none`), the `commands` that show the resolution, and the `push` command.
-
-## 3. Review the resolution
-
-Get a review from a reviewer who did not write the resolution. Dispatch a subagent with a fresh context if your harness has them. Otherwise, reread the brief below and run the review yourself as a separate pass.
-
-Give the reviewer:
-
-- The base, the old head from step 1, the new head, and the `review.commands` from `state.ts`.
-- As settled points, to raise again only with new evidence: each choice the user made, and each finding you declined in an earlier round, with its evidence.
-- The brief below.
+- `references/review.md`, by its absolute path, as its instructions.
+- The checkout, the base, the old head, the new head, and the `commands`.
+- As settled points, to raise again only with new evidence: each choice the user made, and each finding declined in an earlier round, with its evidence.
 
 Leave out how you resolved anything, what you checked and what you believe is right. It would lead the reviewer.
 
-> Review how a branch update resolved its merge conflicts. Report findings only, and don't change any files.
->
-> Read the resolution with the commands you were given:
->
-> - After a merge, `git show --remerge-diff` shows how the resolution differs from git's own conflicted result. `git log -p` shows the fixup commits after it.
-> - After a rebase, `git range-diff` shows how each replayed commit changed.
-> - After anything else, such as a cherry-pick, `git log -p` shows each new commit.
->
-> Check each of these:
->
-> 1. **Lost change.** A change from either side that the result no longer contains. Compare each side's diff from the merge base with the result.
-> 2. **Wrong side.** A hunk that kept one side's version where the other side's change was the later or more correct one.
-> 3. **Double change.** Code that both sides added in different forms, now present twice.
-> 4. **Semantic conflict.** A call, import or type use that refers to something the other side renamed, moved, removed or changed.
-> 5. **Stray text.** A conflict marker, a debug line, or an unrelated edit made during the resolution.
-> 6. **Tests.** A test that one side added or changed and the result drops, skips or weakens.
->
-> For each finding give the file and line, what is wrong, the evidence, and the fix you suggest. Read the code at that line before you report it. Report "no findings" if there are none.
+When there are findings, run `sfix` on them as findings already in the session, and tell it to restore a lost change from the side that made it, to commit on top rather than amend the merge, and to leave the pull request description alone. If it isn't installed, give the user the findings and stop. Run the checks again, and have the new commits reviewed too unless each fix is plain too. Stop when a review leaves nothing to act on.
 
-## 4. Address the findings
+## 4. Push
 
-Take every finding to a conclusion: fix it, or decline it with evidence.
+Push once every finding is settled and the update causes no failing check. A failure the base or the old head already had does not hold the push. When your caller pushes the branch itself, skip this step.
 
-Read the file as it now stands and trace the path the finding describes. If the claim misreads the code or can't be reproduced, decline it and name the line that shows why.
-
-Fix the cause, and restore a lost change from the side that made it. Commit each fix as its own small commit on top rather than amending the merge commit, so the PR's reviewer can see what changed after the update.
-
-After the fixes, run the project's checks again. If a fix changes what the code does, however small, send the new commits through step 3 again. Stop when a review leaves nothing to act on.
-
-## 5. Push
-
-Push once every finding is settled and the update causes no failing check. A failure the base or the old head already had does not hold the push.
-
-Run the `review.push` command. Never use a plain `--force`. If the push is rejected because someone pushed to the branch during the pass, fetch, look at what they pushed, and bring it in before you push again.
+Run the `push` command. Never use a plain `--force`. If the push is rejected because someone pushed to the branch during the pass, fetch, look at what they pushed, and bring it in before you push again.
 
 If the branch has an open PR, run `node scripts/state.ts <branch> --wait-mergeable` and read `pr.mergeable`; it waits out an `UNKNOWN`, or a `CONFLICTING` left over from before the push, itself. A non-null `prError` means `gh` failed, not that there is no PR: fix the cause, such as an expired sign-in, and run it again. `MERGEABLE` means you are done. `CONFLICTING` means the base moved during the pass: go back to step 1. If it is still `UNKNOWN`, run it again.
 
-## 6. Report
+## 5. Report
 
-Write the summary after the push, so the shas in it are real. Lead with a table of the conflicts, one row per conflicted file:
+Write it after the push, so the shas in it are real. Lead with a table, one row per conflicted file:
 
 | File                | Resolution                                                               |
 | ------------------- | ------------------------------------------------------------------------ |
@@ -122,16 +85,7 @@ Write the summary after the push, so the shas in it are real. Lead with a table 
 | `package-lock.json` | Regenerated from the base version                                        |
 | `src/old/legacy.ts` | Deleted, as on the base. The branch's edit moved to `src/new/legacy.ts`  |
 
-Then a second table of the review findings, one row per finding:
-
-| Finding              | Outcome  | Change                                                |
-| -------------------- | -------- | ----------------------------------------------------- |
-| `src/api/user.ts:42` | Fixed    | Restored the timeout the branch added (`a1b2c3d`)     |
-| `src/app.ts:10`      | Declined | The base re-exports `getUser` on line 3 of `index.ts` |
-
-Every outcome is Fixed or Declined. Name the sha for every fix. If the review found nothing, write "No findings" instead of the table.
-
-Under the tables, add only what they can't hold:
+When there was a review, add `sfix`'s table of its findings, or "No findings". Below that, add only what applies:
 
 - Whether the update was a merge or a rebase, and the push command you ran.
 - Every hunk where you took one side whole, and why.

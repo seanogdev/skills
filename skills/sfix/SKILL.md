@@ -34,7 +34,7 @@ In a thread the first comment is the feedback and the rest is the discussion so 
 
 ## Conflicts
 
-GitHub mode. If `mergeable` is `CONFLICTING`, merge the base (`base` from `fetch.ts`) into the branch first: `git fetch origin <base> && git merge FETCH_HEAD`. Fetch it, don't merge a bare local `<base>` that may be stale or missing, and don't rebase, which breaks the commit links in earlier replies. Keep both sides' intent in each conflict, and push. If it is `UNKNOWN` and `state` is `OPEN`, GitHub is still computing it: run `fetch.ts` again. After a merge, run `fetch.ts` again.
+GitHub mode. If `mergeable` is `CONFLICTING`, run `sconflict` on the PR first. Tell it to merge the base and never rebase, which breaks the commit links in earlier replies, and to leave the push to your caller when your caller pushes itself. If it isn't installed, tell the user, and leave the conflict to them. If `mergeable` is `UNKNOWN` and `state` is `OPEN`, GitHub is still computing it: run `fetch.ts` again. After a merge, run `fetch.ts` again.
 
 ## Decide
 

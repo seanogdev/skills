@@ -67,7 +67,7 @@ flowchart LR
   click stidy href "https://github.com/seanogdev/skills/blob/main/skills/stidy/SKILL.md" "stidy" _blank
 ```
 
-`splan` hands its plan to `sbuild` on `go`. `sbuild` builds it, cleans it up with `ssimplify` and hands it to `sship`, which reviews it with `sreview` before it pushes, and runs `sfix` each time a check fails, a conflict appears or a comment lands. Run `sconflict` yourself whenever a branch hits conflicts, and `scopy` whenever you paste into chat.
+`splan` hands its plan to `sbuild` on `go`. `sbuild` builds it, cleans it up with `ssimplify` and hands it to `sship`, which reviews it with `sreview` before it pushes, and runs `sfix` each time a check fails, a conflict appears or a comment lands. `sfix` hands a conflict to `sconflict`, which you can also run yourself, and which runs `sfix` when its own review finds something. Run `scopy` whenever you paste into chat.
 
 ## 📦 Install
 
@@ -197,7 +197,7 @@ A PR body that retells the session tells the reviewer everything except what mer
 
 ### 🔀 [sconflict](skills/sconflict/SKILL.md)
 
-Merge conflicts are where good code gets quietly broken. `sconflict` resolves them, has the resolution reviewed, fixes what the review finds and pushes.
+Merge conflicts are where good code gets quietly broken. `sconflict` resolves and pushes the plain ones. A resolution that took judgement gets a review first, and `sfix` on what it finds.
 
 **Try:** "This PR has conflicts, sort them out"
 

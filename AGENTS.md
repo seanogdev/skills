@@ -9,8 +9,9 @@ skill so it works on any machine:
   elsewhere. You cannot know which skills a user has installed. Put what the skill needs into the
   skill itself.
   The exceptions are skills installed together: `sship` runs `ssimplify` and `sreview` in its review
-  phase, hands findings, comments and failing checks to `sfix`, and runs `sqa` in its QA phase and `spr`
-  for the body; `ssimplify`'s area mode hands its fixes to `sship` and leaves efficiency to `sperf`; `splan` hands its agreed plan to
+  phase, hands findings, comments, conflicts and failing checks to `sfix`, and runs `sqa` in its QA phase and `spr`
+  for the body; `ssimplify`'s area mode hands its fixes to `sship` and leaves efficiency to `sperf`; `sfix` hands
+  a conflict to `sconflict`, which hands the findings of its review back to `sfix`; `splan` hands its agreed plan to
   `sbuild`, and `sbuild` runs `ssimplify` and hands its finished work to `sship`. Each stops and tells
   the user when a skill it hands to is missing, except `splan`, which then builds the plan itself.
 - Leave out how skills work, such as how `scripts/` and `references/` paths resolve. The harness gives an
