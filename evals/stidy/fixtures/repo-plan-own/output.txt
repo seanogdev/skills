@@ -1,0 +1,18 @@
+Repository: /home/sam/kiln
+Base:       origin/main (fallback)
+GitHub:     gh authenticated — using PR merge status (read-only)
+Mode:       dry-run (pass --apply to execute)
+
+Fetching & pruning...
+Querying GitHub for PR merge status (read-only)...
+
+=== Plan ===
+Worktrees to remove:
+  - /home/sam/kiln-glaze
+Branches to delete (local only):
+  - glaze-log  [PR #41 merged into main]
+  - shelf-map  [PR #44 merged into main]
+Keeping:
+  - vent-alarm (5 ahead of main (PR OPEN))
+
+Dry-run only. Re-run with --apply to execute (local only — no remote changes).

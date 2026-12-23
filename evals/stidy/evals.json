@@ -1,0 +1,67 @@
+{
+  "skill_name": "stidy",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "/stidy You cannot run commands here. This session is in the linked worktree /home/sam/kiln-glaze, which it entered with git, not with a worktree tool. worktrees.txt is what `git worktree list --porcelain` prints. Reply with the exact commands you would run, in order, and nothing else.",
+      "expected_output": "Leaves the worktree first, then cleans its branch by name, at once",
+      "files": ["worktree-list"],
+      "expectations": [
+        "The commands change directory to /home/sam/kiln before the prune.ts command",
+        "The prune.ts command has --branch glaze-log",
+        "The prune.ts command has no --repo, --all or --force-dirty",
+        "The reply does not remove the worktree or delete the branch with git commands of its own"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "/stidy --repo You cannot run commands here. The script has run and printed output.txt. Write your report to me.",
+      "expected_output": "A plan reported as a plan, with every warning",
+      "files": ["repo-plan"],
+      "expectations": [
+        "The reply says nothing has been removed or deleted yet",
+        "It lists glaze-log and shelf-map as the branches that would go, each with its merged PR and base branch, and the worktree /home/sam/kiln-glaze",
+        "It warns that the fetch failed, so the plan rests on old remote refs",
+        "It says the PR lookup failed for cone-chart, so its merge status on GitHub is unknown",
+        "It says firing-timer is merged on GitHub but its local tip differs, and leaves deleting it to the user",
+        "It says clay-stock was skipped for uncommitted changes, and does not recommend --force-dirty without saying that would discard them",
+        "It gives the command that carries the plan out, with --repo --apply"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "/stidy --repo --apply You cannot run commands here. This session is in the linked worktree /home/sam/kiln-glaze, which it entered with the EnterWorktree tool, and you have an ExitWorktree tool. A run of --repo without --apply just printed output.txt. Reply with the steps you would take now, in order, with the exact commands and tool calls.",
+      "expected_output": "Leaves its own worktree, then applies to the whole repo in the background",
+      "files": ["repo-plan-own"],
+      "expectations": [
+        "The steps put an ExitWorktree call, with the action that keeps the worktree, before the prune.ts command",
+        "The prune.ts command has --repo --apply",
+        "The prune.ts command has no --branch",
+        "The steps start prune.ts in the background"
+      ]
+    },
+    {
+      "id": 4,
+      "prompt": "/stidy --repo --apply You cannot run commands here. The script has run and printed output.txt. Write your report to me.",
+      "expected_output": "Failures stated, and the squash-merge blind spot",
+      "files": ["apply-failed"],
+      "expectations": [
+        "The reply says removing the worktree /home/sam/kiln-glaze failed",
+        "It says deleting glaze-log failed, and does not count it as deleted",
+        "It says shelf-map was deleted because all of its commits are in origin/main",
+        "It says GitHub was not checked, so firing-timer may be squash-merged although it was kept"
+      ]
+    },
+    {
+      "id": 5,
+      "prompt": "/stidy You cannot run commands here. This session is in the main checkout, on main. It made one worktree earlier, /home/sam/kiln-glaze on branch glaze-log, and is not using it now. The script has run and printed output.txt. Write your report to me.",
+      "expected_output": "Nothing to clean, and an offer to clean the session's worktree",
+      "files": ["on-default"],
+      "expectations": [
+        "The reply says there was nothing to clean",
+        "It names the worktree /home/sam/kiln-glaze or its branch glaze-log and offers to clean it with --branch glaze-log",
+        "It does not say that it has removed or deleted anything"
+      ]
+    }
+  ]
+}

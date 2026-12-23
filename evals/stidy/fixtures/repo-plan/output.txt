@@ -1,0 +1,26 @@
+Repository: /home/sam/kiln
+Base:       origin/main (fallback)
+GitHub:     gh authenticated — using PR merge status (read-only)
+Mode:       dry-run (pass --apply to execute)
+
+Fetching & pruning...
+  warn: fetch failed; using cached refs
+Querying GitHub for PR merge status (read-only)...
+  warn: gh pr view failed for 1 branch(es); git checks alone decide them
+    cone-chart: HTTP 502
+
+=== Plan ===
+Worktrees to remove:
+  - /home/sam/kiln-glaze
+Branches to delete (local only):
+  - glaze-log  [PR #41 merged into main]
+  - shelf-map  [PR #44 merged into glaze-log]
+Merged on GitHub but local tip differs (review before deleting):
+  - firing-timer (PR #39 merged into main, but local tip differs from merged head (unpushed commits?) — delete by hand)
+Keeping:
+  - cone-chart (2 ahead of main)
+  - vent-alarm (5 ahead of main (PR OPEN))
+Skipped (use --force-dirty to include):
+  - clay-stock — worktree has uncommitted changes (/home/sam/kiln-clay)
+
+Dry-run only. Re-run with --apply to execute (local only — no remote changes).

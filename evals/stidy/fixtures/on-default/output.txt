@@ -1,0 +1,13 @@
+Repository: /home/sam/kiln
+Base:       origin/main (fallback)
+GitHub:     gh authenticated — using PR merge status (read-only)
+Mode:       APPLY (local only — no remote changes)
+
+Fetching & pruning...
+Querying GitHub for PR merge status (read-only)...
+
+=== Plan ===
+Worktrees to remove: none
+Branches to delete: none
+
+Nothing to clean.

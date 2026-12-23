@@ -1,0 +1,20 @@
+Repository: /home/sam/kiln
+Base:       origin/main (fallback)
+GitHub:     gh unavailable — git checks only (squash merges go unseen)
+Mode:       APPLY (local only — no remote changes)
+
+Fetching & pruning...
+
+=== Plan ===
+Worktrees to remove:
+  - /home/sam/kiln-glaze
+Branches to delete (local only):
+  - glaze-log  [ancestor of origin/main]
+  - shelf-map  [ancestor of origin/main]
+Keeping:
+  - firing-timer (3 ahead of main)
+
+=== Applying (local only) ===
+FAILED worktree: /home/sam/kiln-glaze
+FAILED branch: glaze-log
+deleted branch: shelf-map
