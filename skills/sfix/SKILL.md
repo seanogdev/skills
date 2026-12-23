@@ -96,7 +96,7 @@ In GitHub mode, run `fetch.ts` again and loop on anything new.
 
 If there is a PR and your caller doesn't update the description itself, compare the description with `git diff origin/<base>...HEAD` and update it where the branch no longer matches; no revision history, no "no longer applies" notes. Add every decision behind a decline that the next review would otherwise raise again, since a repeat reviewer reads the description, not the resolved threads.
 
-Then summarise to the user, one row per item, linked to its `url` (a thread's is on its first comment):
+Read the diff of your fixes, and make any change you meant to report as Fixed that is not in it. Then summarise to the user, one row per item, linked to its `url` (a thread's is on its first comment):
 
 | Comment                            | Outcome      | Vote | Change                                               |
 | ---------------------------------- | ------------ | ---- | ---------------------------------------------------- |
