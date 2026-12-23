@@ -5,9 +5,7 @@ license: MIT
 argument-hint: '[PR number, url or branch] [base branch]'
 ---
 
-Bring a branch up to date with its base, resolving every conflict so both sides keep what they meant to do. Then get a fresh review of the resolution, take each finding to a conclusion, and push.
-
-`$ARGUMENTS` holds what the user typed after the skill name, and is empty if they typed nothing.
+Bring a branch up to date with its base, resolving every conflict so both sides keep what they meant to do. Then have the resolution reviewed, settle each finding, and push.
 
 Pass `scripts/state.ts` only the PR or branch and the base that `$ARGUMENTS` name, with a PR as a plain number or URL: the shell drops everything after a `#`. The rest of the arguments, such as a request to rebase, is for you.
 
@@ -25,15 +23,15 @@ It prints JSON:
 - `base`, and `baseFrom`: whether it came from the `argument`, the `pr` or the remote `default`.
 - `operation`: a `merge`, `rebase` or `cherry-pick` already in progress, or `null`. If one is in progress, continue it rather than starting a different one.
 - `dirty`: uncommitted changes to tracked files. If they aren't yours to commit, stop and ask.
-- `head`: the branch head; partway through a rebase, the head from before it began. Record it before the update, because the review needs it. It must contain every commit on `origin/<branch>`. A new worktree can start from the base instead, and a local branch can be behind, so check before you update.
+- `head`: the branch head; partway through a rebase, the head from before it began. It must contain every commit on `origin/<branch>`, or a force push drops the missing ones: a local branch can be behind, and a new worktree can start from the base. Check that, then record it as the old head before the update.
 - `history.suggested`, which only `--history` reads: `merge`, unless the branch is kept linear, with no merge commits and with force pushes on its PR.
 
 With nothing in progress, start the update:
 
-- **Merge** by default: `git merge origin/<base>`. A merge adds a commit and rewrites nothing, so the push needs no force.
-- **Rebase** only when the user asked for it, or `history.suggested` is `rebase`. A rebase rewrites published commits, so the push needs `--force-with-lease`.
+- **Merge** by default: `git merge origin/<base>`.
+- **Rebase** only when the user asked for it, or `history.suggested` is `rebase`.
 
-If the update finishes with no conflicts, there is nothing to resolve, but a clean textual merge can still break the code. Pick up step 2 at the search for semantic conflicts, and carry on from there.
+If the update finishes with no conflicts, pick up step 2 at the search for semantic conflicts: a clean textual merge can still break the code.
 
 ## 2. Resolve each conflict
 
@@ -44,10 +42,10 @@ Run `state.ts` again. `conflicts` lists every conflicted file, and every one get
 For each conflicted hunk, learn the intent of both sides before you write anything:
 
 - Read the commits in `branchCommits` and `otherCommits`.
-- Read `git diff <mergeBase> <side ref> -- <file>` for each side. Comparing with the base version shows what each side changed, which the two conflict halves alone don't.
+- Read `git diff <mergeBase> <side ref> -- <file>` for each side.
 - Read the whole file and the code that calls into the hunk, not just the markers.
 
-Write a resolution that keeps both intents. Taking one side whole is correct only when the other side's change is already present in another form, or the other side deleted the code on purpose. Say which in the summary.
+Write a resolution that keeps both intents. Taking one side whole is correct only when the other side's change is already present in another form, or the other side deleted the code on purpose.
 
 Some files have their own rules:
 
@@ -55,11 +53,11 @@ Some files have their own rules:
 - **A file deleted on one side and changed on the other.** Find out why it was deleted. If the code moved, carry the change to where it moved. If it was removed on purpose, drop the change and say so.
 - **A rename on one side.** Apply the other side's edits to the renamed file, and update any new caller that still uses the old name.
 
-When the intent of a hunk is unclear, ask the user. A guessed resolution looks finished and hides a bug.
+When the intent of a hunk is unclear, or the two sides want things that can't both hold, resolve the rest and ask the user, with each side's reason. A guessed resolution looks finished and hides a bug.
 
-Look past the conflict list for **semantic conflicts**: code that merged cleanly but no longer fits together. One side renames a function, changes a signature or a type, or removes an export, while the other adds a new use of the old form. Search the merged tree for every name either side renamed or removed.
+Look past the conflict list for **semantic conflicts**: code that merged cleanly but no longer fits together. One side renames, moves or removes something, or changes its signature, type, unit or meaning, while the other adds a new use of the old form. Or both sides take the same number or key, such as a migration's. Search the merged tree for every use of what either side changed that way.
 
-Run the project's checks: build, type check, lint and tests, whatever the repo defines. Fix any failure the update caused. A failure the base branch also has isn't yours, but confirm it on the base before you say so.
+Run the project's checks: build, type check, lint and tests, whatever the repo defines. Fix any failure the update caused. One that the base or the old head already has isn't yours: run the check there to confirm it, then leave it and report it.
 
 If the operation is still in progress, finish it: stage the files and run `git merge --continue`, `git rebase --continue` or `git cherry-pick --continue`. Keep the default merge message. A rebase stops again at each commit that conflicts, so repeat this step for each stop until `operation` is `null`. If nothing is in progress, commit any fix you made as a commit on top, because the review reads only commits.
 
@@ -69,13 +67,19 @@ Then run `node scripts/state.ts <branch> <base> --since <old head>`. Its `review
 
 Get a review from a reviewer who did not write the resolution. Dispatch a subagent with a fresh context if your harness has them. Otherwise, reread the brief below and run the review yourself as a separate pass.
 
-Give the reviewer the base, the old branch head from step 1, the new head, the `review.commands` from `state.ts`, and the brief below. The reviewer reads the code and reports, but changes nothing.
+Give the reviewer:
+
+- The base, the old head from step 1, the new head, and the `review.commands` from `state.ts`.
+- As settled points, to raise again only with new evidence: each choice the user made, and each finding you declined in an earlier round, with its evidence.
+- The brief below.
+
+Leave out how you resolved anything, what you checked and what you believe is right. It would lead the reviewer.
 
 > Review how a branch update resolved its merge conflicts. Report findings only, and don't change any files.
 >
 > Read the resolution with the commands you were given:
 >
-> - After a merge, `git show --remerge-diff` shows how the resolution differs from git's own conflicted result. Every line in it is a decision a person made. `git log -p` shows the fixup commits after it.
+> - After a merge, `git show --remerge-diff` shows how the resolution differs from git's own conflicted result. `git log -p` shows the fixup commits after it.
 > - After a rebase, `git range-diff` shows how each replayed commit changed.
 > - After anything else, such as a cherry-pick, `git log -p` shows each new commit.
 >
@@ -90,33 +94,27 @@ Give the reviewer the base, the old branch head from step 1, the new head, the `
 >
 > For each finding give the file and line, what is wrong, the evidence, and the fix you suggest. Read the code at that line before you report it. Report "no findings" if there are none.
 
-The review is done when it returns findings or an explicit "no findings".
-
 ## 4. Address the findings
 
 Take every finding to a conclusion: fix it, or decline it with evidence.
 
-Check each claim against the code as it now stands. Read the surrounding file and trace the path the finding describes. If the claim holds up, fix it. If it misreads the code or can't be reproduced, decline it and name the line that shows why.
+Read the file as it now stands and trace the path the finding describes. If the claim misreads the code or can't be reproduced, decline it and name the line that shows why.
 
 Fix the cause, and restore a lost change from the side that made it. Commit each fix as its own small commit on top rather than amending the merge commit, so the PR's reviewer can see what changed after the update.
 
-After the fixes, run the project's checks again. If the fixes touched more than a line or two, send the new commits through step 3 once more. Stop when a review comes back with nothing left to act on.
+After the fixes, run the project's checks again. If a fix changes what the code does, however small, send the new commits through step 3 again. Stop when a review leaves nothing to act on.
 
 ## 5. Push
 
-Push only once the checks pass and every finding is settled.
+Push once every finding is settled and the update causes no failing check. A failure the base or the old head already had does not hold the push.
 
-Run the `review.push` command. Never use a plain `--force`. If the lease fails, someone pushed to the branch during the pass: fetch, look at what they pushed, and bring it in before you push again.
-
-Read the push result. A rejected push is not a finished pass.
+Run the `review.push` command. Never use a plain `--force`. If the push is rejected because someone pushed to the branch during the pass, fetch, look at what they pushed, and bring it in before you push again.
 
 If the branch has an open PR, run `node scripts/state.ts <branch> --wait-mergeable` and read `pr.mergeable`; it waits out an `UNKNOWN`, or a `CONFLICTING` left over from before the push, itself. A non-null `prError` means `gh` failed, not that there is no PR: fix the cause, such as an expired sign-in, and run it again. `MERGEABLE` means you are done. `CONFLICTING` means the base moved during the pass: go back to step 1. If it is still `UNKNOWN`, run it again.
 
 ## 6. Report
 
-The summary goes to the user. Write it after the push, so the shas in it are real.
-
-Lead with a table of the conflicts, one row per conflicted file:
+Write the summary after the push, so the shas in it are real. Lead with a table of the conflicts, one row per conflicted file:
 
 | File                | Resolution                                                               |
 | ------------------- | ------------------------------------------------------------------------ |
@@ -137,5 +135,5 @@ Under the tables, add only what they can't hold:
 
 - Whether the update was a merge or a rebase, and the push command you ran.
 - Every hunk where you took one side whole, and why.
-- Every check that fails on the base too, and so still fails.
+- Every check that still fails, and whether the base or the old head has the same failure.
 - Anything that needs the user's call.
