@@ -9,9 +9,6 @@ allowed-tools: Bash(node *stidy/scripts/prune.ts*), Bash(git worktree list*), Ba
 
 # Prune merged and pushed branches
 
-Paths in this skill are relative to the directory this file is in. Expand them to full paths before
-running a command.
-
 This skill deletes local branches and removes their worktrees. It changes nothing on the remote: it
 never pushes, deletes a remote branch or closes a pull request. Its access to GitHub is read-only, to
 learn each branch's PR base and merge status.

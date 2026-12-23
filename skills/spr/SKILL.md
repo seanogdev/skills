@@ -16,8 +16,6 @@ metadata:
 
 Write the body for a reviewer who was not in the session. It describes the pull request as it stands, so that nothing in the diff surprises them: every sentence is about the code that merges and what it does for users, callers or whoever deploys it. The road there stays out: dead ends, side quests, review rounds and their findings, local setup or tool trouble, and how the session ran.
 
-The `scripts/` paths below are relative to the directory that holds this file, so expand each one to a full path before you use it.
-
 ## 1. Gather
 
 - Run `node scripts/gather.ts [<number or URL>]` for the PR in the arguments, or the current branch's. It prints the `pr` (its `title`, `body`, `number` and `url`, or `null` before one exists), the `base` and the `range` to diff, the repository's PR `templates` with their text, the `glossary`, and whether gh can publish `artifacts`.

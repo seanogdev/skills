@@ -16,8 +16,6 @@ Use GitHub mode whenever the findings are on a PR, even if this session also pro
 
 ## Fetch
 
-`scripts/` is in this skill's folder: use its full path.
-
 `$DIR` below is one folder from `mktemp -d` that holds your working files.
 
 ```bash

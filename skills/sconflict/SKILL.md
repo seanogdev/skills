@@ -9,7 +9,7 @@ Bring a branch up to date with its base, resolving every conflict so both sides 
 
 `$ARGUMENTS` holds what the user typed after the skill name, and is empty if they typed nothing.
 
-`scripts/state.ts` is in the same directory as this file. Expand it to a full path before you run it. Pass it only the PR or branch and the base that `$ARGUMENTS` name, with a PR as a plain number or URL: the shell drops everything after a `#`. The rest of the arguments, such as a request to rebase, is for you.
+Pass `scripts/state.ts` only the PR or branch and the base that `$ARGUMENTS` name, with a PR as a plain number or URL: the shell drops everything after a `#`. The rest of the arguments, such as a request to rebase, is for you.
 
 ## 1. Find the conflict
 

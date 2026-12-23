@@ -7,8 +7,6 @@ argument-hint: '[path, module or feature] [goal: latency | memory | throughput |
 
 Find where one area of a codebase does more work than it has to, then say what each win is worth, what it costs, and how to prove it.
 
-Paths in this skill are relative to the directory that holds this file. Expand them to full paths before you use them.
-
 ## 1. Set the scope, the goal, and the mode
 
 The user's arguments, which can name an area, a goal, or both: `$ARGUMENTS`.

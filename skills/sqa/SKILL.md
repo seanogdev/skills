@@ -18,7 +18,7 @@ metadata:
 
 QA proves behaviour by observing the running app. Tests passing, a clean typecheck and a page that opens are not proof: a scenario passes only on an observed result.
 
-Each `references/` and `scripts/` path below is relative to this file's directory. Write every file the run makes, such as screenshots, diff baselines, recordings, logs and the report, to one directory that gets cleaned up without you: under your harness's temporary directory for the session if it has one, otherwise from `mktemp -d`. It's called `$DIR` below. Give every file an absolute path inside `$DIR`: a relative path lands in the checkout the command runs from.
+Write every file the run makes, such as screenshots, diff baselines, recordings, logs and the report, to one directory that gets cleaned up without you: under your harness's temporary directory for the session if it has one, otherwise from `mktemp -d`. It's called `$DIR` below. Give every file an absolute path inside `$DIR`: a relative path lands in the checkout the command runs from.
 
 ## Phase 1: Target
 

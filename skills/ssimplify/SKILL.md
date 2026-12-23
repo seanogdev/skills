@@ -14,8 +14,6 @@ Review your complete body of work, find the missed opportunities for simplicity,
 
 This is not a bug hunt. A correctness bug you happen to see goes in the summary as a note, unfixed.
 
-The `scripts/` and `references/` paths, here and in the references, are relative to this file's directory, so expand each to a full path before using it.
-
 When the arguments include `--area`, or name code rather than a change (a module, a feature, the whole repo), simplify that area of the codebase as it stands: read `references/area.md` and follow it instead of Phase 0 and Phase 2.
 
 Otherwise, when the arguments include `--review`, change no code: read `references/review.md` before Phase 0 and follow it instead of Phase 2.
