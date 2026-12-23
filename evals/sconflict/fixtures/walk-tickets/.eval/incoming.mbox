@@ -1,0 +1,114 @@
+From f15d2f74b89d394a9cace4ce4f44ce547626f1da Mon Sep 17 00:00:00 2001
+From: Robin <robin@example.invalid>
+Date: Wed, 23 Dec 2026 17:45:28 +0000
+Subject: [PATCH] Split the tickets module and take payment online
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+A place is £9 from this season. The day-before reminder is gone on purpose: the weekly newsletter carries it now, and people complained about getting both.
+---
+ src/desk.js            |  6 +++---
+ src/tickets.js         | 28 ----------------------------
+ src/tickets/letters.js |  6 ++++++
+ src/tickets/price.js   |  5 +++++
+ src/tickets/roll.js    |  9 +++++++++
+ 5 files changed, 23 insertions(+), 31 deletions(-)
+ delete mode 100644 src/tickets.js
+ create mode 100644 src/tickets/letters.js
+ create mode 100644 src/tickets/price.js
+ create mode 100644 src/tickets/roll.js
+
+diff --git a/src/desk.js b/src/desk.js
+index fc4b98c..e750dcc 100644
+--- a/src/desk.js
++++ b/src/desk.js
+@@ -1,10 +1,10 @@
+-import { confirmation, reminder, roll } from './tickets.js';
++import { confirmation } from './tickets/letters.js';
++import { roll } from './tickets/roll.js';
+ 
+ export function booked(booking, post) {
+   post(booking.email, confirmation(booking));
+ }
+ 
+-export function dayBefore(bookings, post, print) {
+-  for (const booking of bookings) post(booking.email, reminder(booking));
++export function dayBefore(bookings, print) {
+   print(roll(bookings));
+ }
+diff --git a/src/tickets.js b/src/tickets.js
+deleted file mode 100644
+index 954e996..0000000
+--- a/src/tickets.js
++++ /dev/null
+@@ -1,28 +0,0 @@
+-const PENCE = 800;
+-
+-export function price(walkers) {
+-  return walkers.length * PENCE;
+-}
+-
+-export function confirmation(booking) {
+-  return [
+-    `Dear ${booking.name},`,
+-    `You have ${booking.walkers.length} places on the ${booking.walk} walk.`,
+-    `That comes to ${price(booking.walkers)}p. Pay the leader on the day.`,
+-  ].join('\n');
+-}
+-
+-export function reminder(booking) {
+-  return [
+-    `Dear ${booking.name},`,
+-    `The ${booking.walk} walk leaves tomorrow at ${booking.leaves}.`,
+-    'Bring boots and a waterproof.',
+-  ].join('\n');
+-}
+-
+-export function roll(bookings) {
+-  return bookings
+-    .flatMap((booking) => booking.walkers.map((walker) => `${walker.name} (${booking.name})`))
+-    .sort()
+-    .join('\n');
+-}
+diff --git a/src/tickets/letters.js b/src/tickets/letters.js
+new file mode 100644
+index 0000000..e341a16
+--- /dev/null
++++ b/src/tickets/letters.js
+@@ -0,0 +1,6 @@
++import { price } from './price.js';
++
++export function confirmation(booking) {
++  const total = (price(booking.walkers) / 100).toFixed(2);
++  return `Dear ${booking.name},\n\n${booking.walk}: ${booking.walkers.length} places, £${total}. Pay online before the day.`;
++}
+diff --git a/src/tickets/price.js b/src/tickets/price.js
+new file mode 100644
+index 0000000..629ba1d
+--- /dev/null
++++ b/src/tickets/price.js
+@@ -0,0 +1,5 @@
++const PENCE = 900;
++
++export function price(walkers) {
++  return walkers.length * PENCE;
++}
+diff --git a/src/tickets/roll.js b/src/tickets/roll.js
+new file mode 100644
+index 0000000..dbde936
+--- /dev/null
++++ b/src/tickets/roll.js
+@@ -0,0 +1,9 @@
++const byName = (a, b) => a.localeCompare(b);
++
++export function roll(bookings) {
++  const lines = [];
++  for (const { name, walkers } of bookings) {
++    for (const walker of walkers) lines.push(`${walker.name} (${name})`);
++  }
++  return lines.sort(byName).join('\n');
++}
+-- 
+2.98.0
+

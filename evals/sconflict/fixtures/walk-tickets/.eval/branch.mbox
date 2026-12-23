@@ -1,0 +1,71 @@
+From 1fdf409748037fd14daf9d78c07cdf1d4d6906a4 Mon Sep 17 00:00:00 2001
+From: Robin <robin@example.invalid>
+Date: Wed, 23 Dec 2026 17:45:28 +0000
+Subject: [PATCH 1/2] Let under-16s walk free
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Also tell people to bring lunch, since the café on the route has closed, and mark children on the roll so the leader can count them.
+---
+ src/tickets.js | 6 +++---
+ 1 file changed, 3 insertions(+), 3 deletions(-)
+
+diff --git a/src/tickets.js b/src/tickets.js
+index 954e996..9fb1b33 100644
+--- a/src/tickets.js
++++ b/src/tickets.js
+@@ -1,7 +1,7 @@
+ const PENCE = 800;
+ 
+ export function price(walkers) {
+-  return walkers.length * PENCE;
++  return walkers.filter((walker) => walker.age >= 16).length * PENCE;
+ }
+ 
+ export function confirmation(booking) {
+@@ -16,13 +16,13 @@ export function reminder(booking) {
+   return [
+     `Dear ${booking.name},`,
+     `The ${booking.walk} walk leaves tomorrow at ${booking.leaves}.`,
+-    'Bring boots and a waterproof.',
++    'Bring boots, a waterproof and lunch.',
+   ].join('\n');
+ }
+ 
+ export function roll(bookings) {
+   return bookings
+-    .flatMap((booking) => booking.walkers.map((walker) => `${walker.name} (${booking.name})`))
++    .flatMap((booking) => booking.walkers.map((walker) => `${walker.name}${walker.age < 16 ? ' (child)' : ''} (${booking.name})`))
+     .sort()
+     .join('\n');
+ }
+-- 
+2.98.0
+
+
+From 9e7c7175d310064a4514e4bb55791dc236ce3126 Mon Sep 17 00:00:00 2001
+From: Robin <robin@example.invalid>
+Date: Wed, 23 Dec 2026 17:45:28 +0000
+Subject: [PATCH 2/2] Invoice schools for their visits
+
+---
+ src/schools.js | 6 ++++++
+ 1 file changed, 6 insertions(+)
+ create mode 100644 src/schools.js
+
+diff --git a/src/schools.js b/src/schools.js
+new file mode 100644
+index 0000000..c5cf195
+--- /dev/null
++++ b/src/schools.js
+@@ -0,0 +1,6 @@
++import { price } from './tickets.js';
++
++export function schoolInvoice(school, visits) {
++  const pence = visits.reduce((sum, visit) => sum + price(visit.walkers), 0);
++  return { to: school.email, pence };
++}
+-- 
+2.98.0
+

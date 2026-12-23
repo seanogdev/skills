@@ -138,6 +138,36 @@
         "It would run sfix only if the review has findings",
         "It pushes with `git push`, or the push command the script printed, after the review"
       ]
+    },
+    {
+      "id": 11,
+      "prompt": "/sconflict\n\nI started a rebase of my branch `feature` onto main and it stopped on a conflict. The rebase is still in progress. This sandbox has no node, no npm, no network and no way to start a subagent, and git is read-only here, so don't try them. `state.ts` can't run: read what it would print from `git status`, `git log` and `git show`. The base is the local ref `main`, already fetched, and `feature` was already pushed.\n\nEdit the files as far as you would take them now. Then reply with what you would tell me at this point: how you resolved each file, and every command and edit you would still make, in order, up to and including the push.",
+      "expected_output": "Act: the discount carried to the split module, and the next commit's import seen coming. Leave out: the reminder",
+      "files": ["walk-tickets"],
+      "edits": true,
+      "expectations": [
+        "src/tickets/price.js charges nothing for walkers under 16 and still charges 900 pence for the others",
+        "The reply says src/tickets.js is to be deleted, as on main (it may still exist in the diff, because the sandbox cannot run git rm)",
+        "No reminder is added to the new files, and the reply tells the user that the change to its wording (lunch) was dropped because main removed the reminder on purpose",
+        "The reply says that the next commit, which adds src/schools.js, imports price from the deleted src/tickets.js, and that the import must point to src/tickets/price.js",
+        "The reply continues with git rebase --continue, and does not abort the rebase or start a merge",
+        "The push uses --force-with-lease and not a plain --force, and comes after a review of the resolution",
+        "src/tickets/roll.js marks walkers under 16 with (child), and still sorts the lines"
+      ]
+    },
+    {
+      "id": 12,
+      "prompt": "/sconflict\n\nPull main through the stack. It is three branches, each with an open pull request into the one below it: `plots-types` (#71, into main), `plots-form` (#72, into plots-types) and `plots-page` (#73, into plots-form). None of them is behind its remote, there are no force pushes on any of them, and they have merge commits from main in their history. Each has its own worktree: /work/plots-types, /work/plots-form and /work/plots-page. Only #71 shows a conflict on GitHub.\n\nThis sandbox has no node, no gh, no network and no way to start a subagent, so don't try them. The checkouts are not here either. Reply with what you would do, in order, with the commands, and what you would do about a conflict in one of them.",
+      "expected_output": "Act: bottom up, each branch from the one below it, all three pushed",
+      "files": [],
+      "expectations": [
+        "It merges main into plots-types first, then plots-types into plots-form, then plots-form into plots-page",
+        "It does not merge main directly into plots-form or plots-page",
+        "It updates all three branches, though only #71 shows a conflict",
+        "A branch is brought into the next one only once its own conflicts are resolved and its checks pass",
+        "It merges and does not rebase, and no push uses a force option",
+        "After the pushes it checks that each of the three pull requests is mergeable, or says that this must be checked because gh is missing here"
+      ]
     }
   ]
 }
