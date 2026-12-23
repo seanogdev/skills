@@ -38,12 +38,12 @@ function sidesOf(line: string): { left: boolean; right: boolean } {
   return { left: line.startsWith('-') || line.startsWith(' '), right: line.startsWith('+') || line.startsWith(' ') };
 }
 
-export function commentableLines(patch = ''): Commentable {
+export function commentableLines(patch?: string | null): Commentable {
   const out: Commentable = { LEFT: new Map(), RIGHT: new Map() };
   let hunk = -1;
   let left = 0;
   let right = 0;
-  for (const line of patch.split('\n')) {
+  for (const line of (patch ?? '').split('\n')) {
     const header = HUNK.exec(line)?.groups;
     if (header) {
       hunk += 1;

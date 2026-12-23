@@ -53,7 +53,7 @@ try {
 
   const files = new Map<string, Commentable>();
   for (const line of listing.split('\n').filter(Boolean)) {
-    const f = JSON.parse(line) as { filename: string; patch?: string };
+    const f = JSON.parse(line) as { filename: string; patch: string | null };
     files.set(f.filename, commentableLines(f.patch));
   }
 

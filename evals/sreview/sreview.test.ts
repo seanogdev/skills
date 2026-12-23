@@ -88,6 +88,7 @@ test('commentableLines maps each side to its hunk', () => {
     ],
   );
   assert.equal(commentableLines().RIGHT.size, 0);
+  assert.equal(commentableLines(null).RIGHT.size, 0);
 });
 
 function draftComment(overrides: Partial<DraftComment>): DraftComment {
