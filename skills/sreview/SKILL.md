@@ -21,7 +21,9 @@ metadata:
 
 The review is the deliverable: read and report, and leave every file as you found it.
 
-The `scripts/` and `references/` paths below are relative to this file's directory; expand them to full paths before using them. Keep working files in one directory from `mktemp -d`, called `$DIR` below.
+`scripts/` and `references/` are in this skill's folder: use their full paths.
+
+`$DIR` below is one folder from `mktemp -d` that holds your working files.
 
 ## Phase 0: Target
 

@@ -1,7 +1,5 @@
 # Pull request target
 
-`scripts/` is beside this folder, in the skill's own directory.
-
 With several PRs, run every phase once per PR and write one report each. A finding that spans them goes on the newest and names the other.
 
 ## Read the PR

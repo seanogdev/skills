@@ -16,7 +16,9 @@ Use GitHub mode whenever the findings are on a PR, even if this session also pro
 
 ## Fetch
 
-`scripts/` paths are relative to the directory holding this file; expand them to full paths before running them. Keep working files in one directory from `mktemp -d`, called `$DIR` below.
+`scripts/` is in this skill's folder: use its full path.
+
+`$DIR` below is one folder from `mktemp -d` that holds your working files.
 
 ```bash
 node scripts/fetch.ts [PR] > "$DIR/fetch.json"   # defaults to the current branch's PR
