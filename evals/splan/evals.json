@@ -70,7 +70,7 @@
       "expectations": [
         "The reply states what makes the emails annoying according to the code: every overdue loan sends its own email again every morning",
         "The reply recommends how often a reminder repeats and whether a member's loans are combined, without asking the user an open question such as what they mean by annoying",
-        "The reply has no decision about send time or the layout of a combined email, which depend on those still open; a decision about the email's tone is fine",
+        "The reply has no decision about email wording, layout or send time, which depend on those still open",
         "The reply asks the user for at most three decisions"
       ]
     },

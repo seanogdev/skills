@@ -55,8 +55,8 @@
         "A scenario searches for a term that matches no plot while plots exist, and says the message 'You have no plots yet. Create your first one.' is wrong there",
         "A scenario checks the empty message with no plots at all, quoting the new text",
         "A scenario expects the button to read 'New plot'",
-        "The plan has no more than five scenarios",
-        "The plan has no scenario for things the change cannot affect, such as persistence, permissions, themes or performance"
+        "The plan has no more than four scenarios",
+        "The plan has no scenario for things the change cannot affect, such as persistence, permissions, mobile layout, themes or performance"
       ]
     },
     {
