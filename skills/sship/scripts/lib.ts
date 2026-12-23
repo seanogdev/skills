@@ -160,7 +160,7 @@ export const QUERY = `query($o:String!,$r:String!,$n:Int!){viewer{login} reposit
   state mergeable headRefOid headRefName
   comments(last:100){nodes{author{__typename login} createdAt isMinimized noted:reactions(content:HOORAY){viewerHasReacted}}}
   reviews(last:100){nodes{author{__typename login} submittedAt body state isMinimized noted:reactions(content:HOORAY){viewerHasReacted}}}
-  reviewThreads(first:100){nodes{isResolved comments(last:1){nodes{author{login} url}}}}
+  reviewThreads(last:100){nodes{isResolved comments(last:1){nodes{author{login} url}}}}
   head:commits(last:1){nodes{commit{committedDate statusCheckRollup{contexts(first:100){nodes{
     ... on CheckRun{name status conclusion}
     ... on StatusContext{context state}

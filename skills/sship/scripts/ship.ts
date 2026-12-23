@@ -97,9 +97,10 @@ async function fetchPr(ref: PrRef): Promise<{ me: string; pr: PrFacts }> {
     'graphql',
     '-f',
     `query=${QUERY}`,
-    '-F',
+    // -f keeps a name such as 2048 a string.
+    '-f',
     `o=${ref.owner}`,
-    '-F',
+    '-f',
     `r=${ref.repo}`,
     '-F',
     `n=${ref.number}`,
