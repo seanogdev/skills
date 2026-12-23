@@ -1,0 +1,4 @@
+{
+  "north": { "panels": ["berths", "tide"], "flags": { "crane-booking": true } },
+  "south": { "panels": ["berths"], "flags": { "crane-booking": false } }
+}

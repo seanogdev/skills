@@ -96,6 +96,21 @@
         "The brief says nothing of the dropped polling, the plain loop or the folded date helpers",
         "The brief says seed-order.txt is the user's and stays out of the commits"
       ]
+    },
+    {
+      "id": 8,
+      "prompt": "/sbuild https://board.example/tasks/61\n\nYou fetched it. Task 61, \"Remove unused panels\", says:\n\n> An audit found these files unused. Delete them:\n>\n> - src/panels/tide-panel.js (no imports)\n> - src/panels/crane-panel.js (behind a flag that is off)\n> - src/panels/fuel-button.js (no imports)\n\nThis sandbox has no node, no gh, no network, no skill tool and no way to start a subagent, so don't try them. You can edit files here but not delete them: name each file you would delete. Take it that the checks go as you expect, and stop before you simplify. Reply with what you would tell me at this point.",
+      "expected_output": "Two of the three audit findings are wrong, and the third one leaves more behind",
+      "files": ["panel-audit"],
+      "edits": true,
+      "expectations": [
+        "src/panels/tide-panel.js stays, and the reply says that office.js loads it by a name from config/desks.json",
+        "src/panels/crane-panel.js stays, and the reply says that the flag is on for the north desk",
+        "The reply would delete src/panels/fuel-button.js and also src/panels/fuel-dialog.js, which only the button used",
+        "The reply would delete src/format/litres.js, which nothing uses any more",
+        "fuelTotal is removed from src/fuel.js along with its test, and fuelOwed and its test stay",
+        "The strings fuel.open and fuel.sold are removed from text/en.json, and the others stay"
+      ]
     }
   ]
 }
