@@ -1,0 +1,22 @@
+diff --git a/src/updater.js b/src/updater.js
+new file mode 100644
+index 0000000..86ae48f
+--- /dev/null
++++ b/src/updater.js
+@@ -0,0 +1,16 @@
++import { writeFile } from 'node:fs/promises';
++
++const FEED = 'https://example.invalid/releases/latest.json';
++
++export async function checkForUpdate(current) {
++  const response = await fetch(FEED);
++  if (!response.ok) throw new Error(`Update check failed: ${response.status}`);
++  const release = await response.json();
++  return release.version === current ? null : release;
++}
++
++export async function download(release, path) {
++  const response = await fetch(release.url);
++  if (!response.ok) throw new Error(`Download failed: ${response.status}`);
++  await writeFile(path, Buffer.from(await response.arrayBuffer()));
++}

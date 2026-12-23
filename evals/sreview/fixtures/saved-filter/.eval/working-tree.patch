@@ -1,0 +1,27 @@
+diff --git a/src/filters.js b/src/filters.js
+new file mode 100644
+index 0000000..a420fa8
+--- /dev/null
++++ b/src/filters.js
+@@ -0,0 +1,10 @@
++import { rangeFor } from './dates.js';
++import { load, save } from './storage.js';
++
++export function pickUpdated(filters, option) {
++  const next = { ...filters, updated: { option, ...rangeFor(option) } };
++  save('loan-filters', next);
++  return next;
++}
++
++export const restoreFilters = () => load('loan-filters') ?? {};
+diff --git a/src/list.js b/src/list.js
+index 5f3234f..603f9cb 100644
+--- a/src/list.js
++++ b/src/list.js
+@@ -1,3 +1,5 @@
+ export function visibleLoans(loans, filters) {
+-  return loans.filter((loan) => !filters.member || loan.member === filters.member);
++  return loans
++    .filter((loan) => !filters.member || loan.member === filters.member)
++    .filter((loan) => !filters.updated || (loan.updatedOn >= filters.updated.from && loan.updatedOn <= filters.updated.to));
+ }

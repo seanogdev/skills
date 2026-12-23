@@ -13,6 +13,8 @@ export default defineConfig({
     ],
   },
   htmlWhitespaceSensitivity: 'ignore',
+  // The patches apply against the fixtures byte for byte.
+  ignorePatterns: ['evals/*/fixtures/**'],
   printWidth: 120,
   singleQuote: true,
   sortPackageJson: true,

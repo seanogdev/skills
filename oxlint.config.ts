@@ -13,6 +13,7 @@ export default defineConfig({
     es2022: true,
     node: true,
   },
+  ignorePatterns: ['evals/*/fixtures/**'],
   overrides: [
     {
       files: ['**/scripts/*.ts'],

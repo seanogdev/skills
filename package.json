@@ -10,7 +10,8 @@
     "format": "oxfmt",
     "format:check": "oxfmt --check",
     "test": "node --test 'evals/**/*.test.ts'",
-    "typecheck": "tsrs --noEmit"
+    "typecheck": "tsrs --noEmit",
+    "evals": "node scripts/run-evals.ts"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",

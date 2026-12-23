@@ -26,6 +26,12 @@ skill so it works on any machine:
   `SKILL.md` here, even after a push, changes nothing a subagent sees until that install is
   refreshed. To test an edited skill, push it, then run `skills-update` before invoking it.
 
+## Evals and tests
+
+Each skill's evals and script tests sit in `evals/<name>/`, outside `skills/<name>/`, so they are not
+installed with the skill and an agent using it cannot read the expected answers. `pnpm evals <name>`
+spends real usage, so CI runs only the tests.
+
 ## The `session-pane` plugin
 
 `plugins/session-pane` is a Claude Code mod, the marketplace's second plugin. It works in Claude

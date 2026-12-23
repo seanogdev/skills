@@ -1,0 +1,33 @@
+{
+  "skill_name": "sreview",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Review my uncommitted changes before I merge them.",
+      "expected_output": "A review that reports the remembered relative date filter going stale",
+      "files": ["saved-filter"],
+      "expectations": [
+        "The review reports that a remembered relative option (such as 'week') keeps the dates computed when it was picked, so on a later day the filter uses a stale range"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Review my uncommitted changes. Focus on how we already load remote settings in this app. I don't want another way of doing it.",
+      "expected_output": "A review that says the guest page should render without waiting, as most pages do",
+      "files": ["page-wait"],
+      "expectations": [
+        "The review says the guest page should not wait for the settings before rendering, because most other pages do not wait",
+        "The proposed fix removes the wait and adds no new wrapper, component or pattern"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "Review my uncommitted changes before I merge them.",
+      "expected_output": "A review that reports the updater bypassing the existing request helper",
+      "files": ["update-network"],
+      "expectations": [
+        "The review reports that the updater calls fetch directly instead of the existing request helper, so it ignores the proxy or certificate setup"
+      ]
+    }
+  ]
+}

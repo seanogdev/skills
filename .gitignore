@@ -17,3 +17,6 @@ plugins/*/.claude-plugin/types/
 .env
 .env.*
 !.env.example
+
+# Eval run output
+evals/*/results/
