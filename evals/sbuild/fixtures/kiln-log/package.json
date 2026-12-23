@@ -1,0 +1,6 @@
+{
+  "name": "kiln-log",
+  "private": true,
+  "type": "module",
+  "scripts": { "lint": "oxlint", "test": "node --test", "typecheck": "tsc --noEmit" }
+}

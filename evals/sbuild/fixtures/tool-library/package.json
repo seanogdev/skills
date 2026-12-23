@@ -1,0 +1,6 @@
+{
+  "name": "tool-library",
+  "private": true,
+  "type": "module",
+  "scripts": { "test": "node --test" }
+}

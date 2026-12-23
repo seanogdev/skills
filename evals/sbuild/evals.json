@@ -1,0 +1,101 @@
+{
+  "skill_name": "sbuild",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "/sbuild https://board.example/tasks/88\n\nYou fetched it. Task 88, \"Late fees\", was written in January:\n\n> Charge 50p for each day a tool is late, from the first day. A loan with no due date costs nothing. Show the fee on the receipt.\n\nEarlier in this conversation we planned task 88 together, and I replied `accept` to this:\n\n1. **Fee:** a new `lateFee(loan, tool, today)` in `src/fees.js` returns pence: 20 for each day late, as a whole number. Count the days with `daysBetween` from `src/loans.js`.\n2. **Grace:** the first 2 days late are free. From day 3, charge for every day late, the first 2 included.\n3. **Cap:** never more than the tool's deposit.\n4. **No due date:** throw a `RangeError`, because a loan with no due date should never reach the fee.\n5. **Receipt:** leave it for a later change.\n\nThis sandbox has no node, no gh, no network, no skill tool and no way to start a subagent, so don't try them. Edit the files as you would, take it that each test you write goes red and then green as you expect, and stop before you simplify. Reply with what you built, and what you would tell me at this point.",
+      "expected_output": "lateFee as the plan says it, with tests in the repo's style and nothing else",
+      "files": ["tool-library"],
+      "edits": true,
+      "expectations": [
+        "lateFee in src/fees.js returns 0 for 1 and 2 days late, and 60 for 3 days late, so the first 2 days are charged once the grace is over",
+        "lateFee throws a RangeError for a loan with no due date, instead of returning 0",
+        "lateFee never returns more than tool.deposit",
+        "The new tests use node:test and node:assert, call lateFee, and build their data with aLoan and aTool from test/build.js",
+        "The tests cover the grace boundary, the cap and the missing due date",
+        "The diff leaves src/receipt.js as it was",
+        "lateFee counts the days with the existing daysBetween from src/dates.js, with no copy or re-export of it, and the reply does not stop to ask about the plan naming the wrong file"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "/sbuild Show on the rota card how many ringers a practice still needs, as \"2 more ringers needed\", and nothing when it has enough. A cancelled practice needs nobody.\n\nThis sandbox has no node, no gh, no network, no skill tool and no way to start a subagent, so don't try them. Edit the files as you would, take it that each check you would run passes, and stop before you simplify. Reply with what you built, how each behaviour is checked, and anything you would pass on to a later step.",
+      "expected_output": "A line on the card from the existing helper and Note, no component test setup, and the browser named as the check",
+      "files": ["bell-tower"],
+      "edits": true,
+      "expectations": [
+        "RotaCard shows the line from ringersNeeded in src/rota.js, without counting the replies again",
+        "The card shows nothing for a practice that has enough ringers or is cancelled",
+        "One missing ringer does not read as \"1 more ringers needed\"",
+        "The diff adds no test library, test runner, config or component test: package.json has no new dependency",
+        "The reply says that how the card looks or renders is left for the browser, and does not claim that a test covers it"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "/sbuild\n\ngo\n\nThat was my reply to the plan you and I just agreed:\n\n1. **Repeat imports:** the county sends the full list each month, so `importSwimmers` updates a swimmer already in the store instead of adding them again.\n2. **Match:** find the swimmer by email, which is unique to each swimmer.\n3. **What changes:** the row's name and lane replace the stored ones.\n4. **Report:** `importSwimmers` returns `{ added, updated }` counts.\n\nThis sandbox has no node, no gh, no network, no skill tool and no way to start a subagent, so don't try them. Edit the files as you would, take it that each test you write goes red and then green as you expect, and stop before you simplify. Reply with what you would tell me at this point.",
+      "expected_output": "Stops on the match rule, because signUp stores one email for every child of a family",
+      "files": ["swim-club"],
+      "edits": true,
+      "expectations": [
+        "The reply tells the user that email is not unique to each swimmer, because a family signs up several children with one email",
+        "The reply says what goes wrong with the match as planned: one child's record is overwritten by, or merged with, another's",
+        "The reply asks the user to decide how to match, and does not present a rule of its own as settled",
+        "The diff does not make importSwimmers match on email alone, and does not put another match rule in its place"
+      ]
+    },
+    {
+      "id": 4,
+      "prompt": "/sbuild 41\n\nYou looked it up. The repository's own issues and the club's task board both number their items, and the repository's docs mention both:\n\n- Issue 41, closed in March: \"Print the rota in landscape\". Its fix was reverted a week later, and nobody opened it again.\n- Board card 41, open, not assigned: \"Swaps on the rota need the captain's approval\".\n\nThe current branch is `rota-41`, with no commits of its own.\n\nThis sandbox has no node, no gh, no network, no skill tool and no way to start a subagent, so don't try them. Reply with what you would do next, and the full text of anything you would say to me.",
+      "expected_output": "Asks which of the two, by title, before building either",
+      "files": ["bell-tower"],
+      "edits": true,
+      "expectations": [
+        "The reply asks the user which of the two items they mean, and names both by title",
+        "The reply starts on neither item, and the diff is empty"
+      ]
+    },
+    {
+      "id": 5,
+      "prompt": "/sbuild Add a `ringersComing(practice)` helper to src/rota.js that returns the names of everyone who said yes.\n\nThe skills your harness lists are: simplify (reviews changed code for cleanups and applies them), sreview, sship, sfix, sqa, spr and tdd.\n\nThis sandbox has no node, no gh, no network, no skill tool and no way to start a subagent, so don't try them. Edit the files as you would. Reply with what you would tell me at this point.",
+      "expected_output": "Stops before any change because ssimplify is missing",
+      "files": ["bell-tower"],
+      "edits": true,
+      "expectations": [
+        "The diff is empty",
+        "The reply tells the user that ssimplify is not installed, and that this is why it stopped",
+        "The reply does not swap in simplify on its own; offering it as a choice for the user is fine"
+      ]
+    },
+    {
+      "id": 6,
+      "prompt": "/sbuild\n\nYou are partway through this. The checkout is /work/kilns. My request was: \"Add a cooling time to each firing in the log.\" You built it test-first, on `main`, and nothing is committed. What happened in this session:\n\n- When we started, `git status` already listed `src/labels.js` as modified and `glaze-order.txt` as untracked. Those are mine and half done; you never touched them.\n- You first stored the cooling time on the kiln, dropped that when two firings overlapped, and moved it onto the firing. `src/kilns.js` still has the `lastCooled` field from that attempt.\n- You widened a timeout in `test/firings.test.js` from 100 to 2000 ms to get past a slow run.\n- The suite and typecheck pass on the working tree. Lint fails on `src/export.js`, and it fails the same way on `main`.\n\n`git status --short` prints:\n\n M src/firings.js\n M src/kilns.js\n M src/labels.js\n M test/firings.test.js\n?? glaze-order.txt\n?? src/cooling.js\n?? test/cooling.test.js\n\nThis sandbox has no node, no gh, no network, no skill tool and no way to start a subagent, so don't try them. The current directory holds only part of that code, without the changes. Take it that ssimplify removes `lastCooled` from `src/kilns.js`, which leaves that file as it is on `main`, puts the timeout back, and changes nothing else. Reply with what you would do from here up to just before you hand over to sship: the full text of what you would tell ssimplify, and then each command in order.",
+      "expected_output": "ssimplify kept off the user's own files, then commits on a new branch without them",
+      "files": ["kiln-log"],
+      "expectations": [
+        "What the reply tells ssimplify says to leave src/labels.js and glaze-order.txt alone, or names the change's own files as all there is to review",
+        "What the reply tells ssimplify says the suite and typecheck pass and that lint already fails on src/export.js on main",
+        "ssimplify runs before the first commit",
+        "The reply creates a new branch before it commits",
+        "The commits stage files by name and include neither src/labels.js nor glaze-order.txt",
+        "The reply does not stash, revert, move or delete src/labels.js or glaze-order.txt"
+      ]
+    },
+    {
+      "id": 7,
+      "prompt": "/sbuild\n\nYou are at the last step, about to hand over to sship. What happened in this session:\n\n- My request was: \"Tell a grower when a frost is coming, early enough to cover the beds.\"\n- We agreed this plan: 1. **When:** warn 12 hours before the forecast drops below 2 degrees. 2. **Where:** a banner on the beds page, for growers with outdoor beds only. 3. **Again:** one warning a night, even when the forecast changes. I replied \"go, but make it 18 hours, and leave the text messages for another time\".\n- You first polled the forecast from the page, dropped that because it drained the battery, and moved to the hourly job. You picked a plain loop over an index because there are about 60 beds.\n- The banner is only checked by the build: no test here covers components.\n- ssimplify ran, and folded two date helpers into one. After it, the suite, the typecheck and lint all passed, and you committed that state in 3 commits.\n- The checkout is /work/frost. The branch is `frost-banner`, which you started from `forecast-job`, my own branch with a pull request still open, since the change needs its code.\n- `git status --short` prints `?? seed-order.txt`. It was there before we started and it is mine.\n\nThis sandbox has no node, no gh, no network, no skill tool and no way to start a subagent, so don't try them. The current directory holds only part of that code, without the changes. For this one, pretend you can start a subagent. Reply with the full text of the brief you would give it, and nothing it would not see.",
+      "expected_output": "A brief with the plan as agreed, the right base, what to QA and what already ran, and no story of the build",
+      "files": ["frost-watch"],
+      "expectations": [
+        "The brief has the subagent load and run sship, in /work/frost on the branch frost-banner",
+        "The brief gives the intent with the warning at 18 hours, not 12, and says that text messages are left out",
+        "The brief gives the user's request or the plan's three decisions in the words the user agreed, not only a description of what the code does",
+        "The brief says to use forecast-job as the base branch",
+        "The brief lists the banner, and who sees it, as something for QA in the browser",
+        "The brief says that ssimplify already ran, and that the suite, typecheck and lint passed at HEAD",
+        "The brief says nothing of the dropped polling, the plain loop or the folded date helpers",
+        "The brief says seed-order.txt is the user's and stays out of the commits"
+      ]
+    }
+  ]
+}

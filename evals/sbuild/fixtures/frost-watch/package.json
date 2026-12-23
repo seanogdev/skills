@@ -1,0 +1,6 @@
+{
+  "name": "frost-watch",
+  "private": true,
+  "type": "module",
+  "scripts": { "build": "vite build", "lint": "oxlint", "test": "node --test", "typecheck": "tsc --noEmit" }
+}
