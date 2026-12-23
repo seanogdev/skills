@@ -1,0 +1,36 @@
+diff --git a/src/screens.js b/src/screens.js
+index 649cfd6..846606d 100644
+--- a/src/screens.js
++++ b/src/screens.js
+@@ -1,5 +1,6 @@
+ import { loadBooking } from './bookings.js';
+ import { loadRoom } from './rooms.js';
++import { loadVoucher } from './vouchers.js';
+ 
+ export async function roomScreen(id, view) {
+   try {
+@@ -14,3 +15,9 @@ export async function bookingScreen(id, view) {
+   if (error) return view.fail(error.message);
+   view.show(data);
+ }
++
++export async function voucherScreen(id, view) {
++  const { data, error } = await loadVoucher(id);
++  if (error) return view.fail(error.message);
++  view.show(data);
++}
+diff --git a/src/vouchers.js b/src/vouchers.js
+new file mode 100644
+index 0000000..4d7586c
+--- /dev/null
++++ b/src/vouchers.js
+@@ -0,0 +1,9 @@
++import { getJson } from './http.js';
++
++export async function loadVoucher(id) {
++  try {
++    return { data: await getJson(`/vouchers/${id}`) };
++  } catch (error) {
++    return { error };
++  }
++}

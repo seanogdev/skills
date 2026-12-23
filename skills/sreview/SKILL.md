@@ -85,7 +85,7 @@ The bar:
 
 - The alternative must remove more than it adds. Weigh code, concepts and values to keep in sync on both sides, in the same units.
 - Name the existing code the fix follows, by file and line.
-- Where the codebase does it both ways, count the places and follow most of them. A change that takes the minority way, with no reason given in the change, its description or a repo doc, is a finding: state the majority way as the fix outright, without making it depend on a reason you can only guess at, which the author can answer with. Only an even split is taste.
+- Where the codebase does it both ways, follow most places. A minority-way change with no stated reason is a finding: give the majority way as the fix outright, not conditional on a reason you'd have to guess. Only an even split is taste.
 - Skip what a linter, formatter or type checker in this repo already enforces.
 
 ### Behaviour lens
@@ -142,7 +142,7 @@ Signs of a test that does not earn its place:
 - **Duplicate.** An existing test already covers the same behaviour at the same level. Name it.
 - **Unreadable.** A reader cannot tell from the name and body which rule it checks: long setup that hides the one value that matters, magic numbers, several behaviours in one test.
 
-Missing tests, only where the repo already tests code of this kind (setting up test infrastructure is not this change's job):
+Missing tests, only where the repo already tests code of this kind:
 
 - New behaviour with no test that would go red without it.
 - A bug fix with no test that reproduces the bug.

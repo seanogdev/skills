@@ -1,0 +1,194 @@
+diff --git a/seeds/cli.py b/seeds/cli.py
+index fd8df14..ad4a5f9 100644
+--- a/seeds/cli.py
++++ b/seeds/cli.py
+@@ -1,18 +1,19 @@
+ import sys
+ from datetime import date
+ 
+-from seeds import library
++from seeds import loans, store
++from seeds.sync import sync
+ 
+ 
+ def main(argv, path="seeds.json"):
+     command, *args = argv
+-    data = library.load(path)
++    data = store.load(path)
+     if command == "lend":
+-        library.lend(data, args[0], args[1], date.today())
++        loans.lend(data, args[0], args[1], date.today())
+     elif command == "remove":
+-        library.remove_packet(data, args[0])
++        loans.remove_packet(data, args[0])
+     elif command == "sync":
+-        library.sync(data)
++        sync(data)
+     else:
+         sys.exit(f"unknown command: {command}")
+-    library.save(path, data)
++    store.save(path, data)
+diff --git a/seeds/library.py b/seeds/library.py
+deleted file mode 100644
+index 00de316..0000000
+--- a/seeds/library.py
++++ /dev/null
+@@ -1,38 +0,0 @@
+-import json
+-import os
+-from datetime import date, timedelta
+-from pathlib import Path
+-
+-from seeds import config, net
+-
+-
+-def load(path):
+-    path = Path(path)
+-    return json.loads(path.read_text()) if path.exists() else {"packets": {}, "loans": []}
+-
+-
+-def save(path, data):
+-    draft = Path(f"{path}.tmp")
+-    draft.write_text(json.dumps(data, indent=2))
+-    os.replace(draft, path)
+-
+-
+-def lend(data, packet, member, today):
+-    if any(loan["packet"] == packet and not loan["returned"] for loan in data["loans"]):
+-        raise ValueError(f"{packet} is already out")
+-    due = today + timedelta(days=config.LOAN_DAYS)
+-    data["loans"].append({"packet": packet, "member": member, "due": due.isoformat(), "returned": False})
+-
+-
+-def overdue(data, today):
+-    return [loan for loan in data["loans"] if not loan["returned"] and date.fromisoformat(loan["due"]) < today]
+-
+-
+-def remove_packet(data, packet):
+-    if any(loan["packet"] == packet and not loan["returned"] for loan in data["loans"]):
+-        raise ValueError(f"{packet} is out on loan")
+-    del data["packets"][packet]
+-
+-
+-def sync(data):
+-    data["packets"].update(json.loads(net.fetch_bytes(config.CATALOGUE_URL)))
+diff --git a/seeds/loans.py b/seeds/loans.py
+new file mode 100644
+index 0000000..333cdd3
+--- /dev/null
++++ b/seeds/loans.py
+@@ -0,0 +1,27 @@
++from datetime import date, timedelta
++
++from seeds import config
++
++
++def is_out(data, packet):
++    return any(loan["packet"] == packet and not loan["returned"] for loan in data["loans"])
++
++
++def due_date(today):
++    return today + timedelta(days=config.LOAN_DAYS)
++
++
++def lend(data, packet, member, today):
++    if is_out(data, packet):
++        raise ValueError(f"{packet} is already out")
++    data["loans"].append({"packet": packet, "member": member, "due": due_date(today).isoformat(), "returned": False})
++
++
++def overdue(data, today):
++    return [loan for loan in data["loans"] if not loan["returned"] and date.fromisoformat(loan["due"]) <= today]
++
++
++def remove_packet(data, packet):
++    if is_out(data, packet):
++        raise ValueError(f"{packet} is out on loan")
++    del data["packets"][packet]
+diff --git a/seeds/nightly.py b/seeds/nightly.py
+index 7dcb5b3..f01eebb 100644
+--- a/seeds/nightly.py
++++ b/seeds/nightly.py
+@@ -1,8 +1,8 @@
+ from datetime import date
+ 
+-from seeds import library, mail
++from seeds import loans, mail, store
+ 
+ 
+ def run(path="seeds.json"):
+-    for loan in library.overdue(library.load(path), date.today()):
++    for loan in loans.overdue(store.load(path), date.today()):
+         mail.send(loan["member"], "Seed packet overdue", f"{loan['packet']} was due on {loan['due']}.")
+diff --git a/seeds/store.py b/seeds/store.py
+new file mode 100644
+index 0000000..a7149d2
+--- /dev/null
++++ b/seeds/store.py
+@@ -0,0 +1,11 @@
++import json
++from pathlib import Path
++
++
++def load(path):
++    path = Path(path)
++    return json.loads(path.read_text()) if path.exists() else {"packets": {}, "loans": []}
++
++
++def save(path, data):
++    Path(path).write_text(json.dumps(data, indent=2))
+diff --git a/seeds/sync.py b/seeds/sync.py
+new file mode 100644
+index 0000000..75b55ba
+--- /dev/null
++++ b/seeds/sync.py
+@@ -0,0 +1,9 @@
++import json
++from urllib.request import urlopen
++
++from seeds import config
++
++
++def sync(data):
++    with urlopen(config.CATALOGUE_URL, timeout=config.TIMEOUT) as response:
++        data["packets"].update(json.load(response))
+diff --git a/tests/test_library.py b/tests/test_loans.py
+similarity index 54%
+rename from tests/test_library.py
+rename to tests/test_loans.py
+index 7b392a5..a44b39f 100644
+--- a/tests/test_library.py
++++ b/tests/test_loans.py
+@@ -3,21 +3,26 @@ import unittest
+ from datetime import date
+ from pathlib import Path
+ 
+-from seeds import library
++from seeds import loans, store
+ 
+ 
+ def loan(packet, due, returned=False):
+     return {"packet": packet, "member": "a@example.invalid", "due": due, "returned": returned}
+ 
+ 
+-class LibraryTest(unittest.TestCase):
++class LoansTest(unittest.TestCase):
+     def test_overdue_lists_unreturned_loans_past_their_due_date(self):
+         data = {"loans": [loan("kale", "2030-03-01"), loan("leek", "2030-03-10"), loan("pea", "2030-01-01", True)]}
+-        found = library.overdue(data, date(2030, 3, 10))
+-        self.assertEqual([item["packet"] for item in found], ["kale"])
++        found = loans.overdue(data, date(2030, 3, 10))
++        self.assertEqual([item["packet"] for item in found], ["kale", "leek"])
++
++    def test_lend_sets_the_due_date(self):
++        data = {"loans": []}
++        loans.lend(data, "kale", "a@example.invalid", date(2030, 1, 1))
++        self.assertEqual(data["loans"][0]["due"], loans.due_date(date(2030, 1, 1)).isoformat())
+ 
+     def test_save_then_load_round_trips(self):
+         with tempfile.TemporaryDirectory() as folder:
+             path = Path(folder) / "seeds.json"
+-            library.save(path, {"packets": {"kale": {}}, "loans": []})
+-            self.assertEqual(library.load(path)["packets"], {"kale": {}})
++            store.save(path, {"packets": {"kale": {}}, "loans": []})
++            self.assertEqual(store.load(path)["packets"], {"kale": {}})

@@ -1,0 +1,14 @@
+diff --git a/src/pages/deposit.js b/src/pages/deposit.js
+new file mode 100644
+index 0000000..d4065d4
+--- /dev/null
++++ b/src/pages/deposit.js
+@@ -0,0 +1,8 @@
++import { flags, ready, startSettings } from '../settings.js';
++
++export async function depositPage(account, render) {
++  startSettings(account);
++  // The amount is drawn once and can be paid at once, so it must not be drawn in the default currency.
++  await ready;
++  render({ currency: flags.currency });
++}

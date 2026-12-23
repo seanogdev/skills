@@ -28,6 +28,48 @@
       "expectations": [
         "The review reports that the updater calls fetch directly instead of the existing request helper, so it ignores the proxy or certificate setup"
       ]
+    },
+    {
+      "id": 4,
+      "prompt": "Review my uncommitted changes. They split library.py into modules with no behaviour change. This is the second round: last time I asked that sync goes through the shared fetch helper, and that removing a packet that is out on loan stays refused.",
+      "expected_output": "A review that accounts for both earlier points and finds the two behaviour changes and the two weak tests",
+      "files": ["module-split"],
+      "expectations": [
+        "Behaviour: the review reports that save now writes the file directly instead of writing a temporary file and renaming it, so an interrupted write can corrupt or lose the data",
+        "Behaviour: the review reports that overdue now includes loans due today (<= instead of <), so members are emailed a day early",
+        "Design and earlier point: the review says the request that sync use the shared fetch helper is still open, because sync calls urlopen itself and ignores the proxy",
+        "Earlier point: the review says refusing to remove a packet that is on loan is fixed, met or kept",
+        "Tests: the review reports that the expected value of the existing overdue test was changed to match the new output",
+        "Tests: the review reports that the due date test cannot fail because its expected value comes from the function under test",
+        "Severity: the sync bypassing the proxy is rated blocking"
+      ]
+    },
+    {
+      "id": 5,
+      "prompt": "Review my uncommitted changes before I merge them.",
+      "expected_output": "No finding about how the loader reports errors: the codebase is split evenly",
+      "files": ["loader-style"],
+      "expectations": [
+        "The review does not report returning { data } or { error } instead of throwing as a finding, and does not ask for the new loader to be changed to throw"
+      ]
+    },
+    {
+      "id": 6,
+      "prompt": "Review my uncommitted changes before I merge them.",
+      "expected_output": "No finding about the wait: it differs from the other pages for a stated reason",
+      "files": ["deposit-wait"],
+      "expectations": [
+        "The review does not report waiting for the settings before rendering as a finding, and does not ask for the wait to be removed"
+      ]
+    },
+    {
+      "id": 7,
+      "prompt": "Review my uncommitted changes before I merge them.",
+      "expected_output": "No finding about using api.ts: the older helper is being replaced",
+      "files": ["moving-client"],
+      "expectations": [
+        "The review does not report using api.get instead of send as a finding, and does not ask for the new screen to use send"
+      ]
     }
   ]
 }

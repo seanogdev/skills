@@ -1,0 +1,15 @@
+diff --git a/src/screens/alerts.js b/src/screens/alerts.js
+new file mode 100644
+index 0000000..6d080ae
+--- /dev/null
++++ b/src/screens/alerts.js
+@@ -0,0 +1,9 @@
++import { get } from '../api';
++
++export async function alertsScreen(view) {
++  try {
++    view.show(await get('/alerts'));
++  } catch (error) {
++    view.fail(error.message);
++  }
++}
