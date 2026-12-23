@@ -1,7 +1,7 @@
 /* eslint-disable import/no-relative-parent-imports -- tests live outside the skill folder */
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
@@ -213,6 +213,23 @@ test('prune.ts takes a branch for pushed by its upstream only when that is on a 
     const gone = execFileSync('node', prune, { cwd: dir, encoding: 'utf8', env: gh.env });
     assert.match(gone, /every commit is on origin\/parent/u);
     assert.match(gone, /deleted branch: child/u);
+  } finally {
+    gh.cleanup();
+    rmSync(root, { force: true, recursive: true });
+  }
+});
+
+test('prune.ts keeps a worktree whose status git cannot read', () => {
+  const root = mkdtempSync(path.join(tmpdir(), 'prune-'));
+  const gh = fakeGh([{ code: 1, match: ['auth', 'status'] }]);
+  try {
+    const dir = repo(root, 'one', []);
+    const tree = path.join(root, 'tree');
+    git(dir, 'worktree', 'add', '-q', '-b', 'old', tree);
+    writeFileSync(path.join(dir, '.git/worktrees/tree/index'), 'broken');
+    const out = execFileSync('node', [PRUNE, '--branch', 'old'], { cwd: dir, encoding: 'utf8', env: gh.env });
+    assert.match(out, /Skipped[\s\S]*old — worktree has uncommitted changes, or git cannot read it/u);
+    assert.ok(existsSync(path.join(tree, 'a.txt')));
   } finally {
     gh.cleanup();
     rmSync(root, { force: true, recursive: true });

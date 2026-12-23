@@ -2,6 +2,7 @@
 
 import { execFile, spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
+import { existsSync } from 'node:fs';
 import { homedir } from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
@@ -101,6 +102,12 @@ function run(cmd: string, args: string[]): { ok: boolean; out: string } {
 
 function git(...args: string[]): { ok: boolean; out: string } {
   return run('git', args);
+}
+
+// A failed status says nothing about the work in the folder, so it counts as uncommitted changes.
+function isDirty(dir: string): boolean {
+  const status = git('-C', dir, 'status', '--porcelain');
+  return existsSync(dir) && (!status.ok || status.out !== '');
 }
 
 function gitLive(...args: string[]): boolean {
@@ -273,14 +280,14 @@ function plan(branch: string, pr: PullRequest | undefined): void {
   }
   const worktree = worktrees.get(branch);
   if (worktree && worktree !== root) {
-    if (git('-C', worktree, 'status', '--porcelain').out && !forceDirty) {
-      skip.push(`${branch} — worktree has uncommitted changes (${worktree})`);
+    if (isDirty(worktree) && !forceDirty) {
+      skip.push(`${branch} — worktree has uncommitted changes, or git cannot read it (${worktree})`);
       return;
     }
     removeWorktrees.push(worktree);
   }
   if (branch === checkedOut) {
-    if (git('status', '--porcelain').out && !forceDirty) {
+    if (isDirty(root) && !forceDirty) {
       skip.push(`${branch} — main checkout has uncommitted changes (${root})`);
       return;
     }
