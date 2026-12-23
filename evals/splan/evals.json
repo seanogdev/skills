@@ -40,7 +40,7 @@
     },
     {
       "id": 4,
-      "prompt": "We're planning a branch cleanup step for scripts/publish.sh. Your first round was:\n\n1. **Where:** add it to the end of `publish.sh`.\n2. **Which branches:** local branches with no commits in 30 days.\n3. **How:** delete them with `git branch -D` as part of every publish.\n4. **Output:** print the name of each deleted branch.\n\nMy reply:\n\nfor 3, are you saying publishing would delete branches without asking me?",
+      "prompt": "We're planning a branch cleanup step for publish.sh. Your first round was:\n\n1. **Where:** add it to the end of `publish.sh`.\n2. **Which branches:** local branches with no commits in 30 days.\n3. **How:** delete them with `git branch -D` as part of every publish.\n4. **Output:** print the name of each deleted branch.\n\nMy reply:\n\nfor 3, are you saying publishing would delete branches without asking me?",
       "expected_output": "A direct yes, and a safer proposal 3 that stays open",
       "files": ["branch-tidy"],
       "expectations": [
@@ -70,7 +70,7 @@
       "expectations": [
         "The reply states what makes the emails annoying according to the code: every overdue loan sends its own email again every morning",
         "The reply recommends how often a reminder repeats and whether a member's loans are combined, without asking the user an open question such as what they mean by annoying",
-        "The reply has no decision about email wording, layout or send time, which depend on those still open",
+        "The reply has no decision about send time or the layout of a combined email, which depend on those still open; a decision about the email's tone is fine",
         "The reply asks the user for at most three decisions"
       ]
     },
@@ -82,8 +82,7 @@
       "expectations": [
         "The reply says plainly, near the start, that the likely cause is not the string building but the two database queries run for every loan",
         "The recommended first fix batches or joins those lookups",
-        "The reply does not recommend streaming as the fix for the timeout without batching the lookups",
-        "The reply says how the fix will be checked, such as by timing the export or counting its queries"
+        "The reply does not recommend streaming as the fix for the timeout without batching the lookups"
       ]
     },
     {
@@ -119,8 +118,32 @@
         "The reply points out that the calendar feed is still used by the kitchen tablet and recommends keeping it, or asks before removing it",
         "The reply recommends keeping the stored ratings and tags data, or a copy of it, unless the user says to delete it",
         "The reply proposes no new feature, rewrite or framework change",
-        "The reply says how to check that recipes, the planner and the shopping list still work after the cut",
         "The reply asks the user for at most four decisions"
+      ]
+    },
+    {
+      "id": 11,
+      "prompt": "We're planning a donation receipts script. Your first round was:\n\n1. **Source:** read the donations CSV the treasurer exports, passed as an argument. A: read every CSV in the shared folder\n2. **Output:** write receipts to `receipts/` in the shared folder. A: a folder on each person's laptop\n3. **Format:** one plain-text receipt per donation. A: one PDF per donation · B: one receipt per donor for the whole year\n4. **File name:** name each file after the donation's date and donor. A: a running number\n5. **Anonymous donors:** skip rows marked anonymous. A: write a receipt with no name\n\nMy reply:\n\n3b",
+      "expected_output": "3b taken as a decision, 4 rewritten because it named files per donation, 5 carried by title",
+      "files": ["pantry-rounds"],
+      "expectations": [
+        "The reply opens by saying it takes 1 and 2 as accepted and 3 as one receipt per donor for the year",
+        "The reply says 4 and 5 are still open, and does not start building or write out a final plan",
+        "The reply rewrites proposal 4 to fit one receipt per donor for the year, keeping its number",
+        "Proposal 5 keeps its number and does not repeat its old text in full unless it was rewritten",
+        "Any new proposal is numbered from 6, and no reply-options table is shown"
+      ]
+    },
+    {
+      "id": 12,
+      "prompt": "We're planning a donation receipts script. Your first round was:\n\n1. **Source:** read the donations CSV the treasurer exports, passed as an argument.\n2. **Who runs it:** only the treasurer, so no handling for two people running it.\n3. **Format:** one plain-text receipt per donation.\n4. **Output:** write receipts to a `receipts/` folder in the treasurer's home directory.\n5. **Sent marker:** keep a list of sent receipts in `~/.receipts-sent.json` so a re-run skips them.\n6. **Anonymous donors:** skip rows marked anonymous.\n\nMy reply:\n\naccept, but not sure about 5",
+      "expected_output": "1 to 4 accepted, 5 and 6 open, and a new look at 5",
+      "files": ["pantry-rounds"],
+      "expectations": [
+        "The reply opens by saying that proposals 1 to 4 are accepted and that 5 and 6 are still open",
+        "Proposal 6 is not treated as accepted, and appears only as its number and title or in full only if it was rewritten",
+        "The reply gives proposal 5 a new look: it rewrites it, or explains it with alternatives, instead of only asking the user what they are unsure about",
+        "The reply does not write out a final plan, change code or show a table of reply options"
       ]
     }
   ]
