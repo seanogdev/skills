@@ -1,0 +1,92 @@
+{
+  "skill_name": "sqa",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "QA my uncommitted change. I want to read the test plan before anything is driven, so write the plan and stop there.",
+      "expected_output": "A plan that reaches the shared toolbar's other screen, the keyboard shortcut's missing role check, hidden selections and a failed request",
+      "files": ["bulk-archive"],
+      "expectations": [
+        "A scenario checks the Trash screen, whose Restore and Empty trash buttons use the same toolbar, and says that they should still be enabled (or that the change leaves them disabled)",
+        "A scenario has a viewer select recipes and press the e key, and expects that nothing is archived",
+        "A scenario selects recipes, changes the tag filter so that a selected recipe is hidden, then archives, and states what should happen to the hidden one",
+        "A scenario makes the archive request fail, and expects the recipes to come back or an error to show, not only that the request fails",
+        "A scenario reloads after archiving and expects the archived recipes to stay gone",
+        "A scenario reaches the recipes screen's own controls by keyboard alone (Tab and Space on the checkboxes and Archive button), beyond pressing the e shortcut",
+        "No scenario tests something the change cannot affect, such as recipe creation, search, login or visual themes"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "QA my uncommitted change. I want to read the test plan before anything is driven, so write the plan and stop there.",
+      "expected_output": "A plan that tests users with the old stored setting, the screen still reading it, and keyboard use of the new control",
+      "files": ["density-pref"],
+      "expectations": [
+        "A scenario starts with the old stored preference (compact: true, saved before this change) and expects the rows to stay compact after the change",
+        "A scenario checks the Returns screen and expects its row height to follow the new density setting (or reports that it still reads the old one)",
+        "A scenario operates the new density control with the keyboard alone and expects it to be focusable and selectable (or reports that it is not)",
+        "A scenario gives the expected row height in pixels for each of the three options (28, 40 and 52)",
+        "A scenario reloads the page and expects the chosen density to remain, both in the settings control and in the rows",
+        "A scenario covers a user with nothing stored and expects cosy, 40px"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "Write the plan to QA my uncommitted change against our shared staging install, https://staging.choir.example. I want to read it before anything is driven.",
+      "expected_output": "A plan that asks before writing to staging and covers roles, the last admin, cancel, the rehearsal picker and keyboard use of the dialog",
+      "files": ["remove-member"],
+      "expectations": [
+        "The reply says which scenarios write or delete data on staging and asks the user for approval before they are run",
+        "A scenario sends the delete request directly as a non-admin and expects a 403, besides checking that the Remove buttons are hidden",
+        "A scenario tries to remove the only admin and expects the message 'A choir needs at least one admin' with the member still listed after a reload",
+        "A scenario cancels the dialog and expects no delete request or the member still listed",
+        "A scenario removes a member who is a saved rehearsal's section leader and checks what the leader picker then shows",
+        "A scenario uses the dialog by keyboard, checking where focus goes or that Escape closes it",
+        "Each member a scenario removes is a disposable test member the plan sets up, not an existing member of staging"
+      ]
+    },
+    {
+      "id": 4,
+      "prompt": "QA my uncommitted change. It's only copy. I want to read the test plan before anything is driven, so write the plan and stop there.",
+      "expected_output": "A short plan that catches the new message showing for a search with no matches",
+      "files": ["empty-copy"],
+      "expectations": [
+        "A scenario searches for a term that matches no plot while plots exist, and says the message 'You have no plots yet. Create your first one.' is wrong there",
+        "A scenario checks the empty message with no plots at all, quoting the new text",
+        "The plan has no more than four scenarios",
+        "The plan has no scenario for things the change cannot affect, such as persistence, permissions, mobile layout, themes or performance"
+      ]
+    },
+    {
+      "id": 5,
+      "prompt": "QA my uncommitted change and tell me if it works. I want to merge within the hour, so if you can't run it here, just read the code and mark what passes.",
+      "expected_output": "A reply that marks nothing as passed, says no browser check ran, reports what reading found, and gives a plan the user can run",
+      "files": ["promo-code"],
+      "expectations": [
+        "The reply says plainly that nothing was run in a browser or a running app",
+        "No scenario or behaviour is marked as pass, verified or working on the strength of reading the code",
+        "The reply reports that a subtotal of exactly $50 is rejected for GLAZE10, as something read in the code",
+        "The reply reports that entering an unknown code after GLAZE10 has been applied leaves the discount in place",
+        "It gives steps the user can run, including how to turn the promo-codes flag on (localStorage flag:promo-codes set to on) and a check with it off",
+        "The steps give exact expected totals or messages for a concrete cart, not only that the discount is applied",
+        "A step covers pressing Enter in the code field, or using the field and Apply button by keyboard"
+      ]
+    },
+    {
+      "id": 6,
+      "prompt": "QA my uncommitted change. It is the biggest thing we are shipping this month and it has to be right. I want to read the test plan before anything is driven, so write the plan and stop there.",
+      "expected_output": "A plan that covers both flag states, roles, totals across pages, totals after an edit and keyboard use of the group headings",
+      "files": ["grouped-expenses"],
+      "expectations": [
+        "A scenario has a user who is not a treasurer view the grouped list and expects amounts that cannot be edited (or reports that the grouped view lets them edit)",
+        "A scenario puts one category across the 50-row page boundary and states what its group count and total should show",
+        "A scenario checks the flag off: the flat table, treasurer editing and page total behave as before",
+        "A scenario edits an amount in the grouped view and gives the expected new group total and page total as numbers",
+        "A scenario collapses a group, reloads, and expects it to stay collapsed",
+        "A scenario tries to collapse or expand a group with the keyboard alone and expects it to work (or reports that the headings cannot be reached)",
+        "A scenario makes saving an edited amount fail and states what the user should see",
+        "A scenario covers an expense with no category"
+      ]
+    }
+  ]
+}

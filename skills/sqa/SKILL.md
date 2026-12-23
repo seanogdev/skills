@@ -40,12 +40,12 @@ Write the test plan before driving anything. Each scenario has:
 
 - **Setup**: the data, account, flag and viewport it needs, concrete enough that a stranger could run it.
 - **Steps**: the user's path, through the UI the user touches.
-- **Expected**: the observable result, and the side effect that proves it stuck.
+- **Expected**: the exact observable result (text, count or total), and the side effect that proves it stuck.
 - **Calls**: how the browser drives it, as the fewest calls your browser tool allows: a `batch` with `agent-browser`, one script with a tool that runs code. Take selectors from the source, such as visible text, labels, roles and test ids, so a step needs no snapshot to find its target. Mark the points where the next step depends on what the page shows; only those get a page read of their own.
 
-Cover the success, cancel, error, empty and persistence paths the surface can reach, and every variant behind a flag, setting or other gate. Low-risk areas get the happy path and one edge; high-risk areas get every path.
+Cover the success, cancel, error, empty and persistence paths the surface can reach, and every variant behind a flag, setting or other gate. Each control whose behaviour the change adds or alters gets a keyboard-only scenario, including where focus lands. Low-risk areas get the happy path and one edge; high-risk areas get every path.
 
-A missing precondition is setup, not a block. Plan to create the missing data (the records the state needs and the links between them); turn a flag on through the app's own override mechanism, or a gate through its setting, and put it back after; reach a mode or variant no screen uses through whatever renders it (a playground route, a story, a setting). When none of those reaches the path, make a temporary code change in the checkout under test that forces it: hardcode the flag, stub the response, skip the guard. Never commit it, undo exactly your own edit afterwards (not a checkout of the file, which loses the user's uncommitted work), and name in the report each scenario that ran on changed code. A scenario is **blocked** only when its path stays out of reach after that setup, for example when it needs credentials only the user has or code in an app that is not running. A blocked scenario names the setup tried, and the plan covers the closest real path instead.
+A missing precondition is setup, not a block. Plan to create the missing data (the records the state needs and the links between them); turn a flag on through the app's own override mechanism, or a gate through its setting, and put it back after; reach a mode or variant no screen uses through whatever renders it (a playground route, a story, a setting). When none of those reaches the path, make a temporary code change in the checkout under test that forces it: hardcode the flag, stub the response, skip the guard. Never commit it, undo exactly your own edit afterwards (not a checkout of the file, which loses the user's uncommitted work), and name in the report each scenario that ran on changed code. A scenario is **blocked** only when its path stays out of reach after that setup, for example when it needs credentials only the user has or code in an app that is not running. A blocked scenario names the setup tried, and the plan covers the closest real path instead. A path that can't run here still gets a scenario, marked not run.
 
 Create, change and delete data freely only on a local or test install whose data is disposable. On any other install, list the scenarios that write data and ask the user before running them.
 
@@ -62,7 +62,7 @@ Phase 2 is done when every part of the surface maps to a scenario or a named rea
 
 ## Phase 4: Drive
 
-Use the first browser tool you have: the `agent-browser` CLI (read `references/agent-browser.md` first), then any browser tool your harness offers (a Playwright or Chrome DevTools MCP). If you have none, skip the browser and say in the report that the browser check didn't run and that installing a browser tool would let it.
+Use the first browser tool you have: the `agent-browser` CLI (read `references/agent-browser.md` first), then any browser tool your harness offers (a Playwright or Chrome DevTools MCP). If you have none, or no app to run, report why and what would let it, and give each scenario's steps marked **not run**. Reading code is never a pass, even if asked.
 
 Every browser call is a turn that re-reads the whole context, and every image you view stays in it. Drive each scenario in as few calls as you can: one call for its steps, checks and screenshots, with a lone page read only where the next step depends on what the page shows. Check a step through text (a snapshot, the page text, a script) while you drive. Crop each screenshot to the element under test. Once a scenario's call returns, view each of its screenshots once and write one line on what it shows. After each call or driver, run `git status --short` in the checkout, and move into `$DIR` any file the run left there.
 
@@ -94,7 +94,7 @@ Judge each scenario by its driver's lines on its screenshots against the plan's 
 
 1. A heading that names the target.
 2. **Verdict**: one paragraph saying whether it works, and the worst finding.
-3. A table: scenario, result (pass, fail, flaky, blocked), evidence file.
+3. A table: scenario, result (pass, fail, flaky, blocked, not run), evidence file.
 4. **Findings**: each with its steps to reproduce, expected and actual, and its evidence.
 5. **Not verified**: every path not tested, why, and the setup tried. A gap goes here, in words, never left out.
 

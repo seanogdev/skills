@@ -1,0 +1,52 @@
+diff --git a/src/grouped.js b/src/grouped.js
+new file mode 100644
+index 0000000..67ab8a3
+--- /dev/null
++++ b/src/grouped.js
+@@ -0,0 +1,25 @@
++import { money } from './money.js';
++
++const load = () => JSON.parse(localStorage.getItem('collapsed') ?? '[]');
++
++export function grouped(root, rows, user) {
++  const groups = Map.groupBy(rows, (e) => e.category);
++  const collapsed = load();
++  root.innerHTML = [...groups]
++    .map(([name, items]) => {
++      const sum = items.reduce((s, e) => s + e.amount, 0);
++      const body = collapsed.includes(name)
++        ? ''
++        : `<table>${items.map((e) => `<tr><td>${e.label}</td><td><input type="number" step="0.01" data-id="${e.id}" value="${e.amount}"></td></tr>`).join('')}</table>`;
++      return `<section><h2 data-group="${name}">${name} (${items.length}) ${money(sum)}</h2>${body}</section>`;
++    })
++    .join('');
++  for (const heading of root.querySelectorAll('h2')) {
++    heading.onclick = () => {
++      const name = heading.dataset.group;
++      const next = load().includes(name) ? load().filter((g) => g !== name) : [...load(), name];
++      localStorage.setItem('collapsed', JSON.stringify(next));
++      grouped(root, rows, user);
++    };
++  }
++}
+diff --git a/src/screens/expenses.js b/src/screens/expenses.js
+index ceded36..d26529f 100644
+--- a/src/screens/expenses.js
++++ b/src/screens/expenses.js
+@@ -1,11 +1,15 @@
+ import { listExpenses, saveAmount } from '../api.js';
++import { flag } from '../flags.js';
++import { grouped } from '../grouped.js';
+ import { money } from '../money.js';
+ import { row } from '../row.js';
+ 
+ export async function expensesScreen(root, user, page = 1) {
+   const { rows, total } = await listExpenses(page);
+   const sum = rows.reduce((s, e) => s + e.amount, 0);
+-  root.innerHTML = `<table>${rows.map((e) => row(e, user)).join('')}</table><p>Page total: ${money(sum)}</p><button id="next" ${page * 50 >= total ? 'disabled' : ''}>Next</button>`;
++  const byCategory = flag('group-expenses');
++  root.innerHTML = `${byCategory ? '<div id="groups"></div>' : `<table>${rows.map((e) => row(e, user)).join('')}</table>`}<p>Page total: ${money(sum)}</p><button id="next" ${page * 50 >= total ? 'disabled' : ''}>Next</button>`;
++  if (byCategory) grouped(root.querySelector('#groups'), rows, user);
+   for (const input of root.querySelectorAll('input[data-id]')) {
+     input.onchange = async () => {
+       await saveAmount(Number(input.dataset.id), Number(input.value));

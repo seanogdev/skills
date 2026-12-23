@@ -1,0 +1,1 @@
+{ "name": "kiln-shop", "type": "module", "scripts": { "dev": "vite" } }

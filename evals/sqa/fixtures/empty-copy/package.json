@@ -1,0 +1,1 @@
+{ "name": "plot-planner", "type": "module", "scripts": { "dev": "vite" } }

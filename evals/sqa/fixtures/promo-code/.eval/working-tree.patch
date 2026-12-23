@@ -1,0 +1,24 @@
+diff --git a/src/checkout.js b/src/checkout.js
+index 3f9bedd..b231e74 100644
+--- a/src/checkout.js
++++ b/src/checkout.js
+@@ -1,4 +1,17 @@
+-export function checkout(root, cart) {
++import { flag } from './flags.js';
++import { promos } from './promos.js';
++
++export function checkout(root, cart, state = {}) {
+   const subtotal = cart.reduce((sum, item) => sum + item.price * item.quantity, 0);
+-  root.innerHTML = `<p>Total: $${subtotal.toFixed(2)}</p><button id="pay">Pay</button>`;
++  const discount = state.promo ? (subtotal * state.promo.percent) / 100 : 0;
++  const field = flag('promo-codes') ? `<input id="code" placeholder="Promo code"><button id="apply">Apply</button><p role="status">${state.message ?? ''}</p>` : '';
++  root.innerHTML = `${field}<p>Total: $${(subtotal - discount).toFixed(2)}</p><button id="pay">Pay</button>`;
++  root.querySelector('#apply')?.addEventListener('click', () => {
++    const code = root.querySelector('#code').value.trim().toUpperCase();
++    const promo = promos.find((p) => p.code === code);
++    if (!promo) return checkout(root, cart, { ...state, message: 'Unknown code' });
++    if (new Date(promo.expires) < new Date()) return checkout(root, cart, { message: 'This code has expired' });
++    if (subtotal <= promo.minimum) return checkout(root, cart, { message: `Spend $${promo.minimum} to use this code` });
++    checkout(root, cart, { promo, message: `${promo.percent}% off applied` });
++  });
+ }

@@ -1,0 +1,51 @@
+diff --git a/src/screens/members.js b/src/screens/members.js
+index 0ed847b..c3829e1 100644
+--- a/src/screens/members.js
++++ b/src/screens/members.js
+@@ -2,5 +2,27 @@ import { request } from '../api.js';
+ 
+ export async function membersScreen(root, me) {
+   const members = await request('GET', '/members');
+-  root.innerHTML = `<ul>${members.map((m) => `<li>${m.name} <em>${m.role}</em></li>`).join('')}</ul>`;
++  const admin = me.role === 'admin';
++  root.innerHTML = `<p class="error" hidden></p><ul>${members.map((m) => `<li>${m.name} <em>${m.role}</em>${admin ? ` <button data-id="${m.id}">Remove</button>` : ''}</li>`).join('')}</ul><dialog><p></p><button value="cancel">Cancel</button><button value="ok">Remove</button></dialog>`;
++  const dialog = root.querySelector('dialog');
++  for (const button of root.querySelectorAll('li button')) {
++    button.onclick = () => {
++      const member = members.find((m) => m.id === Number(button.dataset.id));
++      dialog.querySelector('p').textContent = `Remove ${member.name}?`;
++      dialog.show();
++      dialog.onclick = async (e) => {
++        if (!e.target.value) return;
++        dialog.close();
++        if (e.target.value !== 'ok') return;
++        try {
++          await request('DELETE', `/members/${member.id}`);
++          await membersScreen(root, me);
++        } catch (error) {
++          const banner = root.querySelector('.error');
++          banner.textContent = error.message;
++          banner.hidden = false;
++        }
++      };
++    };
++  }
+ }
+diff --git a/src/server/members.js b/src/server/members.js
+index eb7d929..64b4597 100644
+--- a/src/server/members.js
++++ b/src/server/members.js
+@@ -1,3 +1,13 @@
+ export function registerMembers(app, db) {
+   app.get('/members', (req, res) => res.json(db.members.filter((m) => !m.removedAt)));
++
++  app.delete('/members/:id', (req, res) => {
++    if (req.user.role !== 'admin') return res.status(403).json({ message: 'Only admins can remove members' });
++    const member = db.members.find((m) => m.id === Number(req.params.id));
++    if (!member) return res.status(404).json({ message: 'No such member' });
++    const admins = db.members.filter((m) => m.role === 'admin' && !m.removedAt);
++    if (member.role === 'admin' && admins.length === 1) return res.status(409).json({ message: 'A choir needs at least one admin' });
++    member.removedAt = new Date().toISOString();
++    res.json(member);
++  });
+ }

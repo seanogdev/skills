@@ -1,0 +1,35 @@
+diff --git a/src/screens/parcels.js b/src/screens/parcels.js
+index 8c2d36e..79e3124 100644
+--- a/src/screens/parcels.js
++++ b/src/screens/parcels.js
+@@ -1,6 +1,8 @@
+ import { load } from '../prefs.js';
+ 
++const HEIGHTS = { compact: 28, cosy: 40, roomy: 52 };
++
+ export function parcelsScreen(root, parcels) {
+-  const height = load().compact ? 28 : 40;
++  const height = HEIGHTS[load().density ?? 'cosy'];
+   root.innerHTML = `<table>${parcels.map((p) => `<tr style="height:${height}px"><td>${p.code}</td></tr>`).join('')}</table>`;
+ }
+diff --git a/src/screens/settings.js b/src/screens/settings.js
+index 4eb3242..48f0a65 100644
+--- a/src/screens/settings.js
++++ b/src/screens/settings.js
+@@ -1,6 +1,14 @@
+ import { load, save } from '../prefs.js';
+ 
++const OPTIONS = ['compact', 'cosy', 'roomy'];
++
+ export function settingsScreen(root) {
+-  root.innerHTML = `<h1>Display</h1><label><input type="checkbox" id="compact" ${load().compact ? 'checked' : ''}> Compact rows</label>`;
+-  root.querySelector('#compact').onchange = (e) => save({ ...load(), compact: e.target.checked });
++  const current = load().density ?? 'cosy';
++  root.innerHTML = `<h1>Display</h1><div class="segmented">${OPTIONS.map((o) => `<div class="segment ${o === current ? 'on' : ''}" data-value="${o}">${o}</div>`).join('')}</div>`;
++  for (const segment of root.querySelectorAll('.segment')) {
++    segment.onclick = () => {
++      save({ ...load(), density: segment.dataset.value });
++      settingsScreen(root);
++    };
++  }
+ }

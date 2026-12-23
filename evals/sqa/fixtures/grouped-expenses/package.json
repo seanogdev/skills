@@ -1,0 +1,1 @@
+{ "name": "trip-ledger", "type": "module", "scripts": { "dev": "vite" } }

@@ -1,0 +1,61 @@
+diff --git a/src/screens/recipes.js b/src/screens/recipes.js
+index debb12c..da09be1 100644
+--- a/src/screens/recipes.js
++++ b/src/screens/recipes.js
+@@ -1,18 +1,42 @@
++import { request } from '../api.js';
++import { canEdit } from '../permissions.js';
+ import { toolbar } from '../toolbar.js';
+ 
+ export function recipesScreen(root, { recipes, user }) {
+-  const state = { tag: 'all' };
++  const state = { tag: 'all', selected: new Set() };
+   const visible = () => recipes.filter((r) => !r.archived && (state.tag === 'all' || r.tag === state.tag));
++
++  async function archiveSelected() {
++    const ids = [...state.selected];
++    for (const r of recipes) if (ids.includes(r.id)) r.archived = true;
++    state.selected.clear();
++    render();
++    await request('POST', '/recipes/archive', { ids });
++  }
++
+   function render() {
+     root.innerHTML =
+-      toolbar({ count: visible().length, actions: [] }) +
++      toolbar({ count: visible().length, selected: state.selected.size, actions: canEdit(user) ? [{ id: 'archive', label: 'Archive' }] : [] }) +
+       `<select id="tag"><option>all</option><option>dinner</option><option>baking</option></select>` +
+-      `<ul>${visible().map((r) => `<li>${r.title}</li>`).join('')}</ul>`;
++      `<ul>${visible().map((r) => `<li><input type="checkbox" data-id="${r.id}" ${state.selected.has(r.id) ? 'checked' : ''}>${r.title}</li>`).join('')}</ul>`;
+     root.querySelector('#tag').value = state.tag;
+     root.querySelector('#tag').onchange = (e) => {
+       state.tag = e.target.value;
+       render();
+     };
++    for (const box of root.querySelectorAll('input[type=checkbox]')) {
++      box.onchange = () => {
++        const id = Number(box.dataset.id);
++        if (box.checked) state.selected.add(id);
++        else state.selected.delete(id);
++        render();
++      };
++    }
++    root.querySelector('[data-action=archive]')?.addEventListener('click', archiveSelected);
+   }
++
++  document.onkeydown = (e) => {
++    if (e.key === 'e' && state.selected.size) archiveSelected();
++  };
+   render();
+ }
+diff --git a/src/toolbar.js b/src/toolbar.js
+index 9f03a23..6813735 100644
+--- a/src/toolbar.js
++++ b/src/toolbar.js
+@@ -1,3 +1,4 @@
+-export function toolbar({ count, actions }) {
+-  return `<div class="toolbar"><span>${count} recipes</span>${actions.map((a) => `<button data-action="${a.id}">${a.label}</button>`).join('')}</div>`;
++export function toolbar({ count, selected = 0, actions }) {
++  const label = selected ? `${selected} selected` : `${count} recipes`;
++  return `<div class="toolbar"><span>${label}</span>${actions.map((a) => `<button data-action="${a.id}" ${selected ? '' : 'disabled'}>${a.label}</button>`).join('')}</div>`;
+ }
