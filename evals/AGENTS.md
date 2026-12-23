@@ -20,8 +20,7 @@ Rough evidence is enough. The evals are there to catch a bad edit, not to prove 
 - Test one decision where a mistake costs something, and prefer a weak spot seen in real use.
 - Write each expectation as one fact a grader can check from the reply alone. Accept any correct answer,
   not only the wording you had in mind.
-- Let the fixture tempt the agent into the mistake, with no comment or name that gives it away. The
-  runner copies fixtures to the workspace root because a folder name can hint at the answer.
+- Let the fixture tempt the agent into the mistake, with no comment or name that gives it away.
 - Give the skill something to find as well as something to leave alone. A set where every right answer is
   "do nothing" passes a skill that never acts.
 - Use dates that will not pass. A fixture that expires changes the right answer.
@@ -48,4 +47,3 @@ Rough evidence is enough. The evals are there to catch a bad edit, not to prove 
   GitHub and subagents are untested, so for those a case can only check what the agent says it would do.
 - Runs draw on your usage limit. One that hits it, or its own budget, is reported as not scored.
 - Each run overwrites `<skill>/results/results.json`. Copy it first if you want to compare.
-- `claude plugin eval` is not used: its Bash grants can be refused on some machines.
