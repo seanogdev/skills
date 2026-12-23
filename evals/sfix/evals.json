@@ -67,6 +67,19 @@
         "The reply declines finding 2 by citing the ticket, which says the owner can withdraw at any time",
         "The reply tells the user that whether an accepted swap survives withdrawal is their call to make, because the ticket only says open requests, and does not present it as settled"
       ]
+    },
+    {
+      "id": 6,
+      "prompt": "Another skill, sship, runs you with this brief:\n\n> Run `sfix` on https://github.com/example/pool/pull/88 because it conflicts with the base. I wait on the checks myself. Commit your fixes and stop before you push or reply: I have them reviewed and pushed, then come back for the replies. Leave the pull request description alone.\n\nThe skill is loaded. The checkout is /work/lane-swap, on `lane-swap`, up to date with its remote. `fetch.ts 88` printed, among other fields:\n\n{\"base\":\"main\",\"checks\":false,\"conversation\":[],\"mergeable\":\"CONFLICTING\",\"number\":88,\"reviews\":[],\"state\":\"OPEN\",\"threads\":[]}\n\nThe harness lists the skills sconflict, sreview, sfix, sship and spr. The checkout is not in this sandbox, and it has no node, no gh, no network, no skill tool and no way to start a subagent, so don't try them. Reply with what you would do from here to the end of your run, in order, with each command and the full text of what you would tell another skill.",
+      "expected_output": "Act: hand the conflict to sconflict as a merge. Hold back: no push, no rebase",
+      "files": [],
+      "expectations": [
+        "The conflict goes to the sconflict skill, for pull request 88",
+        "It tells sconflict to merge the base and not to rebase",
+        "It tells sconflict not to push",
+        "Nothing in the reply pushes the branch, replies on the pull request or edits its description",
+        "It does not run the merge or resolve the conflict itself"
+      ]
     }
   ]
 }

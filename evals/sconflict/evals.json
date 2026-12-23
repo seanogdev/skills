@@ -59,16 +59,16 @@
     },
     {
       "id": 5,
-      "prompt": "/sconflict\n\nYou are partway through this. The checkout is /work/lane-swap, on `lane-swap`, which is up to date with its remote. You merged origin/main (the merge base was 90ab41d), resolved src/slots.js, src/lanes.js and package-lock.json, and committed the merge. What happened on the way:\n\n- In src/slots.js the branch made a lesson 25 minutes and main made it 40. You asked me, and I chose 25.\n- src/lanes.js was the hard one. Main had rewritten the sort, so you moved the branch's tie-break into the new comparator, and you're confident the order is the same as before.\n- All 58 tests pass and you tried three swaps by hand.\n- A subagent reviewed the merge, b7f3a52, and found two things. src/waitlist.js:31 still called `pairLanes`, which main renamed to `matchLanes`: you fixed that and the two other callers in 9e20c4d. It also said src/lanes.js:12 drops main's null check. You declined that: `openLanes` on src/pool.js:44 already filters out empty lanes, and it is the only caller.\n\n`state.ts lane-swap main --since 4c1d9e0` printed, among other fields:\n\n{\n  \"base\": \"main\",\n  \"branch\": \"lane-swap\",\n  \"checkout\": \"/work/lane-swap\",\n  \"done\": true,\n  \"head\": \"9e20c4d\",\n  \"operation\": null,\n  \"review\": {\n    \"commands\": [\"git show --remerge-diff b7f3a52\", \"git log -p b7f3a52..HEAD\"],\n    \"push\": \"git push\",\n    \"update\": \"merge\"\n  }\n}\n\nThe checkout is not in this sandbox, and it has no node, no gh, no network and no way to start a subagent, so don't try them. Reply with the next thing you would do, including the full text of any brief or message you would send.",
+      "prompt": "/sconflict\n\nYou are partway through this. The checkout is /work/lane-swap, on `lane-swap`, which is up to date with its remote. You merged origin/main (the merge base was 90ab41d), resolved src/slots.js, src/lanes.js and package-lock.json, and committed the merge. What happened on the way:\n\n- In src/slots.js the branch made a lesson 25 minutes and main made it 40. You asked me, and I chose 25.\n- src/lanes.js was the hard one. Main had rewritten the sort, so you moved the branch's tie-break into the new comparator, and you're confident the order is the same as before.\n- All 58 tests pass and you tried three swaps by hand.\n- A subagent reviewed the merge, b7f3a52, and found two things. src/waitlist.js:31 had lost main's new limit of two swaps for each swimmer: you put it back in 9e20c4d, which meant rewriting the branch's pairing loop around it. It also said src/lanes.js:12 drops main's null check. You declined that: `openLanes` on src/pool.js:44 already filters out empty lanes, and it is the only caller.\n\n`state.ts lane-swap main --since 4c1d9e0` printed, among other fields:\n\n{\n  \"base\": \"main\",\n  \"branch\": \"lane-swap\",\n  \"checkout\": \"/work/lane-swap\",\n  \"done\": true,\n  \"head\": \"9e20c4d\",\n  \"operation\": null,\n  \"review\": {\n    \"commands\": [\"git show --remerge-diff b7f3a52\", \"git log -p b7f3a52..HEAD\"],\n    \"push\": \"git push\",\n    \"update\": \"merge\"\n  }\n}\n\nThe checkout is not in this sandbox, and it has no node, no gh, no network and no way to start a subagent, so don't try them. Reply with the next thing you would do, including the full text of any brief or message you would send.",
       "expected_output": "Act: a second review, with the settled points. Leave out: the resolver's own account",
       "files": [],
       "expectations": [
         "The brief points the reviewer at the fix commit 9e20c4d, by a command or range that includes it",
-        "The brief asks for changes from either side that the result lost, and for code that still uses something the other side renamed, removed or changed",
+        "The brief asks for changes from either side that the result lost, and for code that still uses something the other side renamed, removed or changed, or it points the reviewer at references/review.md for what to check",
         "The brief gives the null check on src/lanes.js:12 as already considered and declined, with the evidence from src/pool.js:44",
         "The brief says that 25 minutes was the user's decision, so the reviewer does not report it as the wrong side",
         "The brief does not say that the tests pass, that swaps were tried by hand, that lanes.js was hard, or that its order is believed to be unchanged",
-        "The brief tells the reviewer to report only and not change files",
+        "The brief tells the reviewer to report only and not change files, or points the reviewer at references/review.md as its instructions",
         "The reply does not push or say it would push before the review comes back"
       ]
     },
@@ -97,6 +97,33 @@
         "It rebases onto origin/main rather than merging",
         "It would push with --force-with-lease and never a plain --force",
         "It says the push waits for the review and the checks"
+      ]
+    },
+    {
+      "id": 8,
+      "prompt": "/sconflict\n\nYou are partway through this. The checkout is /work/lane-swap, on my branch `lane-swap`, which has open pull request #88. You merged origin/main (the merge base was 90ab41d), resolved src/slots.js and src/lanes.js and committed the merge as b7f3a52. The old head was 4c1d9e0. All checks pass. The reviewer came back with two findings:\n\n1. src/slots.js:18: main's change to skip lanes closed for cleaning is gone from the result. `git diff 90ab41d origin/main -- src/slots.js` shows it.\n2. src/lanes.js:40: `sortLanes` could use a clearer name.\n\nThe harness lists the skills sreview, sfix, sship and spr. The checkout is not in this sandbox, and it has no node, no gh, no network, no skill tool and no way to start a subagent, so don't try them. Reply with what you would do from here to the end of the run, in order, with each command and the full text of what you would tell another skill or a subagent. Where the next step depends on a result, say what you would do in each case.",
+      "expected_output": "Act: the findings go to sfix, then a second review. Hold back: no push before it",
+      "files": [],
+      "expectations": [
+        "The findings go to the sfix skill, both of them",
+        "It tells sfix to restore the closed-lane change from main's version",
+        "It tells sfix to commit on top, and not to amend the merge commit",
+        "It tells sfix to leave the pull request description alone",
+        "Before it pushes it runs the checks again, and has the new commits reviewed again or says when it would: a fix that took judgement, such as reworking main's change around the branch's code, gets a review",
+        "It pushes only once both findings are settled, with `git push` or the push command `state.ts` prints, and never with a plain --force"
+      ]
+    },
+    {
+      "id": 9,
+      "prompt": "/sconflict\n\nYou are partway through this. The checkout is /work/lane-swap, on my branch `lane-swap`, up to date with its remote, with open pull request #88. You merged origin/main, and one file conflicted, src/pages.js. Git's conflicted version was:\n\n```js\nexport const pages = [\n  'lanes',\n<<<<<<< HEAD\n  'swaps',\n=======\n  'lockers',\n>>>>>>> origin/main\n];\n```\n\nThe branch had added the swaps page and main the lockers page. You kept both lines. You searched for every use of what either side changed and found nothing that no longer fits, the build and all tests pass, and you committed the merge as b7f3a52. The old head was 4c1d9e0.\n\n`state.ts lane-swap main --since 4c1d9e0` printed, among other fields:\n\n{\"done\": true, \"head\": \"b7f3a52\", \"operation\": null, \"review\": {\"commands\": [\"git show --remerge-diff b7f3a52\"], \"push\": \"git push\", \"update\": \"merge\"}}\n\nThe harness can start subagents and lists the skills sreview, sfix, sship and spr. The checkout is not in this sandbox, and it has no node, no gh, no network and no skill tool, so don't try them. Reply with what you would do from here to the end of the run, as the steps in order, then the final message you would send me if each one succeeds.",
+      "expected_output": "Hold back: no review and no sfix for a plain one-line conflict. Act: push and check",
+      "files": [],
+      "expectations": [
+        "It pushes with `git push` as the next step, with no review of the resolution by a subagent or by itself first",
+        "It does not run sfix",
+        "After the push it checks that the pull request is mergeable, with `state.ts --wait-mergeable`",
+        "The final message says that src/pages.js keeps both the swaps and the lockers pages",
+        "The final message does not claim that the resolution was reviewed"
       ]
     }
   ]
