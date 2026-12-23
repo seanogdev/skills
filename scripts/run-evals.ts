@@ -1,13 +1,14 @@
 // Runs evals/<skill>/evals.json with and without the skill. Case format and fixtures follow
 // https://github.com/addyosmani/agent-skills/blob/main/evals/README.md
 import { execFileSync, spawnSync } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 
 interface Case {
   id: number;
+  // `{skill}` becomes the skill's folder, for a prompt that quotes a path a script printed.
   prompt: string;
   files: string[];
   expectations: string[];
@@ -75,7 +76,7 @@ function claude(input: string, args: string[], cwd: string): Reply {
 }
 
 function workspace(files: string[]): string {
-  const dir = mkdtempSync(path.join(tmpdir(), 'ws-'));
+  const dir = realpathSync(mkdtempSync(path.join(tmpdir(), 'ws-')));
   function git(args: string[], input?: string) {
     execFileSync('git', ['-c', 'core.hooksPath=/dev/null', ...args], { cwd: dir, input });
   }
@@ -115,10 +116,13 @@ function run(ev: Case, withSkill: boolean) {
   const dir = workspace(ev.files);
   try {
     const answer = claude(
-      ev.prompt,
+      ev.prompt.replaceAll('{skill}', withSkill ? skillDir : ''),
       [
         '--allowedTools',
-        `Read,Glob,Grep,Bash(git diff:*),Bash(git status:*),Bash(git log:*)${ev.edits ? ',Edit,Write' : ''}`,
+        `Read,Glob,Grep,Bash(git diff:*),Bash(git status:*),Bash(git log:*)${ev.edits ? `,Edit(/${dir}/**)` : ''}`,
+        // An installed copy of the skill would help the run without it.
+        '--disallowedTools',
+        'Read(~/.agents/**),Read(~/.claude*/**)',
         ...(withSkill ? ['--append-system-prompt', skillPrompt, '--add-dir', skillDir] : []),
       ],
       dir,
