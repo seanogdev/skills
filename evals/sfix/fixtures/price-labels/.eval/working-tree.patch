@@ -1,0 +1,10 @@
+diff --git a/src/offer.js b/src/offer.js
+new file mode 100644
+index 0000000..9ca3522
+--- /dev/null
++++ b/src/offer.js
+@@ -0,0 +1,4 @@
++export function offer(item) {
++  const pence = Math.round(item.pence * 0.8);
++  return `This week: ${item.name} for £${pence / 100}`;
++}

@@ -1,0 +1,10 @@
+diff --git a/src/signup.js b/src/signup.js
+index 408c73e..989a904 100644
+--- a/src/signup.js
++++ b/src/signup.js
+@@ -1,4 +1,5 @@
+ export function signup(list, name) {
+   list.push(name);
++  // The number on the badge, so the first person is 1.
+   return list.length;
+ }
