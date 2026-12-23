@@ -1,7 +1,7 @@
 /* eslint-disable import/no-relative-parent-imports -- tests live outside the skill folder */
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
@@ -75,6 +75,7 @@ function facts(overrides: Partial<Facts> = {}): Facts {
     baseMerged: false,
     behindRemote: 0,
     diffId: 'd1',
+    mine: true,
     now: 1_900_000_000,
     onBase: false,
     pr: prFacts(),
@@ -278,9 +279,9 @@ test('decide takes local work to a pushed pull request first', () => {
   assert.equal(decide(facts({ aheadOfRemote: null })).phase, 'publish');
 });
 
-test('decide reviews the diff before it pushes or opens a pull request', () => {
+test("decide reviews the diff before it opens a pull request or pushes to someone else's", () => {
   assert.equal(decide(facts({ diffId: 'd2', pr: null })).phase, 'review');
-  assert.equal(decide(facts({ aheadOfRemote: 1, diffId: 'd2' })).phase, 'review');
+  assert.equal(decide(facts({ aheadOfRemote: 1, diffId: 'd2', mine: false })).phase, 'review');
   assert.equal(decide(facts({ diffId: 'd2', pr: null, review: { ...NO_REVIEWS, rounds: MAX_ROUNDS } })).phase, 'park');
 });
 
@@ -352,27 +353,54 @@ test('decide fixes a conflict before it reviews', () => {
   assert.equal(decide(facts({ diffId: 'd2', pr: prFacts({ conflicting: true }) })).phase, 'address');
 });
 
-test('decide reviews and pushes a local merge that resolves the conflict', () => {
-  const conflicting = prFacts({ conflicting: true });
-  assert.deepEqual(decide(facts({ aheadOfRemote: 1, baseMerged: true, diffId: 'd2', pr: conflicting })), {
-    exit: 10,
-    phase: 'review',
-    reason: 'this diff has no clean local review',
-  });
-  assert.equal(decide(facts({ aheadOfRemote: 1, baseMerged: true, pr: conflicting })).phase, 'publish');
+test('decide pushes a local merge that resolves the conflict, after a review when the pull request is not mine', () => {
+  const resolved = { aheadOfRemote: 1, baseMerged: true, pr: prFacts({ conflicting: true }) };
+  assert.equal(decide(facts(resolved)).phase, 'publish');
+  assert.equal(decide(facts({ ...resolved, diffId: 'd2' })).phase, 'publish');
+  assert.equal(decide(facts({ ...resolved, diffId: 'd2', mine: false })).phase, 'review');
 });
 
 test('decide fixes a conflict on a pushed head that contains the base', () => {
   assert.equal(decide(facts({ baseMerged: true, pr: prFacts({ conflicting: true }) })).phase, 'address');
 });
 
-test('decide reviews unpushed commits before checks and comments', () => {
-  const got = decide(facts({ aheadOfRemote: 1, diffId: 'd2', pr: prFacts({ failing: ['test'], unanswered: 2 }) }));
-  assert.deepEqual(got, { exit: 10, phase: 'review', reason: 'this diff has no clean local review' });
+test('decide pushes to my open pull request before it reviews, and reviews while the checks run', () => {
+  const pending = prFacts({ pending: ['ci'] });
+  assert.equal(decide(facts({ aheadOfRemote: 1, diffId: 'd2' })).phase, 'publish');
+  assert.deepEqual(decide(facts({ diffId: 'd2', pr: pending })), {
+    exit: 10,
+    phase: 'review',
+    reason: 'this diff has no clean local review',
+  });
+  assert.equal(decide(facts({ pr: pending })).phase, 'watch');
 });
 
-test('decide pushes fixes to an open pull request after two local review rounds, instead of parking', () => {
-  const unpushed = { aheadOfRemote: 1, diffId: 'd2' };
+test('decide fixes failing checks and answers comments on my pull request before it reviews', () => {
+  assert.equal(decide(facts({ diffId: 'd2', pr: prFacts({ failing: ['test'] }) })).phase, 'address');
+  assert.equal(decide(facts({ diffId: 'd2', pr: prFacts({ unanswered: 1 }) })).phase, 'address');
+});
+
+test('decide does not end ready on my pull request before a local review', () => {
+  assert.equal(decide(facts({ diffId: 'd2' })).phase, 'review');
+  assert.equal(decide(facts({ diffId: 'd2', review: { ...NO_REVIEWS, qa: 'abc', rounds: 1 } })).phase, 'review');
+});
+
+test('decide ends ready after two rounds with findings on my pull request, and says the last fixes had no clean review', () => {
+  assert.deepEqual(decide(facts({ diffId: 'd2', review: { ...NO_REVIEWS, qa: 'abc', rounds: PR_ROUNDS } })), {
+    exit: 0,
+    phase: 'ready',
+    reason:
+      'checks pass and every comment has a reply: the pull request waits on a person. The last fixes have no clean local review after 2 rounds',
+  });
+});
+
+test("decide reviews unpushed commits to someone else's pull request before checks and comments", () => {
+  const pr = prFacts({ failing: ['test'], unanswered: 2 });
+  assert.equal(decide(facts({ aheadOfRemote: 1, diffId: 'd2', mine: false, pr })).phase, 'review');
+});
+
+test("decide pushes fixes to someone else's pull request after two local review rounds, instead of parking", () => {
+  const unpushed = { aheadOfRemote: 1, diffId: 'd2', mine: false };
   assert.equal(decide(facts({ ...unpushed, review: { ...NO_REVIEWS, rounds: 1 } })).phase, 'review');
   assert.deepEqual(decide(facts({ ...unpushed, review: { ...NO_REVIEWS, rounds: PR_ROUNDS } })), {
     exit: 10,
@@ -383,13 +411,11 @@ test('decide pushes fixes to an open pull request after two local review rounds,
   assert.equal(decide(facts({ ...unpushed, pr: null, review: { ...NO_REVIEWS, rounds: PR_ROUNDS } })).phase, 'review');
 });
 
-test('decide leaves a diff on the pull request to its checks and reviewers', () => {
-  assert.equal(decide(facts({ diffId: 'd2', pr: prFacts({ unanswered: 1 }) })).phase, 'address');
-  assert.equal(decide(facts({ diffId: 'd2', pr: prFacts({ pending: ['review'] }) })).phase, 'watch');
-  assert.equal(
-    decide(facts({ diffId: 'd2', review: { ...NO_REVIEWS, qa: 'abc', rounds: MAX_ROUNDS } })).phase,
-    'ready',
-  );
+test("decide leaves a diff on someone else's pull request to its checks and reviewers", () => {
+  const theirs = { diffId: 'd2', mine: false };
+  assert.equal(decide(facts({ ...theirs, pr: prFacts({ unanswered: 1 }) })).phase, 'address');
+  assert.equal(decide(facts({ ...theirs, pr: prFacts({ pending: ['review'] }) })).phase, 'watch');
+  assert.equal(decide(facts({ ...theirs, review: { ...NO_REVIEWS, qa: 'abc' } })).phase, 'ready');
 });
 
 test('decide parks after too many review rounds', () => {
@@ -685,7 +711,7 @@ test('ship.ts next and watch print the path of the phase instructions', () => {
       { match: ['activity'], stdout: '' },
     ]);
     try {
-      const run = spawnSync('node', [SHIP, ...command], {
+      const run = spawnSync('node', [SHIP, ...command, '--skip-local-review'], {
         encoding: 'utf8',
         env: { ...gh.env, XDG_CACHE_HOME: path.join(tmpdir(), 'ship-no-cache') },
       });
@@ -887,6 +913,39 @@ test('ship.ts review records a result for the commit it was given, so later comm
     assert.equal(s.diff(afterClean.range), 'd.txt');
   } finally {
     gh.cleanup();
+    rmSync(cache, { force: true, recursive: true });
+    s.done();
+  }
+});
+
+test("ship.ts publish keeps the review rounds of my pull request, and resets those of someone else's", () => {
+  const s = sandbox();
+  const cache = mkdtempSync(path.join(tmpdir(), 'ship-cache-'));
+  const file = path.join(cache, 'sship/o/r/1.json');
+  const head = s.commit('b.txt', 'b\n');
+  function roundsAfterPublish(author: string): number {
+    const view = { author: { login: author }, headRefOid: head, state: 'OPEN', url: 'https://github.com/o/r/pull/1' };
+    const gh = fakeGh([
+      { match: ['pr', 'view'], stdout: JSON.stringify(view) },
+      { match: ['user'], stdout: me.login },
+    ]);
+    try {
+      mkdirSync(path.dirname(file), { recursive: true });
+      writeFileSync(file, JSON.stringify({ ...NO_REVIEWS, rounds: 1 }));
+      const run = spawnSync('node', [SHIP, 'publish', 'main'], {
+        encoding: 'utf8',
+        env: { ...gh.env, XDG_CACHE_HOME: cache },
+      });
+      assert.equal(run.status, 0, run.stderr);
+      return (JSON.parse(readFileSync(file, 'utf8')) as { rounds: number }).rounds;
+    } finally {
+      gh.cleanup();
+    }
+  }
+  try {
+    assert.equal(roundsAfterPublish(me.login), 1);
+    assert.equal(roundsAfterPublish('someone'), 0);
+  } finally {
     rmSync(cache, { force: true, recursive: true });
     s.done();
   }

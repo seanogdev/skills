@@ -230,13 +230,14 @@ async function gather(baseArg: string | undefined, loop: LoopOptions = {}) {
   const facts: Facts = {
     ...local,
     detached: branch === '',
+    mine: viewed !== undefined && viewed.author.login === fetched.me,
     now: Math.floor(Date.now() / 1000),
     onBase,
     pr: fetched.pr,
     review: await readRecord(records),
     ...loop,
   };
-  return { base, branch, changes, facts, me: fetched.me, record: records[0], ref, root, viewed };
+  return { base, branch, changes, facts, record: records[0], ref, root, viewed };
 }
 
 type Gathered = Awaited<ReturnType<typeof gather>>;
@@ -247,7 +248,7 @@ function prSummary(gathered: Gathered, pr: PrFacts | null) {
   return {
     deadline,
     failing,
-    mine: gathered.viewed.author.login === gathered.me,
+    mine: gathered.facts.mine,
     number: gathered.viewed.number,
     pending,
     state,
@@ -375,6 +376,14 @@ async function writeRecord(ref: RecordRef, record: ReviewRecord): Promise<void> 
   await writeFile(file, `${JSON.stringify(record, null, 2)}\n`);
 }
 
+// On the user's own pull request a push comes before each review, so a reset there would never let the rounds run out.
+async function resetRounds(ref: RecordRef, record: ReviewRecord, existing: ViewedPr | undefined): Promise<void> {
+  if (record.rounds === 0) return;
+  const author = existing?.state === 'OPEN' ? existing.author.login : undefined;
+  if (author !== undefined && author === (await ghOrDie(['api', 'user', '--jq', '.login']))) return;
+  await writeRecord(ref, { ...record, rounds: 0 });
+}
+
 async function publish(args: string[]): Promise<void> {
   const { values, positionals } = parseArgs({
     allowPositionals: true,
@@ -403,8 +412,7 @@ async function publish(args: string[]): Promise<void> {
   await (created ? createPr(base, branch, content) : editPr(branch, content));
   const url = await waitForHead(branch);
   const records = await recordRefs(parsePrUrl(url), branch, false);
-  const record = await readRecord(records);
-  if (record.rounds > 0) await writeRecord(records[0], { ...record, rounds: 0 });
+  await resetRounds(records[0], await readRecord(records), existing);
   console.log(JSON.stringify({ created, url }));
 }
 

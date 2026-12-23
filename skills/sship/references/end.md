@@ -14,4 +14,4 @@ Then report:
   - request a review from the code's owners, when nobody has been asked;
   - create a follow-up task for each workaround or temporary limit the change ships, naming what ends it, and for each point put off as out of scope;
   - report a fault that sits in someone else's code or service to its owner.
-- What still needs their call: a question no reviewer answered, with its link, a check that also fails on the base, or files you left out of a commit.
+- What still needs their call: the last fixes, when `reason` says they have no clean review, a question no reviewer answered, with its link, a check that also fails on the base, or files you left out of a commit.

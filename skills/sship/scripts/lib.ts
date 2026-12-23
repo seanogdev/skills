@@ -396,6 +396,8 @@ export interface Facts {
   // HEAD contains the newest base.
   baseMerged: boolean;
   diffId: string;
+  // The user opened the pull request.
+  mine: boolean;
   now: number;
   pr: PrFacts | null;
   review: ReviewRecord;
@@ -451,22 +453,34 @@ function resolvedLocally(facts: Facts): boolean {
   return facts.baseMerged && (facts.aheadOfRemote ?? 0) > 0;
 }
 
-// A diff already on the pull request is reviewed there, by its checks and reviewers.
-function needsReview(facts: Facts, pr: PrFacts | null): boolean {
-  if (pr && facts.aheadOfRemote === 0) return false;
+function needsReview(facts: Facts): boolean {
   return !facts.skipReview && facts.diffId !== '' && !facts.review.reviewed.includes(facts.diffId);
 }
 
-function reviewRule(facts: Facts, pr: PrFacts | null): Decision | undefined {
-  if (!needsReview(facts, pr)) return undefined;
-  const maxRounds = facts.maxRounds ?? MAX_ROUNDS;
-  // A local round gives feedback sooner than the pull request does; after a few, push the fixes.
-  if (pr && facts.review.rounds >= Math.min(maxRounds, PR_ROUNDS)) {
-    return act('publish', `${facts.review.rounds} local review rounds on the fixes: push them`);
-  }
-  return facts.review.rounds >= maxRounds
-    ? end('park', `${facts.review.rounds} review rounds without a clean review`)
-    : act('review', 'this diff has no clean local review');
+function prRounds(facts: Facts): number {
+  return Math.min(facts.maxRounds ?? MAX_ROUNDS, PR_ROUNDS);
+}
+
+const REVIEW = act('review', 'this diff has no clean local review');
+
+function reviewBeforePublish(facts: Facts): Decision | undefined {
+  const { rounds } = facts.review;
+  if (!needsReview(facts)) return undefined;
+  return rounds >= (facts.maxRounds ?? MAX_ROUNDS)
+    ? end('park', `${rounds} review rounds without a clean review`)
+    : REVIEW;
+}
+
+// Someone else's pull request gets only reviewed commits. What is already on it, its checks and reviewers cover.
+function reviewBeforePush(facts: Facts): Decision | undefined {
+  const { rounds } = facts.review;
+  if (facts.mine || facts.aheadOfRemote === 0 || !needsReview(facts)) return undefined;
+  return rounds >= prRounds(facts) ? act('publish', `${rounds} local review rounds on the fixes: push them`) : REVIEW;
+}
+
+// The user's own pull request is pushed first, so that its checks run during the review.
+function reviewAfterPush(facts: Facts): Decision | undefined {
+  return facts.mine && needsReview(facts) && facts.review.rounds < prRounds(facts) ? REVIEW : undefined;
 }
 
 const LOCAL_RULES: Rule<PrFacts | null>[] = [
@@ -483,13 +497,14 @@ const LOCAL_RULES: Rule<PrFacts | null>[] = [
       : undefined,
   (facts, pr) =>
     pr?.conflicting && !resolvedLocally(facts) ? act('address', 'the pull request conflicts with the base') : undefined,
-  (facts, pr) => reviewRule(facts, pr),
+  (facts, pr) => (pr ? reviewBeforePush(facts) : reviewBeforePublish(facts)),
 ];
 
 const PR_RULES: Rule<PrFacts>[] = [
   (facts) => (facts.aheadOfRemote === 0 ? undefined : act('publish', 'HEAD is not pushed')),
   (_, pr) => (pr.failing.length > 0 ? act('address', `failing checks: ${pr.failing.join(', ')}`) : undefined),
   (_, pr) => (pr.unanswered > 0 ? act('address', `${pr.unanswered} comment(s) or thread(s) with no reply`) : undefined),
+  (facts) => reviewAfterPush(facts),
   (facts, pr) =>
     pr.pending.length > 0 && facts.now >= pr.deadline
       ? end('done', `checks still running ${WATCH_HOURS} hours after the last push`)
@@ -516,11 +531,15 @@ export function decide(facts: Facts): Decision {
     const d = rule(facts, pr);
     if (d) return d;
   }
+  const unreviewed =
+    facts.mine && needsReview(facts)
+      ? `. The last fixes have no clean local review after ${facts.review.rounds} rounds`
+      : '';
   if (pr.unresolved.length > 0) {
     return end(
       'ready',
-      `checks pass and every comment has a reply, but ${pr.unresolved.length} thread(s) with your reply last are not resolved`,
+      `checks pass and every comment has a reply, but ${pr.unresolved.length} thread(s) with your reply last are not resolved${unreviewed}`,
     );
   }
-  return end('ready', 'checks pass and every comment has a reply: the pull request waits on a person');
+  return end('ready', `checks pass and every comment has a reply: the pull request waits on a person${unreviewed}`);
 }
