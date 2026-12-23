@@ -1,0 +1,20 @@
+diff --git a/build/rewrite.rb b/build/rewrite.rb
+index 324d1e2..7f90dfe 100644
+--- a/build/rewrite.rb
++++ b/build/rewrite.rb
+@@ -1,10 +1,14 @@
+ class Rewrite
+   def initialize(index)
+     @index = index
++    @cache = {}
+   end
+ 
+   def call(path)
+-    expand(File.read(path))
++    @cache[path] ||= begin
++      source = File.read(path)
++      source.include?(' from shared') ? expand(source) : source
++    end
+   end
+ 
+   private

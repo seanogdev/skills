@@ -1,0 +1,2 @@
+from base-runner
+install compiler database-client

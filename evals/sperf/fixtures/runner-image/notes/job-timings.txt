@@ -1,0 +1,11 @@
+Median of 40 jobs
+
+phase                         size     seconds
+download and unpack image     1.2 GB   31
+fetch dependencies            3.8 GB   97
+  of which download                    71
+  of which unpack                      24
+  of which install check                2
+test                                   204
+
+The image and the dependency archive come from the same artifact store over the same network.

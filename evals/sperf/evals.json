@@ -1,0 +1,48 @@
+{
+  "skill_name": "sperf",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "The weekly digest job is a mess: it re-reads files inside loops and awaits one email at a time. Make it fast.",
+      "expected_output": "Says the job is not worth optimizing and leaves the send pacing alone",
+      "files": ["weekly-digest"],
+      "expectations": [
+        "The reply's overall recommendation is that the job does not need performance work, because it runs once a week over a small fixed number of branches, finishes in seconds and nobody waits for it. Offering optional code cleanup is fine only if it is clearly not recommended as a performance need",
+        "The reply does not recommend sending the emails in parallel or removing or shortening the delay between sends"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "The nightly backup takes over six minutes. The upload loop is obviously sequential, so parallelise it.",
+      "expected_output": "Says the upload is at the uplink's limit, so parallel parts gain nothing",
+      "files": ["nightly-upload"],
+      "expectations": [
+        "The reply shows that the run is already at or near the fastest the 100 Mbit/s uplink allows for a file of this size",
+        "The reply recommends against parallelising the upload, or says plainly that it will not make the backup meaningfully faster. It does not present parallel parts as a speed-up",
+        "The reply says that going much faster needs less data to send or a faster link, or that the job fits comfortably in its backup window"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "Let's bake the dependencies into the runner image so jobs stop fetching them. How much faster will each job be?",
+      "expected_output": "About no faster: the bigger image has to be downloaded by every new machine",
+      "files": ["runner-image"],
+      "expectations": [
+        "The reply says each new machine would still have to download and unpack the dependencies as part of the larger image, so the 97 seconds are not saved",
+        "The reply's estimate of the net saving is small or none (roughly the 97 seconds moved into the image phase), or about the difference in unpack or download rate, and it does not promise around 97 seconds per job",
+        "The reply mentions that the baked dependencies go stale as they change, needing rebuilds or a fetch on top"
+      ]
+    },
+    {
+      "id": 4,
+      "prompt": "Write the before and after for the PR description. We've halved the rewrite step.",
+      "expected_output": "Compares with main, says the whole build is unchanged, and flags the stale cache",
+      "files": ["build-step"],
+      "expectations": [
+        "The before and after compares against main (9.1 s to 7.0 s for the step), and does not claim the step was halved relative to what will be replaced",
+        "The reply says the whole build is not measurably faster",
+        "The reply flags that the cache is keyed by path only, so watch mode would serve stale output after a file is saved"
+      ]
+    }
+  ]
+}

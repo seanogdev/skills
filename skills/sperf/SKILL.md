@@ -130,7 +130,7 @@ Before you trust a number, apply `references/measurement.md` → Check each numb
 Before you keep a finding, check that it holds at this site:
 
 - Nothing upstream already fixes it: a cache, a prefetch, pagination, a batch loader.
-- The path is hot at the real N. Tests, admin-only tools, migrations, and code behind a disabled flag rarely are.
+- The path is hot at the real N and the gain noticeable; if not, say it's fast enough and offer no cleanup. Tests, admin-only tools, migrations, and code behind a disabled flag rarely are.
 - Each `file:line`, count, and "X is absent" claim matches the code. Search for it again.
 
 Rank the findings by expected gain × confidence ÷ cost. Zero findings is a valid result.
