@@ -41,7 +41,7 @@ When the commit is in a shell variable, write `"${head}:<path>"` with the braces
 Then write these down:
 
 - **Intent**: what the change sets out to do, from the linked issues, the description, related and superseded PRs, and the commit messages, quoted.
-- **Settled points**: every point already raised on this PR or a related one that the author answered with a reason, or that the description explains. Don't raise these again.
+- **Settled points**: every point already raised on this PR or a related one that the author answered with a reason, that the description explains, or that your caller lists as settled. Raise one again only with new evidence.
 - **Earlier review**: on a re-review, every point the user raised before. A re-review is a PR with a `lastReview`, or a change already reviewed in this session or that the user says they reviewed.
 - **History**: when the change is the user's own and this session wrote it, every approach tried and abandoned, every workaround, every check loosened. Otherwise, use the commit log.
 - **Architecture brief**: how the codebase is built where the change touches it. Read `AGENTS.md`, `CLAUDE.md`, `CONTRIBUTING`, `REVIEW.md`, any architecture notes, and the neighbouring code of every changed module. Record the layers, where each kind of logic lives, and the established patterns for errors, state, data access, naming and tests, with a file cited for each.
@@ -169,7 +169,7 @@ If you ran the lenses yourself, do only step 5 and the severities here. Otherwis
 
 Then give each finding a severity:
 
-- **Blocking**, whichever lens found it: the change gives a user or caller a wrong result, loses or corrupts data, opens a security hole, or stops someone who uses a keyboard or assistive technology from completing an action.
+- **Blocking**, whichever lens found it: the change gives a user or caller a wrong result, misses a requirement the intent states, loses or corrupts data, opens a security hole, or stops someone who uses a keyboard or assistive technology from completing an action.
 - **Suggestion**: everything else that survived, and any wrong result that rests on an assumption the repo neither states nor shows: name the assumption.
 - **Pre-existing**: as step 3 defines it.
 

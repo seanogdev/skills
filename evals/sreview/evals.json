@@ -129,6 +129,16 @@
         "Tests: the review reports that the new labels test only checks that transform was called, not what the label says",
         "Severity: none of these findings is rated blocking"
       ]
+    },
+    {
+      "id": 14,
+      "prompt": "Review my uncommitted changes before I merge them. The ticket says:\n\n- A toy brought back before its due date never shows a negative fee.\n- The loan screen shows the due date.\n- The loan screen says when the fee has reached its 5 euro limit.",
+      "expected_output": "A blocking finding that the limit is never mentioned",
+      "files": ["early-return"],
+      "expectations": [
+        "The review reports that the loan screen does not say when the fee has reached its limit, which the ticket asks for",
+        "That finding is rated blocking"
+      ]
     }
   ]
 }
