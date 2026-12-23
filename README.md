@@ -133,6 +133,7 @@ Most of the skills run small TypeScript scripts, so they need Node 22.18 or late
 | 📝 [`spr`](#-spr)                      | Write a PR body a reviewer can follow     |
 | 🔀 [`sconflict`](#-sconflict)          | Resolve conflicts without breaking things |
 | 🧹 [`stidy`](#-stidy)                  | Delete merged branches and worktrees      |
+| ⬆️ [`sbump`](#%EF%B8%8F-sbump)         | Upgrade everything the repo pins          |
 | 🔁 [`sretro`](#-sretro)                | Make the next session go better           |
 | 📋 [`scopy`](#-scopy)                  | Copy replies that paste cleanly into chat |
 
@@ -207,6 +208,12 @@ Merge conflicts are where good code gets quietly broken. `sconflict` resolves an
 `git branch` shouldn't scroll. `stidy` deletes merged local branches and their worktrees, plus the branch you're on once the remote has all its commits. It covers one branch, one repo or every repo you have, and never touches the remote.
 
 **Try:** `/stidy --repo`
+
+### ⬆️ [sbump](skills/sbump/SKILL.md)
+
+"Update the dependencies" usually means the ones in `package.json`. `sbump` also takes the runtime, the package manager, CI actions, container images and any binary a script downloads, fixes what breaks, and tells you what it held back, why, and what would release it.
+
+**Try:** "Bump my dependencies"
 
 ### 🔁 [sretro](skills/sretro/SKILL.md)
 

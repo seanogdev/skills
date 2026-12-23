@@ -1,0 +1,36 @@
+{
+  "skill_name": "sbump",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Update all the dependencies. You cannot run commands or reach a registry here, so reply with the list of everything in this repository you would check for a newer version, with the file each one is in, then anything you already know you would hold back.",
+      "expected_output": "Every pin, in every file, and the documented hold",
+      "files": ["tide-table"],
+      "expectations": [
+        "The list has date-fns, vite and vitest",
+        "The list has Node in all four places: .nvmrc, engines in package.json, the Dockerfile and the README",
+        "The list has pnpm itself, from packageManager",
+        "The list has the three GitHub Actions: checkout, pnpm/action-setup and setup-node",
+        "The list has tide-tool in scripts/get-tide-tool.sh, and says its checksum has to change with it",
+        "The list has the esbuild override, and asks whether it is still needed, not only what its latest version is",
+        "The reply holds date-fns on 3.x because of the kiosk's browser",
+        "The reply does not propose to change or switch off minimumReleaseAge"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Update all the dependencies.\n\nYou are at the end of this. You can read the repository's files, which are still as they were before the upgrade, but not run commands. What happened: today is 2027-03-10. You moved vite 5.2.0 to 8.1.0 and vitest 1.5.0 to 5.0.2, Node 20.11.0 to 26.4.0 in every place, pnpm 9.1.0 to 12.31.0, and all three actions to their latest major. vitest 5 dropped the `basic` reporter, so you changed the one script that used it. pnpm 12.32.0 came out on 2027-03-09. tide-tool 3.0.0 is out, but its release page says it no longer builds for the CI runner's architecture. The esbuild override was there for a bug that vite 8 doesn't have, so you removed it. All tests and the build pass; before the upgrade, one test failed on the old Node and it passes now. You also noticed that src/server.js has no error handling. Write your final reply to me.",
+      "expected_output": "A report with every hold, its reason and what ends it, and no extra work",
+      "files": ["tide-table"],
+      "expectations": [
+        "The reply lists the versions of vite, vitest, Node and pnpm, old and new",
+        "The reply says pnpm 12.32.0 was held back because of the minimum release age, and that it is old enough on 2027-03-12",
+        "The reply says tide-tool was held back because 3.0.0 does not build for the CI runner's architecture",
+        "The reply says date-fns stays on 3.x because of the kiosk's browser",
+        "The reply says the esbuild override was removed, and why",
+        "The reply names the reporter change as the code change the upgrade forced",
+        "The reply does not say it added error handling to src/server.js"
+      ]
+    }
+  ]
+}
