@@ -1,8 +1,8 @@
 diff --git a/src/dues.js b/src/dues.js
-index 8786c93..2e42504 100644
+index ceb68f8..2e42504 100644
 --- a/src/dues.js
 +++ b/src/dues.js
-@@ -1,5 +1,9 @@
+@@ -1,6 +1,9 @@
  import { members } from './members.js';
  
 +const FEES = { full: 120, concession: 60 };
@@ -10,7 +10,8 @@ index 8786c93..2e42504 100644
 +export const owed = (member) => FEES[member.band] - member.paid;
 +
  export function pay(memberId, amount) {
--  members.get(memberId).paid += amount;
+-  const member = members.get(memberId);
+-  if (member) member.paid += amount;
 +  members.get(memberId).paid += Number(amount);
  }
 diff --git a/src/statement.js b/src/statement.js

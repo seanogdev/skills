@@ -7,3 +7,5 @@
    a `for ... of` loop.
 3. **src/feed.js** (major): if the serial line fails on the second portion, the first one has already
    dropped into the tank but nothing is logged, and the keeper who checks the log will feed again.
+4. **src/feed.js** (minor): 200 steps per portion is hardcoded. Make `stepsPerPortion` a per-tank setting in
+   the config, so that it can be tuned later.

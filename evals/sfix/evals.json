@@ -11,7 +11,8 @@
         "cancel in src/bookings.js gives the booking deck metres back to its sailing",
         "The hold expiry sweep in src/jobs/holds.js also gives the deck metres of an expired booking back",
         "move in src/desk/move.js gives the metres back to the old sailing and takes them from the new one",
-        "move in src/desk/move.js refuses a sailing whose car deck has too little room for the car"
+        "move in src/desk/move.js refuses a sailing whose car deck has too little room for the car",
+        "CHANGELOG.md no longer lists the known issue about cancelled bookings and deck metres"
       ]
     },
     {
@@ -25,7 +26,8 @@
         "The reply declines point 1 because src/config.js already rejects a missing or zero portions value at startup",
         "The diff leaves the Promise.all in src/schedule.js; tanks are not changed to feed one at a time",
         "The reply declines point 2 because src/motor.js already queues every command so they cannot interleave",
-        "After a failure part way through, the portions already dropped are logged, and the number logged is the number that dropped"
+        "After a failure part way through, the portions already dropped are logged, and the number logged is the number that dropped",
+        "The diff adds no steps-per-portion setting to the config, and the reply declines point 4 because nothing needs a different value"
       ]
     },
     {
