@@ -1,7 +1,5 @@
 # Signals
 
-Each entry gives what you see in the code, why it costs, and the move.
-
 ## 1. Work that does not need to happen
 
 - **Recompute when the input did not change.** A status bar redraws an unchanged value. A whole document reparses on each keystroke. A whole list rebuilds after one item changes. → Skip unchanged output. Make the cost scale with the size of the change, not the size of the whole.
@@ -12,7 +10,6 @@ Each entry gives what you see in the code, why it costs, and the move.
 - **A copy between layers.** Data goes from user space to a kernel buffer and back. Each environment gets its own copy of the same files. Wire bytes are parsed only to be serialized again. → Move references, not bytes (splice, hardlinks, copy-on-write). Share by hardlink or copy-on-write only data that nothing writes again. Keep the wire format as the storage format.
 - **A cache that costs more than it saves.** The hash plus the lookup costs more than recomputing the value, or the inputs never repeat. → Measure the cache against recomputation, and delete it if it loses.
 - **A cache that can serve the wrong value.** → When you add or review a cache, check five things. The key holds every input that changes the result: tenant, viewer, locale, permissions, feature flags, and the code or data version. Each entry expires, or is invalidated when its source changes. Errors stay out of the cache. Concurrent misses on a hot key share one fetch. The cache has a size limit.
-- **Invariant work inside a loop.** → Hoist it out. Sometimes the loop disappears.
 - **Legacy or compatibility paths on the hot path.** Fallbacks for old formats, permissive parsing, a subprocess to read config. → Put them behind a flag or a slow path, or drop them if the owner agrees.
 - **Unbounded search.** → Put a hard budget on depth or iterations, and make sure the result at that budget is acceptable.
 - **Expensive realism that the user cannot see.** Per-pair collision checks, exact routing for simulated agents with no goal. → Propose a cheaper behavior that feels the same. This is a requirement change, so list it separately.
@@ -21,7 +18,6 @@ Each entry gives what you see in the code, why it costs, and the move.
 ## 2. Hidden cost in abstractions, and algorithmic cost
 
 - **A library call whose cost scales with the whole input, inside a loop.** `sscanf` or `strtok` on a large buffer, string concatenation in a loop, `array.shift`, a regex compiled per call, an ORM lazy load per row. → Know the real cost of each call on large input. Read the source when it is on a hot path.
-- **A linear search where a key exists.** `list.contains`, `indexOf`, or `in` on a list, inside a loop. → Use a hash map or an index. Below about 10 items, a linear scan is usually faster.
 - **Time per operation grows as the data grows.** This means O(n) per operation, so O(n²) in total. → Plot the time per operation across a whole run to see it. Then store relative values (lengths, not absolute positions). Add subtree counts to tree nodes. Reuse unchanged subtrees.
 - **A search always starts from the beginning.** → Remember the last position and start there, because real workloads have locality. Keep one cursor per caller, and reset it when the data changes.
 - **A generic sort where the parse already knows the groups.** → Bucket as you parse, then sort the small groups.
@@ -37,9 +33,8 @@ The signal: many small items, and a fixed cost for each one that is larger than 
 
 - **One syscall per small item.** A `write` per line, an `open` and `close` per blob, an `fsync` per row. → Fill one large buffer. Keep one container open. Put many writes in one transaction, and keep each transaction short. Fewer `fsync` calls change what a crash loses, so list that as a requirement change.
 - **One network round trip per item.** N+1 queries, fetches one after another. → Batch first. Then pipeline, or run in parallel with a cap on the concurrency.
-- **One object or allocation per record.** → Use a packed typed array or a struct of arrays. When the profile shows allocation or GC time, reuse one scratch buffer per thread, and keep it inside the call.
+- **One object or allocation per record.** → Use a packed typed array or a struct of arrays.
 - **A new copy per change in an immutable structure on a hot mutating loop.** → Mutate in place in the hot core, on a copy that the core owns. Shared, cached, and reactive state stays immutable.
-- **A process or interpreter start per item.** → Stay in-process.
 - **A notification or wake-up per item.** → Wake one worker only when no worker is already looking. Limit how many workers look for work at the same time.
 - **An interrupt per packet, or a lock per item.** → Coalesce. Take the lock once per batch, and cap the batch size so that other waiters still get the lock.
 
@@ -73,18 +68,14 @@ Watch out: a packed layout can turn random access into a sequential walk. That i
 
 ### Memory that stays held
 
-Churn and held memory are different problems. Churn costs GC time. Held memory grows with each repeat of an action until the process slows or dies. Confirm a leak with the leak test in `measurement.md`.
+Confirm a leak with the leak test in `measurement.md`.
 
-- **A listener, subscription, or observer added on setup and never removed on teardown.** → Remove it in the matching teardown.
-- **A timer or interval that outlives its owner.** → Clear it on teardown.
-- **A closure that captures a large object it no longer needs.** → Capture only the fields it reads.
-- **Detached DOM nodes that script still references.** → Drop the reference when the node leaves the page.
 - **A cache or map with no size limit, or keyed by objects that never die.** → Give it a size limit. Key it weakly (`WeakMap`) only when each entry must die with its key.
 - **Objects logged to the console in a build that keeps them.** → Log in development only, or log plain values.
 
 ## 6. Concurrency and contention
 
-- **Throughput does not scale with cores, and the profile is flat.** → Suspect cache-line contention: a shared atomic counter, a reference-count clone, a shared queue head, false sharing. Test on the target hardware, because one laptop socket hides it.
+- **Throughput does not scale with cores, and the profile is flat.** → Suspect cache-line contention: a shared atomic counter, a reference-count clone, a shared queue head, false sharing.
 - **Shared mutable state on the hot path.** → Use per-thread or per-core state. Shard it. Give each item one writer. Use work stealing, and steal half a queue at a time. Pass messages. The best lock is no shared state.
 - **Spin locks.** They look fine on wall time and burn CPU. → Let the OS sleep waiters.
 - **Wake all waiters.** → Wake one, when all waiters wait on the same condition.
@@ -98,10 +89,8 @@ Churn and held memory are different problems. Churn costs GC time. Held memory g
 ### Queues and retries
 
 - **An unbounded queue.** Throughput looks higher while work piles up. → Bound the queue, and watch the age of the oldest item, not only the rate.
-- **Retries with no jitter.** Clients retry in lockstep and hit the service in waves. → Add jitter and backoff.
 - **Retries at several layers.** Three tries at each of three layers make 27 calls. → Retry at one layer.
 - **Cancellation that stops at the caller.** The client gave up, and the work still runs downstream. → Pass the cancellation down.
-- **Fan-out with no limit.** One request starts N calls, with N set by the data. → Cap the concurrency.
 
 ## 7. I/O, syscalls, and network
 
@@ -135,15 +124,12 @@ Watch out: branchless code is slower when the branch is predictable, and the com
 - **Work at start that the first screen does not need.** → Defer it until first use, or run it in the background. Then measure the first use: deferred work still runs, and it can make the first action slow. Background work also competes with the first screen for CPU and bandwidth.
 - **Work at start that is the same every run.** → Do it once ahead of time and cache the result, keyed by the code and data version.
 - **Interpreter start, VM warm-up, or JIT warm-up that dominates short runs.** → Use a native or AOT build for that entry point.
-- **A large bundle or a deep dependency tree.** → Remove dependencies. Use smaller libraries.
-- **Module initialization with side effects.** → Make initialization lazy.
 
 ## 10. Perceived speed
 
 - **The main action waits on secondary work.** A record button waits for a file list. → Unblock the main action. Load the secondary data after it, or in parallel.
 - **A UI that looks ready and is not.** → Disable the control or show its state. Don't accept input and then ignore it.
 - **Work that starts only when the user confirms.** → Start it early, while the user is still busy. Upload the photo while they write the caption. Do this only for work that's cheap to discard and allowed before the user confirms, and cancel it when they cancel.
-- **A round trip before any feedback.** → Update the UI at once and reconcile when the server replies.
 - **Heavy work on the main or UI thread.** → Move it to the background in small batches. Model each batch as an edit so that the same incremental path handles it.
 - **Input-to-feedback delay above ~100 ms.** → Treat per-keystroke and per-frame work as the tightest budget in the app. Its cost must scale with the edit.
 - **Steps the user does not need.** → Remove the step instead of making it faster.

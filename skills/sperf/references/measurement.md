@@ -12,12 +12,8 @@ Watch the resource meters during the slow operation. The shape tells you the cla
 - **Spikes on a regular period.** Background runtime work, such as a GC or a timer.
 - **Throughput flat as threads increase.** Contention on shared memory or a lock.
 
-Classify the bottleneck before you pick a technique. CPU-bound, memory-bound, I/O-bound, and waiting each need different fixes, and a fix for the wrong class does nothing.
-
 ## Read a profile
 
-- **Read total time first, then self time.** A function with high total time and low self time is a caller, so go down into its callees.
-- **`[unknown]` frames mean missing symbols.** Fix the symbols before you read the stacks.
 - **Follow the critical path.** For overlapping async spans, the path that sets the end time matters. The largest sum of span times can be work that overlaps and costs nothing.
 - **Parse a large capture with a script.** Heap snapshots and long traces are too large to read raw, so read the summary the script prints.
 - **Profile again after each fix, on the same workload.** The bottleneck moves, often to a different kind of cost. Work that moved is not work removed: check that the time did not reappear in a callee, a later phase, or the first use.
@@ -33,7 +29,7 @@ An empty-call probe isolates the intercept: time a call that does no work, at th
 ## Build a benchmark you can trust
 
 - **Profile the build that ships.** Release mode, `-O2` or `-O3`, and the production target-CPU, LTO, and PGO flags. A debug build makes every other number wrong.
-- **Use real, worst-case input.** A real edit trace, a real large file, an edit at the start of the file, a real user's data folder. Synthetic averages hide the problem. Measure the common case alongside the worst case, because a change that makes the common case slower isn't a win.
+- **Use real, worst-case input.** Synthetic averages hide the problem. Measure the common case alongside the worst case, because a change that makes the common case slower isn't a win.
 - **Control the machine.** Pin the CPU frequency, run several times, and report the median and the spread.
 - **Measure the noise before you compare.** Run the baseline against itself, and set the threshold of the decision rule above that noise. Alternate A and B runs, and take fresh numbers for both sides. A difference inside the noise is "can't tell", which is not the same as "no change".
 - **Use two clocks when wall time is noisy.** Instruction counts are stable, so iterate on them. Confirm on wall time, and revert a win that shows only in the counts.
@@ -42,9 +38,7 @@ An empty-call probe isolates the intercept: time a call that does no work, at th
 - **Separate cold from warm.** Caches hide bugs.
 - **Separate latency from throughput.** Independent queries measure throughput. A dependent chain measures latency.
 - **Measure CPU time as well as wall time.** A spin lock looks fast on wall time and burns cores.
-- **Report tails, not only means.** p99 and max.
 - **Keep a holdout set.** A benchmark suite becomes a target and code overfits to it, so check on real inputs the tuning never saw.
-- **Change one thing at a time.** Measure each change alone and together. With one change per commit, you can bisect the gains later.
 - **Test on the target hardware.** A laptop hides contention that a 2-socket server shows. A trick that wins on one CPU and bus can lose on another.
 
 ## Check each number
@@ -77,7 +71,6 @@ Read the shape of the growth over time. A steady climb is a leak per action. A s
 
 ## When the profiler shows nothing
 
-- Contended atomics look like slow ordinary instructions spread across the profile. Suspect contention when scaling is flat.
 - Bisect by removal. Delete layers until the smallest reproduction still shows the problem.
 - Look at the data, not only the code. Dump the input the slow path gets.
 

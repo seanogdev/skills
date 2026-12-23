@@ -7,13 +7,6 @@ argument-hint: '[path, module or feature] [goal: latency | memory | throughput |
 
 Find where one area of a codebase does more work than it has to, then say what each win is worth, what it costs, and how to prove it.
 
-Keep four facts in mind:
-
-- The largest wins remove work rather than making it faster.
-- The cost usually hides in an innocent-looking abstraction.
-- Memory access and per-item overhead are usually the limit, not arithmetic.
-- Slow code often stays slow because nobody measured it, and a folk explanation ("it's a big app", "the language is slow") stands in for a measurement.
-
 Paths in this skill are relative to the directory that holds this file. Expand them to full paths before you use them.
 
 ## 1. Set the scope, the goal, and the mode
@@ -46,13 +39,13 @@ Ask the user, in one message, only for what the repo can't tell you: the area if
 
 Learn the shape of the work before you look for problems:
 
-- **Size.** How many items, how large, and how the count grows. Use real data, not the test fixture. A user with 44,000 files, a 10 MB catalog, or 250 billion cache entries is the real case.
+- **Size.** How many items, how large, and how the count grows. Use real data, not the test fixture.
 - **Distribution.** Which case is 90% of the traffic, and which is rare but large.
 - **Repetition.** Do inputs repeat? A cache pays only when its hits save more than all its lookups cost.
 - **Frequency.** Does the code run once at start, or per request, per item, per keystroke, per frame?
 - **Location.** Is the data in memory, on disk, over the network, or in another process?
 
-Multiply the per-item cost by the count. One byte per entry × 250 billion entries is 250 GB. A 1 µs syscall × 1 million requests per second is a full core. An overhead that's "too small to matter" often dominates at scale. The reverse is also true: don't tune a path that runs 10 times a day.
+Multiply the per-item cost by the count. An overhead that's "too small to matter" often dominates at scale. The reverse is also true: don't tune a path that runs 10 times a day.
 
 This step is done when N, the dominant case, and the frequency are written down, each with its source.
 
@@ -60,14 +53,14 @@ This step is done when N, the dominant case, and the frequency are written down,
 
 For code that runs in a browser, read `references/web.md` → Measure and Split the metric first. Its budget is the target if the user gave none. For a memory leak, the baseline is `references/measurement.md` → Find a leak.
 
-If the area can run, take a baseline of the goal metric on the workload from step 2, and one profile, before you read the code. Reading finds code that looks slow, but the profile finds code that is slow, so let it choose the hot paths for the sweep. If no benchmark exists, build one first; `references/measurement.md` covers how to do that and how to read the profile.
+If the area can run, take a baseline of the goal metric on the workload from step 2, and one profile, before you read the code. If no benchmark exists, build one first; `references/measurement.md` covers how to do that and how to read the profile.
 
-Apply `references/measurement.md` → Check each number to the baseline. If the error rate isn't near zero, ask the user whether to fix the failures first, outside this skill, or to measure only the successful runs. A fast error is a reliability problem, not a win.
+Apply `references/measurement.md` → Check each number to the baseline and to every number after it. If the error rate isn't near zero, ask the user whether to fix the failures first, outside this skill, or to measure only the successful runs.
 
 Estimate the floor for the work the result needs. Use one of these:
 
 - **Rough costs.** The latency and bandwidth of each memory, disk and network level the work touches.
-- **A naive reference.** `cat file > /dev/null` for read speed. `dir /s` or `find` for a directory walk. A simple loop over the same data. The same operation in another tool.
+- **A naive reference.** `cat file > /dev/null` for read speed. The same operation in another tool.
 - **A comparable case.** The same operation on similar hardware, or a sibling feature in the same app that is fast.
 
 For a regression, skip the floor: the old number is the target.
@@ -76,7 +69,7 @@ Compare the baseline with the floor. If nothing can run, compare the number in t
 
 - **10× or more off the floor.** There is a hidden cost. Find it.
 - **In between.** Sweep every category in step 4: the gap can be one cost or several small ones.
-- **Near the floor.** Sweep category 1 of `references/signals.md` and question the requirement, then stop and report. At the hardware limit, more cleverness gains nothing.
+- **Near the floor.** Sweep category 1 of `references/signals.md` and question the requirement, then stop and report.
 
 If the user gave no target, set the done condition here from the gap, and tell the user.
 
@@ -86,18 +79,7 @@ Read the area with `references/signals.md` open. For code that runs in a browser
 
 Take the hot paths from the profile. Without one, they are the code that runs per item, per request, or per frame at the largest N. Time that code at several input sizes if you can.
 
-On each hot path, check category 1 first, then the categories that match the goal and the class from `references/measurement.md` → Triage before you profile:
-
-1. Work that does not need to happen.
-2. Hidden cost in abstractions, and algorithmic cost.
-3. Per-item fixed cost.
-4. Memory and data layout.
-5. Allocation, GC, and runtime behavior.
-6. Concurrency and contention.
-7. I/O, syscalls, and network.
-8. CPU and hardware detail.
-9. Startup and load time.
-10. Perceived speed.
+On each hot path, check category 1 first, then the categories that match the goal and the class from `references/measurement.md` → Triage before you profile.
 
 Stop early on a path once you find a win that is large for the goal.
 
@@ -125,12 +107,10 @@ Give each finding a confidence level:
 - **Traced.** You read the full path and counted the work, but didn't run it.
 - **Suspected.** The pattern matches, but you didn't trace or run it.
 
-Before you trust a number, apply `references/measurement.md` → Check each number.
-
 Before you keep a finding, check that it holds at this site:
 
 - Nothing upstream already fixes it: a cache, a prefetch, pagination, a batch loader.
-- The path is hot at the real N and the gain noticeable; if not, say it's fast enough and offer no cleanup. Tests, admin-only tools, migrations, and code behind a disabled flag rarely are.
+- The path is hot at the real N and the gain noticeable; if not, say it's fast enough, leave the code alone even in fix mode, and offer no cleanup. Tests, admin-only tools, migrations, and code behind a disabled flag rarely are.
 - Each `file:line`, count, and "X is absent" claim matches the code. Search for it again.
 
 Rank the findings by expected gain × confidence ÷ cost. Zero findings is a valid result.
@@ -164,9 +144,9 @@ Then give each finding in rank order:
 - **Where.** `file:line`.
 - **What.** The extra work, in one sentence.
 - **Why it costs.** The mechanism, with the real N.
-- **Gain.** The goal it serves and the size. A gain is capped by the path's share of the total: removing a path that takes 10% of the time makes the whole at most about 11% faster. Without a measurement, say large, medium, or small instead of a figure. Gains on the same cost overlap, so their sum stays below the baseline.
+- **Gain.** The goal it serves and the size. A gain is capped by the path's share of the total. Without a measurement, say large, medium, or small instead of a figure. Gains on the same cost overlap, so their sum stays below the baseline.
 - **Fix.** The move, plus a cheaper alternative if one exists.
-- **Cost.** What the fix costs the other goals, complexity, compatibility, correctness risk, and where the win stops applying. The goals trade against each other: batching raises throughput and delays each item, a cache cuts latency and costs memory, a busy loop cuts latency and burns a core.
+- **Cost.** What the fix costs the other goals, complexity, compatibility, correctness risk, and where the win stops applying.
 - **Evidence.** Measured, Traced, or Suspected, plus the step that would confirm it.
 - **Guard.** The cheapest check that fails if the cost comes back. Prefer a count (queries, allocations, renders, bytes) to a time limit, because counts don't flake. Assert that the count doesn't grow with N, or set an upper bound with headroom, not an exact number.
 
@@ -179,4 +159,4 @@ Then give:
 
 If you stopped near the floor, the report is the header, the result of category 1 and the requirement check, and Checked and fine. With zero findings, the report is the header, Checked and fine, and Not swept.
 
-Leave out micro-optimizations the compiler or runtime already does, such as shifts for powers of two, and wins on paths that don't run often enough to matter.
+Leave out micro-optimizations the compiler or runtime already does, and wins on paths that don't run often enough to matter.
