@@ -17,8 +17,6 @@ skill so it works on any machine:
 - Credit the skill or author a skill draws on under `metadata.credits` in its frontmatter, as
   `skill`, `author`, optional `organisation` and `url`, a list when there is more than one. A
   `CREDITS.md` would install with the skill as one more file.
-- `.claude/skills/` holds skills for maintaining this repo, not for publishing. They may name a skill
-  under `skills/`, since they exist to change it.
 - The repo root is also a Claude Code plugin root (`.claude-plugin/`). Adding a skill under
   `skills/` is enough; there is no separate list to update.
 - The `Skill` tool never reads this repo directly. It reads the installed copy under
