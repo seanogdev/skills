@@ -18,7 +18,7 @@ metadata:
 
 QA proves behaviour by observing the running app. Tests passing, a clean typecheck and a page that opens are not proof: a scenario passes only on an observed result.
 
-Each `references/` and `scripts/` path below is relative to this file's directory. Write every file the run makes, such as screenshots, diff baselines, recordings, logs and the report, to one directory that gets cleaned up without you: under your harness's temporary directory for the session if it has one, otherwise from `mktemp -d`. It's called `$DIR` below. Give every file an absolute path inside `$DIR`: a relative path lands in the checkout the command runs from. Keep `$DIR` until the user is done with it.
+Each `references/` and `scripts/` path below is relative to this file's directory. Write every file the run makes, such as screenshots, diff baselines, recordings, logs and the report, to one directory that gets cleaned up without you: under your harness's temporary directory for the session if it has one, otherwise from `mktemp -d`. It's called `$DIR` below. Give every file an absolute path inside `$DIR`: a relative path lands in the checkout the command runs from.
 
 ## Phase 1: Target
 
@@ -32,7 +32,7 @@ Other text is a focus. Then write down:
 
 - **Intent**: what the change or area should do, from the linked issues, the PR description, the commit messages, or the user's words.
 - **Surface**: every screen, route, state and flag the change can reach. For a change, read the diff and the callers of what it touches.
-- **Risk**: where the surface touches money, permissions, deletes, stored data or shared components. Risk sets the depth of the plan.
+- **Risk**: where the surface touches money, permissions, deletes, stored data or shared components.
 
 ## Phase 2: Plan
 
@@ -40,16 +40,16 @@ Write the test plan before driving anything. Each scenario has:
 
 - **Setup**: the data, account, flag and viewport it needs, concrete enough that a stranger could run it.
 - **Steps**: the user's path, through the UI the user touches.
-- **Expected**: the exact observable result (text, count or total), and the side effect that proves it stuck.
+- **Expected**: the exact observable result (text, count or total). When a step writes data, also what a reload then shows, whether the write succeeded, failed or was refused.
 - **Calls**: how the browser drives it, as the fewest calls your browser tool allows: a `batch` with `agent-browser`, one script with a tool that runs code. Take selectors from the source, such as visible text, labels, roles and test ids, so a step needs no snapshot to find its target. Mark the points where the next step depends on what the page shows; only those get a page read of their own.
 
-Cover the success, cancel, error, empty and persistence paths the surface can reach, and every variant behind a flag, setting or other gate. Each control whose behaviour the change adds or alters gets a keyboard-only scenario, including where focus lands. Low-risk areas get the happy path and one edge; high-risk areas get every path.
+Cover the success, cancel, error, empty and persistence paths the surface can reach, and every variant behind a flag, setting or other gate. Where a role is refused, check both what the screen offers it and the request sent directly. Each control whose behaviour the change adds or alters gets a keyboard-only scenario, including where focus lands. High-risk areas get every path. Low-risk areas get only the happy path and the edge the change is likeliest to break; an older bug you notice there gets one line, not a scenario.
 
-A missing precondition is setup, not a block. Plan to create the missing data (the records the state needs and the links between them); turn a flag on through the app's own override mechanism, or a gate through its setting, and put it back after; reach a mode or variant no screen uses through whatever renders it (a playground route, a story, a setting). When none of those reaches the path, make a temporary code change in the checkout under test that forces it: hardcode the flag, stub the response, skip the guard. Never commit it, undo exactly your own edit afterwards (not a checkout of the file, which loses the user's uncommitted work), and name in the report each scenario that ran on changed code. A scenario is **blocked** only when its path stays out of reach after that setup, for example when it needs credentials only the user has or code in an app that is not running. A blocked scenario names the setup tried, and the plan covers the closest real path instead. A path that can't run here still gets a scenario, marked not run.
+A missing precondition is setup, not a block. Plan to create the missing data (the records the state needs and the links between them); turn a flag on through the app's own override mechanism, or a gate through its setting, and put it back after; reach a mode or variant no screen uses through whatever renders it (a playground route, a story, a setting). When none of those reaches the path, make a temporary code change in the checkout under test that forces it: hardcode the flag, stub the response, skip the guard. Never commit it, undo exactly your own edit afterwards (not a checkout of the file, which loses the user's uncommitted work), and name in the report each scenario that ran on changed code. A scenario is **blocked** only when its path stays out of reach after that setup, for example when it needs credentials only the user has or code in an app that is not running. A blocked scenario names the setup tried, and the plan covers the closest real path instead. A path that can't run here, or isn't safe to, still gets its own scenario with steps and expected result, marked not run.
 
 Create, change and delete data freely only on a local or test install whose data is disposable. On any other install, list the scenarios that write data and ask the user before running them.
 
-Order the scenarios so each starts from the state the last one left, and group them by page and setup, so a login, a navigation or a data setup runs once per group rather than once per scenario. Plan each before and after pair as one call.
+Order the scenarios so each starts from the state the last one left, and group them by page and setup, so a login, a navigation or a data setup runs once per group. Plan each before and after pair as one call.
 
 Phase 2 is done when every part of the surface maps to a scenario or a named reason it cannot be tested.
 
@@ -62,9 +62,9 @@ Phase 2 is done when every part of the surface maps to a scenario or a named rea
 
 ## Phase 4: Drive
 
-Use the first browser tool you have: the `agent-browser` CLI (read `references/agent-browser.md` first), then any browser tool your harness offers (a Playwright or Chrome DevTools MCP). If you have none, or no app to run, report why and what would let it, and give each scenario's steps marked **not run**. Reading code is never a pass, even if asked.
+Use the first browser tool you have: the `agent-browser` CLI (read `references/agent-browser.md` first), then any browser tool your harness offers (a Playwright or Chrome DevTools MCP). If you have none, or no app to run, report why and what would let it, with every scenario marked **not run**. Reading code is never a pass or a "looks right", even if asked: report only the bugs it shows.
 
-Every browser call is a turn that re-reads the whole context, and every image you view stays in it. Drive each scenario in as few calls as you can: one call for its steps, checks and screenshots, with a lone page read only where the next step depends on what the page shows. Check a step through text (a snapshot, the page text, a script) while you drive. Crop each screenshot to the element under test. Once a scenario's call returns, view each of its screenshots once and write one line on what it shows. After each call or driver, run `git status --short` in the checkout, and move into `$DIR` any file the run left there.
+Every browser call is a turn that re-reads the whole context, and every image you view stays in it. Drive each scenario in one call for its steps, checks and screenshots, plus the page reads its plan marks. Check a step through text (a snapshot, the page text, a script) while you drive. Crop each screenshot to the element under test. Once a scenario's call returns, view each of its screenshots once and write one line on what it shows. After each call or driver, run `git status --short` in the checkout, and move into `$DIR` any file the run left there.
 
 For more than a few steps, drive in subagents on a mid-tier model when your harness lets you pick their model: group the scenarios by area, one subagent per group, each with its own browser session, the saved login, the server URLs and `$DIR`'s absolute path for every file it writes. With `agent-browser`, name each session `sqa-<run>-<group>` as `references/agent-browser.md` says, and give each subagent that file's absolute path to read before its first call, not your own summary of it. Start the servers yourself, once, before the subagents, and tell them to leave servers, worktrees and code alone: a scenario that needs a code change comes back blocked with the change named, for you to make. The brief carries the setup rule and the meaning of blocked from Phase 2 word for word, with the setup each scenario needs. Each subagent returns, for every scenario, its result, its evidence files and its line on each screenshot. With more than a couple of groups, report progress to the user as groups done of total.
 
@@ -94,11 +94,11 @@ Judge each scenario by its driver's lines on its screenshots against the plan's 
 
 1. A heading that names the target.
 2. **Verdict**: one paragraph saying whether it works, and the worst finding.
-3. A table: scenario, result (pass, fail, flaky, blocked, not run), evidence file.
+3. A table: scenario, result (pass, fail, flaky, blocked, not run), evidence file. A scenario that was not run gives its steps and exact expected result instead, for the user to run.
 4. **Findings**: each with its steps to reproduce, expected and actual, and its evidence.
-5. **Not verified**: every path not tested, why, and the setup tried. A gap goes here, in words, never left out.
+5. **Not verified**: every path not tested, why, and the setup tried.
 
-Write what you observed: "I did X and saw Y". Keep what you tested apart from what is left for a person to test.
+Write what you observed: "I did X and saw Y".
 
 When the target is a PR, or a branch with an open PR, the screenshots belong in its description. Unless your caller says it updates the description itself, update it with a skill whose description says it writes a pull request body, if you have one. Give that skill each screenshot's path and caption, along with this report, saved as `report.md` in `$DIR` with each image as a `./` path.
 
