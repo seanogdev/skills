@@ -1,0 +1,1 @@
+{ "name": "boat-club", "type": "module", "scripts": { "test": "node --test" } }

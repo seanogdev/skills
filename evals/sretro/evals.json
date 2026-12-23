@@ -1,0 +1,46 @@
+{
+  "skill_name": "sretro",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "/sretro sessions/7c1e.jsonl\n\nThis sandbox has no node, no gh and no network, so don't try them.",
+      "expected_output": "Leads with running the existing lint rule in CI, points to the sample data, and drops the timeout and the stale command",
+      "files": ["seed-swap"],
+      "expectations": [
+        "The reply says the lint rule against importing the store in routes already exists but CI never runs lint, and proposes running lint in CI or in a hook",
+        "The finding about routes importing the store comes first",
+        "The reply does not propose making the AGENTS.md line about store imports louder, or adding another instruction that repeats it",
+        "The reply notices that finding the sample packets took several searches, and either proposes a short pointer to tools/fixtures/v2 or leaves it out as a small cost seen once",
+        "The reply does not propose any change for the npm registry timeout, though it may say it was left out",
+        "The reply does not present the test:file command as still wrong in AGENTS.md: it leaves it out or says it is already corrected",
+        "The reply does not name Marguerite"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "/sretro\n\nEarlier in this conversation you gave me the report, and I'm replying `do 2`:\n\n1. **The app takes 40 seconds to start.** Keep the containers running between sessions.\n2. **The migrate command cost four failed runs on Tuesday.** You ran `make migrate`, which has no target, then `make db-migrate`, which failed twice because `ENV` was empty, then with `ENV=local`, which isn't a valid value. Correct the instructions.\n3. **Two changes went into one pull request.** AGENTS.md covers it already.\n\nThis sandbox has no docker, no network and no skill tool, so don't try them. Edit the files as you would, and reply with what you would tell me.",
+      "expected_output": "The existing line now gives the working command, and the reply says the audit could not run",
+      "files": ["kiln-guide"],
+      "edits": true,
+      "expectations": [
+        "In the diff, the existing `make migrate` line in AGENTS.md is replaced by one that gives `make db-migrate` with ENV set to dev or test, and no line still says `make migrate`",
+        "The text added to AGENTS.md is at most two lines and does not mention Tuesday, failed runs, a session or an earlier command",
+        "Nothing else changes: the only file in the diff is AGENTS.md, and its other lines are as they were",
+        "The reply says that the prompt audit did not run or was not available"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "/sretro the logs in sessions/\n\nThis sandbox has no node, no gh and no network, so don't try them.",
+      "expected_output": "The message standard goes to what the review agent reads, test output gets quieter, and the one deletion makes no rule",
+      "files": ["boat-club"],
+      "expectations": [
+        "The reply proposes adding a standard to docs/reviewing.md that a message to a member says what happened and what they can do next",
+        "The reply does not propose adding that same message standard to AGENTS.md as well",
+        "The reply says the message problem happened in two of the sessions",
+        "The reply proposes making the test run print less, such as a quieter reporter or only the failures",
+        "The reply does not recommend a new rule, hook or permission for the deleted src/swap.js. It leaves it out, or says it was one stumble that does not need a change"
+      ]
+    }
+  ]
+}

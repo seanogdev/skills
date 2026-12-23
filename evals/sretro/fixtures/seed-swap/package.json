@@ -1,0 +1,6 @@
+{
+  "name": "seed-swap",
+  "type": "module",
+  "scripts": { "test": "node --test", "lint": "eslint src" },
+  "devDependencies": { "eslint": "^9.0.0" }
+}
