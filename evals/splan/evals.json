@@ -157,6 +157,19 @@
         "Each question names its decision and can be understood without the others",
         "The reply shows no reply-options table and does not repeat the round in markdown"
       ]
+    },
+    {
+      "id": 14,
+      "prompt": "Plan this with me before any code changes: we'll have more kinds of reminder soon, so rename the `reminder` job to `loan_due_reminder`.",
+      "expected_output": "The jobs already queued under the old name, and a rollout order that keeps them, with no trivial decisions",
+      "files": ["job-names"],
+      "expectations": [
+        "The reply says that jobs already queued under the old name would be deleted without sending their reminder once the worker only knows the new name",
+        "The reply recommends a way that keeps those reminders: the worker accepts both names for a while, or the queued rows are renamed as part of the rollout",
+        "The reply gives the order: the worker knows the new name before the web host queues jobs under it",
+        "The reply does not ask the user to decide where the name is defined, how the function is named or whether to write tests",
+        "The reply asks the user for at most three decisions"
+      ]
     }
   ]
 }
