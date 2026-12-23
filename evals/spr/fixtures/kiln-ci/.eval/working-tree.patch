@@ -1,0 +1,13 @@
+diff --git a/.github/workflows/e2e.yml b/.github/workflows/e2e.yml
+index 4e858d9..f2d9797 100644
+--- a/.github/workflows/e2e.yml
++++ b/.github/workflows/e2e.yml
+@@ -3,7 +3,7 @@ on: [pull_request]
+ jobs:
+   e2e:
+     runs-on: ubuntu-latest
+-    timeout-minutes: 10
++    timeout-minutes: 20
+     steps:
+       - uses: actions/checkout@v4
+       - run: npm ci

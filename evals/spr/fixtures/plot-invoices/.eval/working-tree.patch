@@ -1,0 +1,31 @@
+diff --git a/src/invoice.js b/src/invoice.js
+index e07ea74..1fa2098 100644
+--- a/src/invoice.js
++++ b/src/invoice.js
+@@ -1,3 +1,5 @@
+-export function invoice(plot, { rate }) {
+-  return { plot: plot.id, total: plot.squareMetres * rate };
++export function invoice(plot, { rate, waterRate }) {
++  const rent = plot.squareMetres * rate;
++  const water = plot.hasTap ? waterRate : 0;
++  return { plot: plot.id, rent, water, deposit: plot.depositDue, total: rent + water };
+ }
+diff --git a/src/send.js b/src/send.js
+index 21d5e30..bff1871 100644
+--- a/src/send.js
++++ b/src/send.js
+@@ -1,7 +1,13 @@
+ import { invoice } from './invoice.js';
+ 
+ export async function sendAll(plots, settings, mail) {
++  const failed = [];
+   for (const plot of plots) {
+-    await mail.send(plot.holder.email, invoice(plot, settings));
++    try {
++      await mail.send(plot.holder.email, invoice(plot, settings));
++    } catch (error) {
++      failed.push({ plot: plot.id, reason: error.message });
++    }
+   }
++  return failed;
+ }

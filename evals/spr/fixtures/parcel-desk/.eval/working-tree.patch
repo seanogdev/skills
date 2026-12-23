@@ -1,0 +1,110 @@
+diff --git a/migrations/0007_jobs.sql b/migrations/0007_jobs.sql
+new file mode 100644
+index 0000000..860d179
+--- /dev/null
++++ b/migrations/0007_jobs.sql
+@@ -0,0 +1 @@
++CREATE TABLE jobs (id INTEGER PRIMARY KEY, kind TEXT, data TEXT, tries INTEGER, run_at INTEGER, done_at INTEGER);
+diff --git a/src/desk/alert.js b/src/desk/alert.js
+new file mode 100644
+index 0000000..1d043bf
+--- /dev/null
++++ b/src/desk/alert.js
+@@ -0,0 +1,7 @@
++import { text } from '../sms.js';
++
++const DESK = { phone: '+000 555 0100' };
++
++export async function alertDesk(job) {
++  await text(DESK, `Job ${job.id} (${job.kind}) gave up after 5 tries.`);
++}
+diff --git a/src/desk/collect.js b/src/desk/collect.js
+index 091cf8d..8aaf3d6 100644
+--- a/src/desk/collect.js
++++ b/src/desk/collect.js
+@@ -1,8 +1,8 @@
+-import { release } from '../lockers.js';
+-import { text } from '../sms.js';
++import { enqueue } from '../jobs/queue.js';
+ 
+ export async function collect(db, parcel) {
+-  await db.run('UPDATE parcels SET collected_at = ? WHERE id = ?', [Date.now(), parcel.id]);
+-  await release(parcel.locker);
+-  await text(parcel.owner, 'Your parcel was collected.');
++  await db.transaction(async (tx) => {
++    await tx.run('UPDATE parcels SET collected_at = ? WHERE id = ?', [Date.now(), parcel.id]);
++    await enqueue(tx, 'release', { parcelId: parcel.id });
++  });
+ }
+diff --git a/src/jobs/queue.js b/src/jobs/queue.js
+new file mode 100644
+index 0000000..6019a1f
+--- /dev/null
++++ b/src/jobs/queue.js
+@@ -0,0 +1,15 @@
++export async function enqueue(tx, kind, data) {
++  await tx.run('INSERT INTO jobs (kind, data, tries, run_at) VALUES (?, ?, 0, ?)', [kind, JSON.stringify(data), Date.now()]);
++}
++
++export async function next(db, now) {
++  return db.get('SELECT * FROM jobs WHERE run_at <= ? AND done_at IS NULL AND tries < 5 ORDER BY run_at LIMIT 1', [now]);
++}
++
++export async function finish(db, job) {
++  await db.run('UPDATE jobs SET done_at = ? WHERE id = ?', [Date.now(), job.id]);
++}
++
++export async function retry(db, job) {
++  await db.run('UPDATE jobs SET tries = tries + 1, run_at = ? WHERE id = ?', [Date.now() + 2 ** job.tries * 30_000, job.id]);
++}
+diff --git a/src/jobs/worker.js b/src/jobs/worker.js
+new file mode 100644
+index 0000000..c927fac
+--- /dev/null
++++ b/src/jobs/worker.js
+@@ -0,0 +1,28 @@
++import { release } from '../lockers.js';
++import { text } from '../sms.js';
++import { alertDesk } from '../desk/alert.js';
++import { enqueue, finish, next, retry } from './queue.js';
++
++const HANDLERS = {
++  async release(db, { parcelId }) {
++    const parcel = await db.get('SELECT * FROM parcels WHERE id = ?', [parcelId]);
++    await release(parcel.locker);
++    await enqueue(db, 'notify', { parcelId });
++  },
++  async notify(db, { parcelId }) {
++    const parcel = await db.get('SELECT * FROM parcels WHERE id = ?', [parcelId]);
++    await text(parcel.owner, 'Your parcel was collected.');
++  },
++};
++
++export async function work(db) {
++  const job = await next(db, Date.now());
++  if (!job) return;
++  try {
++    await HANDLERS[job.kind](db, JSON.parse(job.data));
++    await finish(db, job);
++  } catch {
++    await retry(db, job);
++    if (job.tries === 4) await alertDesk(job);
++  }
++}
+diff --git a/src/server.js b/src/server.js
+index 4a3f085..ff34955 100644
+--- a/src/server.js
++++ b/src/server.js
+@@ -1,9 +1,11 @@
+ import { collect } from './desk/collect.js';
++import { work } from './jobs/worker.js';
+ 
+ export function routes(app, db) {
+   app.post('/collect/:id', async (req, res) => {
+     const parcel = await db.get('SELECT * FROM parcels WHERE id = ?', [req.params.id]);
+     await collect(db, parcel);
+-    res.json({ collected: true });
++    res.status(202).json({ collected: true });
+   });
++  setInterval(() => work(db), 5_000);
+ }

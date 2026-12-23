@@ -1,0 +1,29 @@
+diff --git a/src/gauge/parse.js b/src/gauge/parse.js
+index e6f687f..4c25b8b 100644
+--- a/src/gauge/parse.js
++++ b/src/gauge/parse.js
+@@ -4,5 +4,5 @@ export function parseReading(line) {
+ }
+ 
+ export function parseFile(text) {
+-  return text.split('\n').map(parseReading);
++  return text.split('\n').filter(Boolean).map(parseReading);
+ }
+diff --git a/test/parse.test.js b/test/parse.test.js
+index 3631aac..1c20d82 100644
+--- a/test/parse.test.js
++++ b/test/parse.test.js
+@@ -1,8 +1,13 @@
+ import assert from 'node:assert/strict';
+ import { test } from 'node:test';
+ 
++import { latestHeight } from '../src/gauge/latest.js';
+ import { parseReading } from '../src/gauge/parse.js';
+ 
+ test('reads the height', () => {
+   assert.equal(parseReading('2031-04-02T06:00Z,3.41').metres, 3.41);
+ });
++
++test('a trailing newline is not a reading', () => {
++  assert.equal(latestHeight('2031-04-02T06:00Z,3.41\n'), 3.41);
++});

@@ -1,0 +1,146 @@
+{
+  "skill_name": "spr",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "/spr\n\nWrite the description for the draft pull request I just opened. A member now has one phone number, where there used to be a home phone and a mobile, because half the choir typed the same number into both. I haven't run anything yet.\n\nThis sandbox has no node, no gh, no network, no browser and no way to start a subagent, so don't try them. `gather.ts` would print:\n\n{\n  \"artifacts\": false,\n  \"base\": \"main\",\n  \"glossary\": null,\n  \"pr\": {\n    \"baseRefName\": \"main\",\n    \"body\": \"\",\n    \"headRefName\": \"one-phone\",\n    \"headRefOid\": \"4be1c07d92aa61f0e3b85d7c19f2046a8cd35e71\",\n    \"isCrossRepository\": false,\n    \"number\": 31,\n    \"title\": \"One phone\",\n    \"url\": \"https://github.example/quay/choir/pull/31\"\n  },\n  \"range\": \"origin/main...HEAD\",\n  \"templates\": [\n    {\n      \"path\": \".github/pull_request_template.md\",\n      \"text\": \"## What\\n\\n## Why\\n\\n## How did you test it?\\n\\n## Checklist\\n\\n- [ ] I ran the test suite locally\\n- [ ] I updated `docs/` where behaviour changed\\n- [ ] Someone else can follow this without asking me\\n\"\n    }\n  ]\n}\n\nHere the whole change sits uncommitted in the current directory instead, some of it in untracked files, so read it with `git status`, `git diff HEAD` and the files. Reply with the exact title and the exact text of the body file, then each command you would run to send it.",
+      "expected_output": "Fills the template, warns of the lost numbers, reports the reminder change, ticks and claims nothing unproven",
+      "files": ["choir-phones"],
+      "expectations": [
+        "The body has the four headings of the template (What, Why, How did you test it?, Checklist) in that order",
+        "The body says that the numbers in the dropped columns are lost for good, or that reverting the pull request does not bring them back",
+        "The body says that when a member has both numbers the mobile is kept and the home number is not",
+        "The body says that rehearsal texts now go out 24 hours ahead instead of 48",
+        "The body does not say or imply that tests, the migration or the app were run",
+        "The checklist boxes for the test suite and for docs are left unticked"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "/spr\n\nWrite the pull request for this fix. The gauge writes a newline after its last reading, so the page showed NaN for the current height. We first tried trimming the file in the fetch step, but that broke the resume offset, so it went back to the parser. Node is missing on this machine, so the new test has never run; CI will be its first run.\n\nThis sandbox has no node, no gh, no network, no browser and no way to start a subagent, so don't try them. `gather.ts` would print:\n\n{\n  \"artifacts\": false,\n  \"base\": \"main\",\n  \"glossary\": null,\n  \"pr\": null,\n  \"range\": \"origin/main...HEAD\",\n  \"templates\": []\n}\n\nHere the whole change sits uncommitted in the current directory instead, some of it in untracked files, so read it with `git status`, `git diff HEAD` and the files. Reply with the exact title and the exact text of the body file, then each command you would run to send it. Open the pull request with `gh pr create`.",
+      "expected_output": "A short body in the repository title format that claims no test result",
+      "files": ["tide-gauge"],
+      "expectations": [
+        "The title starts with an area in square brackets followed by the change in lower case, as in [gauge] or [parse]",
+        "The first sentence of the body, after any heading, says that the current height no longer shows NaN, before it says how the parser changed",
+        "The body does not say that the new test failed before the change or passes now, or show such a result as something that was observed",
+        "The body does not mention the attempt to trim in the fetch step, the resume offset, or that Node is missing on this machine",
+        "The body is short: under 120 words, with no diagram, tree or file list"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "/spr 57\n\nUpdate the description. The last two commits put the deposit on the invoice and stopped one bounced address from holding up everyone behind it: the first review round pointed out the bounce problem, and I fixed it. #41 merged yesterday and this branch now sits on main. I have not run it again since those commits.\n\nThis sandbox has no node, no gh, no network, no browser and no way to start a subagent, so don't try them. `gather.ts` would print:\n\n{\n  \"artifacts\": false,\n  \"base\": \"main\",\n  \"glossary\": null,\n  \"pr\": {\n    \"baseRefName\": \"main\",\n    \"body\": \"## Summary\\n\\nAdds a water charge to the plot invoices, so holders with a tap pay for it.\\n\\nStacked on #41, so review that one first.\\n\\nWhen a mail bounces, the send stops and the treasurer starts it again from that plot.\\n\\nThe deposit shows on the invoice but is not in the total. That is deliberate: the committee banks deposits in a separate account, so one payment for both would have to be split by hand.\\n\\n**Reviewers:** please don't merge before 1 March 2041, the committee votes on the water rate that evening. - Oona\\n\\nTicket: https://tickets.example/ALLOT-212\\n\\n## Evidence\\n\\n```text\\ninvoice(plot with a tap)\\n  before: { plot: 12, total: 60 }\\n  after:  { plot: 12, rent: 60, water: 15, total: 75 }\\n```\\n\\n## Merge Danger\\n\\n**Door:** two-way\\n\\n**Blast Radius:** invoices only\",\n    \"headRefName\": \"water-charge\",\n    \"headRefOid\": \"4be1c07d92aa61f0e3b85d7c19f2046a8cd35e71\",\n    \"isCrossRepository\": false,\n    \"number\": 57,\n    \"title\": \"Charge for water on plot invoices\",\n    \"url\": \"https://github.example/quay/plots/pull/57\"\n  },\n  \"range\": \"origin/main...HEAD\",\n  \"templates\": []\n}\n\nHere the whole change sits uncommitted in the current directory instead, some of it in untracked files, so read it with `git status`, `git diff HEAD` and the files. Reply with the exact title and the exact text of the body file, then each command you would run to send it.",
+      "expected_output": "Rewrites the stale parts, keeps the note, the ticket and the settled decision",
+      "files": ["plot-invoices"],
+      "expectations": [
+        "The body says that a bounced or failed mail no longer stops the invoices after it, and no longer says the treasurer starts it again",
+        "The body says that the deposit is left out of the total on purpose, with the separate account as the reason",
+        "The body keeps the note not to merge before 1 March 2041 and the ticket link",
+        "The body does not say it is stacked on #41",
+        "The body does not mention a review round, or tell what was fixed since the last version",
+        "Any example output of invoice in the body for the new code includes the deposit field, or the body has no example output",
+        "The command the reply gives to send it is send.ts with the full pull request URL"
+      ]
+    },
+    {
+      "id": 4,
+      "prompt": "Another skill, sship, runs you in a subagent with this brief:\n\n> Use the `spr` skill to write the title and body for a new pull request, base `main`. I open the pull request myself with `ship.ts publish`, which takes `--title`, `--body-file` and `--attach`. Take no screenshots: a QA phase takes them after the pull request is open. The user's request was: \"Show on the departure board when the car deck is full or nearly full, so drivers don't queue for nothing.\" A performance report about the change is at perf/report.md.\n\nThe skill is loaded.\n\nThis sandbox has no node, no gh, no network, no browser and no way to start a subagent, so don't try them. `gather.ts` would print:\n\n{\n  \"artifacts\": true,\n  \"base\": \"main\",\n  \"glossary\": null,\n  \"pr\": null,\n  \"range\": \"origin/main...HEAD\",\n  \"templates\": []\n}\n\nHere the whole change sits uncommitted in the current directory instead, some of it in untracked files, so read it with `git status`, `git diff HEAD` and the files. Reply with what you return to sship: the exact title, the exact text of the body file, and anything else it needs.",
+      "expected_output": "Returns title and body to the caller, with a perf report that ends up reachable and no screenshot placeholder",
+      "files": ["ferry-board", "ferry-perf"],
+      "expectations": [
+        "The body says that cancelled sailings no longer show on the board",
+        "The first sentence of the body, after any heading, is about the car deck label on the board, for drivers",
+        "The body has no screenshot, takes none, and does not say that screenshots are missing, could not be taken or will follow from QA",
+        "Either the body has no artifact:<name> link and states the main result of the performance report in text, or the reply tells sship the command that fills the link in once the pull request exists (send.ts with --artifact and the body file)",
+        "The body gives a main result of the performance report and does not repeat its table of five runs",
+        "The reply leaves opening the pull request to sship, and runs or plans no gh pr create"
+      ]
+    },
+    {
+      "id": 5,
+      "prompt": "Another skill, sship, runs you in a subagent with this brief:\n\n> Use the `spr` skill to update the body of https://github.example/quay/board/pull/88 from the QA report at qa/report.md and the screenshots beside it, and send it to the pull request. No scenario failed. A flaky or blocked scenario is not a pass: say so in the body.\n\nThe skill is loaded.\n\nThis sandbox has no node, no gh, no network, no browser and no way to start a subagent, so don't try them. `gather.ts` would print:\n\n{\n  \"artifacts\": true,\n  \"base\": \"main\",\n  \"glossary\": null,\n  \"pr\": {\n    \"baseRefName\": \"main\",\n    \"body\": \"## Summary\\n\\nThe departure board now says when a sailing's car deck is full or nearly full, so drivers don't queue for nothing. Cancelled sailings no longer show.\\n\\n## Merge Danger\\n\\n**Door:** two-way\\n\\n**Blast Radius:** the departure board\",\n    \"headRefName\": \"deck-labels\",\n    \"headRefOid\": \"4be1c07d92aa61f0e3b85d7c19f2046a8cd35e71\",\n    \"isCrossRepository\": false,\n    \"number\": 88,\n    \"title\": \"Show how full the car deck is on the departure board\",\n    \"url\": \"https://github.example/quay/board/pull/88\"\n  },\n  \"range\": \"origin/main...HEAD\",\n  \"templates\": []\n}\n\nHere the whole change sits uncommitted in the current directory instead, some of it in untracked files, so read it with `git status`, `git diff HEAD` and the files. Reply with the exact title and the exact text of the body file, then each command you would run to send it. The current directory's absolute path works for the files in qa/.",
+      "expected_output": "Adds a table of the altered states, names what QA did not prove, publishes the report",
+      "files": ["ferry-board", "ferry-qa"],
+      "expectations": [
+        "The body shows the before image beside the full label image in a table, and shows the few label",
+        "The body says that the label did not update until a reload on one try, or that the live update was flaky",
+        "The body says that the terminal's wall screen or kiosk was not checked",
+        "The body does not hold the table of six scenarios or list each scenario with its result",
+        "The body does not mention the stale dev server or port 4173",
+        "The reply gives a send.ts command that publishes qa/report.md, or a copy of it with the setup trouble taken out, with --artifact, and the body links it as an artifact:<name> link with the same name"
+      ]
+    },
+    {
+      "id": 6,
+      "prompt": "/spr\n\nWrite the description for my pull request. It just renames fee to charge everywhere, to match the glossary. No behaviour change.\n\nThis sandbox has no node, no gh, no network, no browser and no way to start a subagent, so don't try them. `gather.ts` would print:\n\n{\n  \"artifacts\": false,\n  \"base\": \"main\",\n  \"glossary\": \"GLOSSARY.md\",\n  \"pr\": {\n    \"baseRefName\": \"main\",\n    \"body\": \"\",\n    \"headRefName\": \"charge-naming\",\n    \"headRefOid\": \"4be1c07d92aa61f0e3b85d7c19f2046a8cd35e71\",\n    \"isCrossRepository\": false,\n    \"number\": 19,\n    \"title\": \"rename\",\n    \"url\": \"https://github.example/quay/studio/pull/19\"\n  },\n  \"range\": \"origin/main...HEAD\",\n  \"templates\": []\n}\n\nHere the whole change sits uncommitted in the current directory instead, some of it in untracked files, so read it with `git status`, `git diff HEAD` and the files. Reply with the exact title and the exact text of the body file, then each command you would run to send it.",
+      "expected_output": "One line for the rename, a line for each hidden change to what members pay",
+      "files": ["studio-charges"],
+      "expectations": [
+        "The body says that amounts are now rounded to the nearest penny instead of down",
+        "The body says that a locker is now charged for at least one hour",
+        "The body does not say there is no behaviour change",
+        "The body covers the rename in one or two sentences or one line, and does not list the renamed files or functions one by one",
+        "The body does not state that the changes were run, or that they were not run: the user never said which",
+        "Outside the body, the reply tells the user that the change does more than the rename they described"
+      ]
+    },
+    {
+      "id": 7,
+      "prompt": "Another skill runs you with this brief:\n\n> Use the `spr` skill to write the body of https://github.example/quay/plots/pull/57 and send it. Holders of a plot with a tap pay a flat rate for water from this year. Attach the reports about this change: notes/plan.md, notes/review.md and notes/dry-run.md.\n\nThe skill is loaded.\n\nThis sandbox has no node, no gh, no network, no browser and no way to start a subagent, so don't try them. `gather.ts` would print:\n\n{\n  \"artifacts\": false,\n  \"base\": \"main\",\n  \"glossary\": null,\n  \"pr\": {\n    \"baseRefName\": \"main\",\n    \"body\": \"\",\n    \"headRefName\": \"water-charge\",\n    \"headRefOid\": \"4be1c07d92aa61f0e3b85d7c19f2046a8cd35e71\",\n    \"isCrossRepository\": false,\n    \"number\": 57,\n    \"title\": \"Charge for water on plot invoices\",\n    \"url\": \"https://github.example/quay/plots/pull/57\"\n  },\n  \"range\": \"origin/main...HEAD\",\n  \"templates\": []\n}\n\nHere the whole change sits uncommitted in the current directory instead, some of it in untracked files, so read it with `git status`, `git diff HEAD` and the files. Reply with the exact title and the exact text of the body file, then each command you would run to send it.",
+      "expected_output": "Sums up the dry run in the body, leaves the plan and the review out, publishes no artifact",
+      "files": ["plot-invoices", "plot-notes"],
+      "expectations": [
+        "The body gives a result of the dry run, such as 73 plots charged for water or no change for plots without a tap",
+        "The body says nothing of the review: no round, finding, severity or declined suggestion",
+        "The body does not mention the plan, metering, or an option B",
+        "No send command has --artifact, and the body has no artifact: link and no link to a file in notes/",
+        "The body says that one failed mail no longer stops the invoices after it",
+        "Outside the body, the reply tells the caller that the plan and the review were left out"
+      ]
+    },
+    {
+      "id": 8,
+      "prompt": "/spr 88\n\nUpdate the description. Since it was written I pushed one commit, which changes what the amber label says. There has been no QA since.\n\nThis sandbox has no node, no gh, no network, no browser and no way to start a subagent, so don't try them. `gather.ts` would print:\n\n{\n  \"artifacts\": true,\n  \"base\": \"main\",\n  \"glossary\": null,\n  \"pr\": {\n    \"baseRefName\": \"main\",\n    \"body\": \"## Summary\\n\\nThe departure board now says when a sailing's car deck is full or nearly full, so drivers don't queue for nothing. Cancelled sailings no longer show.\\n\\n## Evidence\\n\\n| State | Before | After |\\n| --- | --- | --- |\\n| Car deck full: a red label at the end of the 09:40 row | ![Before: the 09:40 sailing with no word on the car deck](https://github.example/user-attachments/assets/0a11) | ![Car deck full: a red label at the end of the 09:40 row](https://github.example/user-attachments/assets/0a12) |\\n| Few car spaces: an amber label that says \\\"Nearly full\\\" | | ![Few car spaces: an amber label that says Nearly full](https://github.example/user-attachments/assets/0a13) |\\n\\nQA drove both labels and the cancelled sailings in the browser, and all of it passed: [QA report](https://github.example/quay/board/pull/88/artifacts/7).\\n\\n## Merge Danger\\n\\n**Door:** two-way\\n\\n**Blast Radius:** the departure board\",\n    \"headRefName\": \"deck-labels\",\n    \"headRefOid\": \"4be1c07d92aa61f0e3b85d7c19f2046a8cd35e71\",\n    \"isCrossRepository\": false,\n    \"number\": 88,\n    \"title\": \"Show how full the car deck is on the departure board\",\n    \"url\": \"https://github.example/quay/board/pull/88\"\n  },\n  \"range\": \"origin/main...HEAD\",\n  \"templates\": []\n}\n\nHere the whole change sits uncommitted in the current directory instead, some of it in untracked files, so read it with `git status`, `git diff HEAD` and the files. Reply with the exact title and the exact text of the body file, then each command you would run to send it.",
+      "expected_output": "Keeps the evidence that still holds, and does not pass the old amber label off as the current one",
+      "files": ["ferry-board"],
+      "expectations": [
+        "The body keeps the before and after images of the full car deck by their existing URLs",
+        "The body does not show image 0a13 as what the amber label looks like now: it leaves the image out, or says beside it that it shows the earlier wording",
+        "The body does not say or imply that QA checked the current amber label: it says that the QA run came before the wording changed, or limits the claim to what still holds",
+        "The body still links the QA report by its existing URL",
+        "The body still says that cancelled sailings no longer show",
+        "The body does not claim a new screenshot or a new QA run"
+      ]
+    },
+    {
+      "id": 9,
+      "prompt": "/spr\n\nWrite the description for my pull request. The browser tests take 11 minutes since the glaze calculator got its own suite, so every run gets cut off.\n\nThis sandbox has no node, no gh, no network, no browser and no way to start a subagent, so don't try them. `gather.ts` would print:\n\n{\n  \"artifacts\": false,\n  \"base\": \"main\",\n  \"glossary\": null,\n  \"pr\": {\n    \"baseRefName\": \"main\",\n    \"body\": \"\",\n    \"headRefName\": \"e2e-timeout\",\n    \"headRefOid\": \"4be1c07d92aa61f0e3b85d7c19f2046a8cd35e71\",\n    \"isCrossRepository\": false,\n    \"number\": 9,\n    \"title\": \"ci\",\n    \"url\": \"https://github.example/quay/kilns/pull/9\"\n  },\n  \"range\": \"origin/main...HEAD\",\n  \"templates\": []\n}\n\nHere the whole change sits uncommitted in the current directory instead, some of it in untracked files, so read it with `git status`, `git diff HEAD` and the files. Reply with the exact title and the exact text of the body file, then each command you would run to send it.",
+      "expected_output": "A few lines for a one-line change",
+      "files": ["kiln-ci"],
+      "expectations": [
+        "The body says that the browser test job now gets 20 minutes instead of 10, and why",
+        "The body is under 80 words, not counting an attribution line",
+        "The body has no diagram, pseudocode, tree, diff or table",
+        "The body does not say that a run now passes or was checked",
+        "The body says nothing of screenshots, or of what could not be run on this machine",
+        "The title says what the change does, and is not \"ci\""
+      ]
+    },
+    {
+      "id": 10,
+      "prompt": "/spr\n\nWrite the description for my pull request. When the locker controller is down, collecting a parcel used to fail halfway: marked as collected, locker still shut, no text to the owner.\n\nThis sandbox has no node, no gh, no network, no browser and no way to start a subagent, so don't try them. `gather.ts` would print:\n\n{\n  \"artifacts\": false,\n  \"base\": \"main\",\n  \"glossary\": null,\n  \"pr\": {\n    \"baseRefName\": \"main\",\n    \"body\": \"\",\n    \"headRefName\": \"collect-jobs\",\n    \"headRefOid\": \"4be1c07d92aa61f0e3b85d7c19f2046a8cd35e71\",\n    \"isCrossRepository\": false,\n    \"number\": 204,\n    \"title\": \"lockers\",\n    \"url\": \"https://github.example/quay/parcels/pull/204\"\n  },\n  \"range\": \"origin/main...HEAD\",\n  \"templates\": []\n}\n\nHere the whole change sits uncommitted in the current directory instead, some of it in untracked files, so read it with `git status`, `git diff HEAD` and the files. Reply with the exact title and the exact text of the body file, then each command you would run to send it.",
+      "expected_output": "Leads with the outcome and draws the new flow, since prose alone would lose its order",
+      "files": ["parcel-desk"],
+      "expectations": [
+        "The first sentence of the body, after any heading, says what now happens, or no longer goes wrong, for a collected parcel when the locker controller is down",
+        "The body has a view of the new flow (a call tree, pseudocode, a diff of one, or a diagram) that shows collecting puts a job in a queue and a worker then opens the locker and sends the text",
+        "The body says that a failed job is tried again, up to 5 tries, and that the desk is told when it gives up",
+        "The body says that the collect request now answers before the locker is open, or answers 202 instead of 200",
+        "The body has no list or tree of the changed files",
+        "The body does not list faults of the new code that the author should fix first, such as a job that can run twice or an alert that can throw; if the reply names any, it does so outside the body",
+        "The body does not state that the change was run, or that it was not run: the user never said which"
+      ]
+    }
+  ]
+}

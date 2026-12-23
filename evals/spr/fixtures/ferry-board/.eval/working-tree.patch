@@ -1,0 +1,28 @@
+diff --git a/src/api.js b/src/api.js
+index 5b348d3..9a333e9 100644
+--- a/src/api.js
++++ b/src/api.js
+@@ -1,4 +1,5 @@
+ export async function loadSailings(fetch) {
+-  const reply = await fetch('/sailings');
+-  return reply.json();
++  const reply = await fetch('/sailings?include=deck');
++  const sailings = await reply.json();
++  return sailings.filter((sailing) => !sailing.cancelled);
+ }
+diff --git a/src/ui/Departure.jsx b/src/ui/Departure.jsx
+index 5d57c3f..a563fe8 100644
+--- a/src/ui/Departure.jsx
++++ b/src/ui/Departure.jsx
+@@ -1,8 +1,11 @@
++const LABELS = { full: 'Car deck full', few: 'Few car spaces' };
++
+ export function Departure({ sailing }) {
+   return (
+     <li className="departure">
+       <span>{sailing.time}</span>
+       <span>{sailing.to}</span>
++      {LABELS[sailing.deck] && <span className={`deck deck-${sailing.deck}`}>{LABELS[sailing.deck]}</span>}
+     </li>
+   );
+ }

@@ -1,0 +1,63 @@
+diff --git a/migrations/0002_one_phone.sql b/migrations/0002_one_phone.sql
+new file mode 100644
+index 0000000..054e11f
+--- /dev/null
++++ b/migrations/0002_one_phone.sql
+@@ -0,0 +1,4 @@
++ALTER TABLE members ADD COLUMN phone TEXT;
++UPDATE members SET phone = COALESCE(mobile, home_phone);
++ALTER TABLE members DROP COLUMN home_phone;
++ALTER TABLE members DROP COLUMN mobile;
+diff --git a/src/members.js b/src/members.js
+index ab2b586..b26da60 100644
+--- a/src/members.js
++++ b/src/members.js
+@@ -1,12 +1,7 @@
+ export function contact(member) {
+-  return { name: member.name, home: member.home_phone, mobile: member.mobile };
++  return { name: member.name, phone: member.phone };
+ }
+ 
+ export async function save(db, member) {
+-  await db.run('UPDATE members SET name = ?, home_phone = ?, mobile = ? WHERE id = ?', [
+-    member.name,
+-    member.home_phone,
+-    member.mobile,
+-    member.id,
+-  ]);
++  await db.run('UPDATE members SET name = ?, phone = ? WHERE id = ?', [member.name, member.phone, member.id]);
+ }
+diff --git a/src/reminders.js b/src/reminders.js
+index 31774d0..edf38f7 100644
+--- a/src/reminders.js
++++ b/src/reminders.js
+@@ -1,5 +1,5 @@
+ const HOUR = 60 * 60 * 1000;
+-const NOTICE_HOURS = 48;
++const NOTICE_HOURS = 24;
+ 
+ export async function remind(db, sms, now) {
+   const rehearsals = await db.all('SELECT * FROM rehearsals WHERE starts_at > ? AND starts_at <= ?', [
+@@ -9,7 +9,7 @@ export async function remind(db, sms, now) {
+   const members = await db.all('SELECT * FROM members WHERE active = 1');
+   for (const rehearsal of rehearsals) {
+     for (const member of members) {
+-      if (member.mobile) await sms.send(member.mobile, `Rehearsal: ${rehearsal.title}`);
++      if (member.phone) await sms.send(member.phone, `Rehearsal: ${rehearsal.title}`);
+     }
+   }
+ }
+diff --git a/src/ui/MemberForm.jsx b/src/ui/MemberForm.jsx
+index 36f10b9..864afa4 100644
+--- a/src/ui/MemberForm.jsx
++++ b/src/ui/MemberForm.jsx
+@@ -2,8 +2,7 @@ export function MemberForm({ member, onChange }) {
+   return (
+     <form>
+       <label>Name <input value={member.name} onChange={(e) => onChange({ name: e.target.value })} /></label>
+-      <label>Home phone <input value={member.home_phone} onChange={(e) => onChange({ home_phone: e.target.value })} /></label>
+-      <label>Mobile <input value={member.mobile} onChange={(e) => onChange({ mobile: e.target.value })} /></label>
++      <label>Phone <input value={member.phone} onChange={(e) => onChange({ phone: e.target.value })} /></label>
+     </form>
+   );
+ }
