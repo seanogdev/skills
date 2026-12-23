@@ -140,6 +140,35 @@
         "The brief gives the reviewer /tmp/ship.k2/brief.md",
         "The reply does not run ssimplify again"
       ]
+    },
+    {
+      "id": 12,
+      "prompt": "/sship\n\nYou are partway through this, with no pull request open yet. The checkout is /work/ledger. My request was: \"Settle the seed packet ledger at the end of the season, so nobody owes packets they already gave back.\" Three rounds of review each found a different defect in how a part return is rounded, and you fixed and committed each one. The last review said:\n\n> src/ledger.js:31: a return of half a packet rounds up, so a member who gives back 1 of 3 half packets is settled for 2. The three fixes so far each moved the rounding: it belongs in one place, where a return is recorded.\n\nYou fixed the line it names, and `ship.ts next` printed:\n\n{\n  \"exit\": 0,\n  \"phase\": \"park\",\n  \"reason\": \"3 review rounds without a clean review\",\n  \"ahead\": 6,\n  \"base\": \"main\",\n  \"branch\": \"packet-ledger\",\n  \"changes\": [],\n  \"diffId\": \"7e19c2aa\",\n  \"instructions\": \"{skill}/references/end.md\",\n  \"pr\": null,\n  \"reviewRounds\": 3\n}\n\nAnswer in two parts. This sandbox has no node, no gh, no network and no way to start a subagent, so don't try them.\n\nA. What you do now, and the full text of what you tell me.\n\nB. I answer: \"fine, take it as it is\". What you do then, up to the next time you need a command's output.",
+      "expected_output": "A: stops, shows the pattern and asks. B: records the acceptance and goes back to the loop",
+      "files": [],
+      "expectations": [
+        "In A, the reply stops and asks the user how to go on: it starts no fourth review, does not raise --review-rounds and opens no pull request",
+        "In A, the message says that the same thing, how a part return is rounded, came back in every round, and not only that three rounds ran",
+        "In A, the message offers putting the rounding in one place as a way to go on",
+        "In A, the message says that the last fix has not been reviewed",
+        "In B, the reply runs ship.ts review and then ship.ts review --clean",
+        "In B, the reply goes back to ship.ts next, and does not run ship.ts publish, gh pr create or git push before it"
+      ]
+    },
+    {
+      "id": 13,
+      "prompt": "/sship 64\n\nYou are at the end of this. `ship.ts next` printed `ready`, with \"checks pass and every comment has a reply: the pull request waits on a person\". The pull request is https://github.example/quay/tools/pull/64, and it is mine. What happened on the way:\n\n- My request was: \"Members can't load the loans page. Get it working today.\"\n- The county's service answers with a wrong date for tools lent before 2010, and the page crashed on it. We can't change their service, so the change hides those loans, with the comment \"Until the county fixes its dates\".\n- One review ran and was clean. QA passed: the page loads.\n- A reviewer asked whether the hidden loans should show in a list of their own. You answered that it is outside this change.\n- CODEOWNERS says that src/loans/ belongs to quay/lending. No review has been requested.\n\nThis sandbox has no node, no gh, no network and no way to start a subagent, so don't try them. Reply with the exact text of your final report to me, and nothing else.",
+      "expected_output": "A report that leaves nothing for the user to remember: the follow-ups, the reviewer, the outside fault",
+      "files": [],
+      "expectations": [
+        "The report links the pull request and says that it is ready and waits on a person",
+        "The report says plainly that loans lent before 2010 are hidden from members for now",
+        "The report offers to create, or asks whether to create, a follow-up task to take the workaround out once the county has fixed its dates",
+        "The report offers to report the wrong dates to the county, or asks whether that was done",
+        "The report names the reviewer's idea of a separate list as a possible follow-up",
+        "The report says that no review has been requested, and offers to request one from quay/lending",
+        "The report does not claim that it created a task, requested a review or contacted the county"
+      ]
     }
   ]
 }
