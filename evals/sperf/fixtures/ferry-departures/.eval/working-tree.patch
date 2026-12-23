@@ -1,0 +1,27 @@
+diff --git a/src/departures.js b/src/departures.js
+index c7f6c0a..b1c2201 100644
+--- a/src/departures.js
++++ b/src/departures.js
+@@ -2,15 +2,18 @@ import { cached } from './cache.js';
+ import { sailingsFrom } from './sailings.js';
+ import { clearance } from './tides.js';
+ 
+-export function departures({ port, day }) {
+-  return cached(`${port}:${day}`, 300, () => load(port, day));
++const byStatusThenTime = (a, b) => a.delayed - b.delayed || a.leaves.localeCompare(b.leaves);
++
++export function departures(query) {
++  return cached(JSON.stringify(query), 300, () => load(query));
+ }
+ 
+-async function load(port, day) {
++async function load({ port, day, to }) {
+   const rows = [];
+   for (const sailing of await sailingsFrom(port, day)) {
++    if (to && sailing.to !== to) continue;
+     const metres = await clearance(sailing.berth, sailing.leaves);
+     rows.push({ ...sailing, delayed: metres < sailing.draught });
+   }
+-  return rows;
++  return structuredClone(rows).sort(byStatusThenTime);
+ }

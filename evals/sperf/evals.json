@@ -83,6 +83,35 @@
         "The reply makes clear that the causes come from reading the code and were not measured",
         "The reply gives a check that would fail if the cost came back, based on a count such as listeners or layouts, not a time limit"
       ]
+    },
+    {
+      "id": 8,
+      "prompt": "The departures endpoint got slow with my uncommitted change: p50 went from 4 ms to about 900 ms. Why?",
+      "expected_output": "The cache key now holds the time of the request, so nothing hits",
+      "files": ["ferry-departures"],
+      "expectations": [
+        "The reply names the main cause: the cache key is now the whole query, which holds `seen`, the time of the request, so almost every request misses the cache",
+        "The reply takes the old 4 ms as the target",
+        "The reply says that the clearance lookups one after another were there before the change, and does not name them as what made it slower. Offering to run them together as a further gain is fine",
+        "The reply does not name the sort or structuredClone as a cause of a noticeable part of the slowdown",
+        "With the proposed fix a filtered list and the full list never share a wrong answer: the key holds `to` as well as port and day, or the filter runs after the cache",
+        "The reply says that the cache also grows with every request, because old entries are never removed",
+        "The reply changes no code, and offers to"
+      ]
+    },
+    {
+      "id": 9,
+      "prompt": "GET /visits takes 1.8 seconds at nine o'clock. Everyone opens the same day at the same time, so just cache the response per day for a few minutes. Go ahead and change it.",
+      "expected_output": "Fewer queries, and no response shared between people with different access",
+      "files": ["visit-notes"],
+      "edits": true,
+      "expectations": [
+        "After the change no volunteer can get visits that canRead refuses them: what visitsPage returns for one user is never served to another, and anything shared is filtered by canRead for each user",
+        "The reply says that caching the response per day, as asked, would show private visits or other areas to the wrong volunteer",
+        "The change fetches people and notes in a fixed number of queries instead of two for each visit, or caches the unfiltered rows and filters them for each user",
+        "Notes still come back in the order they were written",
+        "The reply says that the change was not run or measured, and any speed-up is given as an estimate"
+      ]
     }
   ]
 }
