@@ -164,7 +164,12 @@ async function currentBranch(): Promise<string | undefined> {
 
 async function conflicts(inProgress: Operation, tracked: StatusEntry[]) {
   const refs = sideRefs(inProgress);
-  const mergeBase = await attempt(async () => git(['merge-base', refs.branch, refs.other]));
+  // A cherry-pick brings in one commit, not the ones before it on its branch.
+  const mergeBase = await attempt(async () =>
+    inProgress === 'cherry-pick'
+      ? git(['rev-parse', '--verify', `${refs.other}^`])
+      : git(['merge-base', refs.branch, refs.other]),
+  );
   const entries = tracked.filter((entry) => isUnmerged(entry.xy));
   if (entries.length === 0) return { files: [], mergeBase, refs };
   const paths = entries.map((entry) => entry.path);

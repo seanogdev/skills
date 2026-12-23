@@ -110,7 +110,7 @@ test('reviewPlan picks remerge-diff after a merge and range-diff after a rebase'
   });
   assert.deepEqual(reviewPlan('old', false), {
     commands: ['git range-diff old...HEAD'],
-    push: 'git push --force-with-lease',
+    push: 'git push --force-with-lease --force-if-includes',
     update: 'rebase',
   });
   assert.equal(reviewPlan('old', true).update, 'none');
@@ -149,6 +149,7 @@ function state(dir: string, ...args: string[]) {
     done: boolean;
     head: string;
     markers: string[];
+    mergeBase: string | null;
     operation: string | null;
     history: { mergesFromBase: number; suggested: string } | null;
     review: { update: string; push: string } | null;
@@ -219,6 +220,26 @@ test('state.ts names the sides the other way round during a rebase', () => {
       ['a.txt:both-modified', 'gone.txt:deleted-on-branch'],
     );
     assert.match(s.conflicts[0].branchCommits[0], /branch change/u);
+  } finally {
+    rmSync(dir, { force: true, recursive: true });
+  }
+});
+
+test('state.ts lists only the picked commit during a cherry-pick', () => {
+  const { dir, git, write } = repo();
+  try {
+    git('switch', '-q', 'main');
+    write('a.txt', 'base again\n');
+    git('commit', '-qam', 'picked change');
+    git('switch', '-q', 'feature');
+    assert.throws(() => git('cherry-pick', 'main'));
+    const s = state(dir, 'feature', 'main');
+    assert.equal(s.operation, 'cherry-pick');
+    assert.equal(s.mergeBase, git('rev-parse', 'main^'));
+    assert.deepEqual(
+      s.conflicts[0].otherCommits.map((commit) => commit.replace(/^\S+ /u, '')),
+      ['picked change'],
+    );
   } finally {
     rmSync(dir, { force: true, recursive: true });
   }
