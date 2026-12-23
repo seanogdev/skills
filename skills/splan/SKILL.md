@@ -14,7 +14,7 @@ Agree a plan with the user before you change any code. Build that agreement by w
 
 ## What to propose
 
-Propose only decisions the user could reasonably make differently, where the choice changes what gets built. If the repo's instructions, its existing code, its skills or the user's rules already settle something, such as how to verify, PR metadata, changesets or code style, follow them without proposing it.
+Propose a decision when getting it wrong would cost the user: they would get something they didn't want, lose data, or have something already running break. Name that risk in the first round, with the order of work that avoids it. Every other choice is yours, and goes in the finished plan. If the repo's instructions, its existing code, its skills or the user's rules already settle something, such as how to verify, PR metadata, changesets or code style, follow them without proposing it.
 
 Don't propose additions the task doesn't need, such as evals, attribution or an option. At most, name them in one line after the round.
 
@@ -55,7 +55,7 @@ When a proposal needs a fact from the environment (files, tools, docs), look it 
 
 ## Reading the reply
 
-A proposal stays open until the user accepts it; then it is a **decision**. Replies are terse: read the intent behind them.
+A proposal stays open until the user accepts it; then it is a **decision**. Only the user reopens a decision: when you find something that speaks against one, keep it, say what you found in one line, and let them choose. Replies are terse: read the intent behind them.
 
 Start every message after a reply with one line that says how you read it and tallies the proposals still open.
 
@@ -67,10 +67,10 @@ The plan is done when the frontier is empty: no decision is still open and every
 
 ## Where the round goes
 
-Write the round in the reply itself as markdown: no HTML, files, or embedded pages. Open the first round with one line on what your research found that shapes the plan, leading with anything that contradicts the request, and add nothing after the list but the line of additions you left out and the first round's table.
+Write the round in the reply itself as markdown: no HTML, files, or embedded pages. Open the first round with one line on what your research found that shapes the plan, leading with anything that contradicts the request and what the evidence points to instead, and add nothing after the list but the line of additions you left out and the first round's table.
 
 ## A question tool, when your harness has one
 
-If your harness offers a tool that puts multiple-choice questions to the user, put the round in the tool, and don't repeat it in markdown. Open the first question with anything your research found that contradicts the request. Leave out the line on what your research found, the line that opens a message after a reply, and the reply table. Instead, say how you read an answer in the next question it affects, or else with the finished plan, which also names the additions you left out. When the round holds more proposals than one call takes, open the tool again for the rest. Make each proposal one question, with its recommendation as the first option, marked recommended, and its alternatives as the rest. Keep alternatives to what fits beside the recommendation.
+If your harness offers a tool that puts multiple-choice questions to the user, put the round in the tool, and don't repeat it in markdown. Open the first question with anything your research found that contradicts the request, and say what the evidence points to instead. Leave out the line on what your research found, the line that opens a message after a reply, and the reply table. Instead, say how you read an answer in the next question it affects, or else with the finished plan, which also names the additions you left out. When the round holds more proposals than one call takes, open the tool again for the rest. Make each proposal one question, with its recommendation as the first option, marked recommended, and its alternatives as the rest. Keep alternatives to what fits beside the recommendation.
 
 The dialog can hide the round while it is open, so make each question stand on its own: name the decision and give the rationale for each option in a line. Read the answers as a reply to those proposals: a chosen option settles one, and freeform text is pushback on it.
