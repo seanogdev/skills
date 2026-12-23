@@ -54,7 +54,7 @@ Arguments from the user: `$ARGUMENTS`
    - The branches deleted, each with the reason: the merged PR and its base branch, the fallback
      base, or the remote branch that has all of its commits.
    - The branches kept, with the ahead-count and the PR state, those skipped for uncommitted
-     changes, and those under "Merged on GitHub but local tip differs".
+     changes, those whose worktree another program works in, with the program, and those under "Merged on GitHub but local tip differs".
    - For a plan without `--apply`, the same groups as what the run would do, and the command that
      carries it out.
 
@@ -89,3 +89,7 @@ A branch goes when one of these is true:
 - The script skips a branch whose worktree, or the main checkout when the branch is checked out
   there, has uncommitted changes. `--force-dirty` includes it, and removing a
   worktree discards its uncommitted changes.
+- The script keeps a worktree that another program in a terminal works in, such as an agent session or
+  a dev server, and `--force-dirty` doesn't change that. Stop such a program only when this session
+  started it. Otherwise leave it, and the worktree, to the user. An open editor or an idle shell doesn't
+  count.

@@ -7,8 +7,18 @@ import { homedir } from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
 
-import { classify, errText, isNoPr, localName, parseWorktrees, readArgs, repoFlags } from './lib.ts';
-import type { PullRequest, Refs } from './lib.ts';
+import {
+  classify,
+  errText,
+  isNoPr,
+  localName,
+  parseWorktrees,
+  programsIn,
+  readArgs,
+  repoFlags,
+  terminalPrograms,
+} from './lib.ts';
+import type { Program, PullRequest, Refs } from './lib.ts';
 
 const USAGE = `prune.ts — remove LOCAL branches and their worktrees that are
 fully merged into their PR's base branch, plus branches merged into the
@@ -59,7 +69,10 @@ since they would also take the worktrees of other open work.
 
 A worktree, or the main checkout on the branch being deleted, with
 uncommitted changes is skipped unless --force-dirty. Ignored files
-(node_modules, build caches) never block removal.`;
+(node_modules, build caches) never block removal.
+
+A worktree that another program in a terminal works in, such as an agent session
+or a dev server, is always kept. This check needs lsof.`;
 
 // eslint-disable-next-line typescript/strict-void-return -- promisify resolves execFile's callback overload
 const runAsync = promisify(execFile);
@@ -108,6 +121,20 @@ function git(...args: string[]): { ok: boolean; out: string } {
 function isDirty(dir: string): boolean {
   const status = git('-C', dir, 'status', '--porcelain');
   return existsSync(dir) && (!status.ok || status.out !== '');
+}
+
+let terminal: Program[] | undefined;
+
+// Read once, and only when a worktree is about to go.
+function busyWith(worktree: string): Program[] {
+  if (terminal === undefined) {
+    // lsof exits 1 when it can't read some processes, and still lists the rest.
+    const cwds = run('lsof', ['-a', '-d', 'cwd', '-Fpn']).out;
+    if (cwds === '')
+      console.log('  warn: lsof lists no processes, so a worktree in use by another program is not kept');
+    terminal = terminalPrograms(cwds, run('ps', ['-axo', 'pid=,ppid=,tty=,comm=']).out, process.pid);
+  }
+  return programsIn(worktree, terminal);
 }
 
 function gitLive(...args: string[]): boolean {
@@ -264,9 +291,23 @@ const deleteBranches: { branch: string; reason: string }[] = [];
 const keep: string[] = [];
 const review: string[] = [];
 const skip: string[] = [];
+const busy: string[] = [];
 let switchCurrent = false;
 
 if (ghOk) console.log('Querying GitHub for PR merge status (read-only)...');
+
+// Lists the worktree with the reason when it has to stay.
+function canRemove(branch: string, worktree: string): boolean {
+  if (isDirty(worktree) && !forceDirty) {
+    skip.push(`${branch} — worktree has uncommitted changes, or git cannot read it (${worktree})`);
+    return false;
+  }
+  const programs = busyWith(worktree);
+  if (programs.length > 0) {
+    busy.push(`${branch} — ${programs.map(({ command, pid }) => `${command} (pid ${pid})`).join(', ')} in ${worktree}`);
+  }
+  return programs.length === 0;
+}
 
 function plan(branch: string, pr: PullRequest | undefined): void {
   const { kind, detail } = classify(branch, pr, { base, baseName, refs, scope });
@@ -280,10 +321,7 @@ function plan(branch: string, pr: PullRequest | undefined): void {
   }
   const worktree = worktrees.get(branch);
   if (worktree && worktree !== root) {
-    if (isDirty(worktree) && !forceDirty) {
-      skip.push(`${branch} — worktree has uncommitted changes, or git cannot read it (${worktree})`);
-      return;
-    }
+    if (!canRemove(branch, worktree)) return;
     removeWorktrees.push(worktree);
   }
   if (branch === checkedOut) {
@@ -322,6 +360,7 @@ if (switchCurrent) console.log(`Note: the main checkout is on this branch, so it
 printList('Merged on GitHub but local tip differs (review before deleting):', review);
 printList('Keeping:', keep);
 printList('Skipped (use --force-dirty to include):', skip);
+printList('Kept, since another program works in the worktree:', busy);
 
 if (deleteBranches.length === 0 && removeWorktrees.length === 0) {
   console.log();

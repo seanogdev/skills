@@ -65,6 +65,60 @@ export function readArgs(argv: string[]): Options | string {
   };
 }
 
+export interface Program {
+  command: string;
+  cwd: string;
+  pid: number;
+}
+
+const SHELLS = new Set(['bash', 'dash', 'fish', 'login', 'sh', 'tmux', 'zsh']);
+
+interface Row {
+  command: string;
+  parent: number;
+  tty: string;
+}
+
+function processRows(ps: string): Map<number, Row> {
+  const rows = new Map<number, Row>();
+  for (const line of ps.split('\n')) {
+    const groups = /^\s*(?<pid>\d+)\s+(?<parent>\d+)\s+(?<tty>\S+)\s+(?<command>.+)$/u.exec(line)?.groups;
+    if (groups) {
+      rows.set(Number(groups.pid), { command: groups.command, parent: Number(groups.parent), tty: groups.tty });
+    }
+  }
+  return rows;
+}
+
+function ancestors(rows: Map<number, Row>, self: number): Set<number> {
+  const found = new Set<number>();
+  for (let pid = self; pid > 1 && !found.has(pid); pid = rows.get(pid)?.parent ?? 0) found.add(pid);
+  return found;
+}
+
+function commandName(command: string): string {
+  return (command.split(' ')[0] ?? '').replace(/^-/u, '').replace(/^.*\//u, '');
+}
+
+// The programs that run in a terminal, such as another agent session or a dev server, with the folder each works in.
+// An idle shell and an editor's background processes don't count, and neither do this session and its direct children.
+// lsof: `lsof -a -d cwd -Fpn`. ps: `ps -axo pid=,ppid=,tty=,comm=`.
+export function terminalPrograms(lsof: string, ps: string, self: number): Program[] {
+  const rows = processRows(ps);
+  const own = ancestors(rows, self);
+  return [...lsof.matchAll(/^p(?<pid>\d+)\n(?:f.*\n)?n(?<cwd>.+)$/gmu)].flatMap((match) => {
+    const pid = Number(match.groups!.pid);
+    const row = rows.get(pid);
+    if (!row || row.tty.startsWith('?') || own.has(pid) || own.has(row.parent)) return [];
+    const command = commandName(row.command);
+    return SHELLS.has(command) ? [] : [{ command, cwd: match.groups!.cwd, pid }];
+  });
+}
+
+export function programsIn(dir: string, programs: Program[]): Program[] {
+  return programs.filter(({ cwd }) => cwd === dir || cwd.startsWith(`${dir}/`));
+}
+
 // The flags a --all run hands to each repository's --repo run.
 export function repoFlags(options: Options): string[] {
   return [
